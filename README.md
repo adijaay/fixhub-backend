@@ -31,6 +31,16 @@
 ```bash
 $ npm install
 ```
+## Pre Run
+```bash
+# development
+$ npx prisma generate && npm run build && npx prisma migrate dev && npx prisma db seed
+
+# production mode
+COPY prisma/migrations_docker /app/prisma/migrations
+
+$ npx prisma generate && npm run build && npx prisma migrate deploy && npx prisma db seed
+```
 
 ## Compile and run the project
 
