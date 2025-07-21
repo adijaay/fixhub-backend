@@ -1,0 +1,808 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "mysql"
+  url      = env("DATABASE_URL")
+}
+
+model EmailNotification {
+  id             Int       @id @default(autoincrement())
+  recipientEmail String    @map("recipient_email")
+  subject        String
+  body           String    @db.Text
+  status         String    @default("PENDING")
+  createdAt      DateTime  @default(now()) @map("created_at")
+  sentAt         DateTime? @map("sent_at")
+  errorMessage   String?   @map("error_message")
+
+  @@map("email_notifications")
+}
+
+model Settings {
+  id         Int       @id @default(autoincrement())
+  key        String    @unique
+  value      String
+  created_at DateTime  @default(now())
+  updated_at DateTime? @updatedAt
+
+  @@map("settings")
+}
+
+model User {
+  id         Int       @id @default(autoincrement())
+  username   String    @unique
+  name       String
+  email      String    @unique
+  password   String
+  role       Int?
+  np         String?   @unique
+  image      String?
+  created_at DateTime  @default(now())
+  updated_at DateTime? @updatedAt
+  deleted_at DateTime?
+
+  Approval           Approval[]
+  Logs               Logs[]
+  assigneeRelation   Tickets[]            @relation("assigneeRelation")
+  createdByRelation  Tickets[]            @relation("createdByRelation")
+  TicketComment      TicketComment[]
+  TicketHistory      TicketHistory[]
+  KnowledgeBase      KnowledgeBase[]
+  Role               Role?                @relation(fields: [role], references: [id])
+  PermissionsPerUser PermissionsPerUser[]
+  Standard_Policy    Standard_Policy[]
+  JWTToken           JWTToken[]
+  Change_Request     Change_Request[]
+
+  @@map("users")
+}
+
+model JWTToken {
+  id         Int      @id @default(autoincrement())
+  token      String   @db.Text
+  userId     Int
+  roleId     Int?
+  validUntil DateTime @default(now())
+  createdAt  DateTime @default(now())
+
+  user User  @relation(fields: [userId], references: [id], onDelete: Cascade)
+  role Role? @relation(fields: [roleId], references: [id], onDelete: Cascade)
+
+  @@map("jwt_tokens")
+}
+
+model Role {
+  id   Int    @id @default(autoincrement())
+  name String @unique
+
+  permissions Permission[]
+  users       User[]
+  JWTToken    JWTToken[]
+
+  @@map("roles")
+}
+
+model Permission {
+  id      Int    @id @default(autoincrement())
+  module  String
+  actions String
+  roleId  Int
+  role    Role   @relation(fields: [roleId], references: [id], onDelete: Cascade)
+
+  @@unique([roleId, module])
+  @@map("permissions")
+}
+
+model PermissionsPerUser {
+  id      Int    @id @default(autoincrement())
+  userId  Int
+  module  String
+  actions String
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, module])
+  @@map("permissions_per_user")
+}
+
+model Project {
+  id         Int       @id @default(autoincrement())
+  name       String
+  desc       String?   @db.Text
+  start_date DateTime?
+  end_date   DateTime?
+  status_id  Int?
+  value      Int?
+  owner_name String?
+  owner_id   Int?
+  created_at DateTime  @default(now())
+  updated_at DateTime? @updatedAt
+
+  assets ProjectAsset[]
+  status MD_Status?     @relation(fields: [status_id], references: [id])
+  owner  MD_Owner?      @relation(fields: [owner_id], references: [id])
+
+  @@map("projects")
+}
+
+model ProjectAsset {
+  id        Int @id @default(autoincrement())
+  projectId Int
+  assetId   Int
+
+  project Project @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  asset   Asset   @relation(fields: [assetId], references: [id], onDelete: Cascade)
+
+  @@unique([projectId, assetId])
+  @@map("project_assets")
+}
+
+model Asset {
+  id         Int       @id @default(autoincrement())
+  name       String
+  item_type  String
+  owner_name String?
+  owner_id   Int?
+  created_at DateTime  @default(now())
+  updated_at DateTime? @updatedAt
+
+  owner                    MD_Owner?                  @relation(fields: [owner_id], references: [id])
+  Projects                 ProjectAsset[]
+  Licenses                 Licenses[]
+  Documents                Documents[]
+  Documents_AssociatedItem Documents_AssociatedItem[]
+  Computers                Computers[]
+  TicketItemsMapping       TicketItemsMapping[]
+  Items                    MappingAssetsItems[]       @relation("ParentRelation")
+  ItemsChild               MappingAssetsItems[]       @relation("ChildRelation")
+  Domains                  Domains[]
+  ATS                      ATS[]
+
+  @@map("assets")
+}
+
+model Domains {
+  id                Int       @id @default(autoincrement())
+  domain_name       String
+  asset_id          Int?
+  owner_name        String?
+  owner_id          Int?
+  nameservers       String?   @db.Text
+  ip_address        String?
+  registration_date DateTime?
+  expiration_date   DateTime?
+  ssl_status        Boolean?  @default(false)
+  ssl_expiry        DateTime?
+  registar_id       Int?
+  price             Float?
+  notes             String?   @db.Text
+  status            Boolean   @default(false)
+  created_at        DateTime  @default(now())
+  updated_at        DateTime? @updatedAt
+
+  asset    Asset?    @relation(fields: [asset_id], references: [id], onDelete: Cascade)
+  registar Supplier? @relation(fields: [registar_id], references: [id], onDelete: Cascade)
+  owner    MD_Owner? @relation(fields: [owner_id], references: [id])
+
+  @@map("domains")
+}
+
+model ATS {
+  id              Int       @id @default(autoincrement())
+  asset_id        Int?
+  owner_id        Int?
+  vendor_id       Int?
+  owner_name      String?
+  name            String
+  value_normal    Float?
+  value           Float?
+  desc            String?   @db.Text
+  no_spk          String?
+  start_date      DateTime?
+  expiration_date DateTime?
+  status          Boolean   @default(false)
+  created_at      DateTime  @default(now())
+  updated_at      DateTime? @updatedAt
+
+  asset           Asset?            @relation(fields: [asset_id], references: [id], onDelete: Cascade)
+  vendor          Supplier?         @relation(fields: [vendor_id], references: [id], onDelete: Cascade)
+  owner           MD_Owner?         @relation(fields: [owner_id], references: [id], onDelete: Cascade)
+  ATS_DocsRelated ATS_DocsRelated[]
+  ATS_RAB         ATS_RAB[]
+
+  @@map("ats")
+}
+
+model ATS_DocsRelated {
+  id         Int      @id @default(autoincrement())
+  atsId      Int
+  docId      Int
+  created_at DateTime @default(now())
+
+  document Documents @relation(fields: [docId], references: [id], onDelete: Cascade)
+  ats      ATS       @relation(fields: [atsId], references: [id], onDelete: Cascade)
+
+  @@map("ats_docs_related")
+}
+
+model ATS_RAB {
+  id         Int       @id @default(autoincrement())
+  ats_id     Int       @unique
+  content    Json
+  created_at DateTime  @default(now())
+  updated_at DateTime? @updatedAt
+
+  ats ATS @relation(fields: [ats_id], references: [id], onDelete: Cascade)
+
+  @@map("ats_rab")
+}
+
+model Computers {
+  id               Int       @id @default(autoincrement())
+  name             String
+  serial_number    String?   @unique
+  expiration       DateTime?
+  type_id          Int?
+  manufacturer_id  Int?
+  models_id        Int?
+  asset_id         Int?
+  status_id        Int?
+  location_id      Int?
+  price            Float?
+  inventory_number String?
+  security         String?
+  owner_name       String?
+  owner_id         Int?
+  updated_at       DateTime? @updatedAt
+  created_at       DateTime  @default(now())
+
+  owner         MD_Owner?        @relation(fields: [owner_id], references: [id], onDelete: Restrict)
+  status        MD_Status?       @relation(fields: [status_id], references: [id], onDelete: Restrict)
+  computer_type MD_Type?         @relation(fields: [type_id], references: [id], onDelete: Restrict)
+  manufacturer  MD_Manufacturer? @relation(fields: [manufacturer_id], references: [id], onDelete: Restrict)
+  model         MD_Models?       @relation(fields: [models_id], references: [id], onDelete: Restrict)
+  location      MD_Locations?    @relation(fields: [location_id], references: [id], onDelete: Restrict)
+  asset         Asset?           @relation(fields: [asset_id], references: [id], onDelete: Restrict)
+
+  @@map("computers")
+}
+
+model MappingAssetsItems {
+  id           Int @id @default(autoincrement())
+  asset_parent Int
+  asset_child  Int
+
+  items       Asset @relation("ParentRelation", fields: [asset_parent], references: [id], onDelete: Cascade)
+  items_child Asset @relation("ChildRelation", fields: [asset_child], references: [id], onDelete: Cascade)
+
+  @@unique([asset_parent, asset_child])
+  @@map("mapping_assets_items")
+}
+
+model Documents {
+  id         Int         @id @default(autoincrement())
+  parent_id  Int?
+  parent     Documents?  @relation("DocumentParent", fields: [parent_id], references: [id], onDelete: Cascade)
+  children   Documents[] @relation("DocumentParent")
+  assetId    Int?
+  name       String
+  web_link   String?
+  filename   String?
+  filepath   String?
+  isPublic   Boolean?    @default(false)
+  notes      String?     @db.Text
+  price      Float?
+  owner_name String?
+  owner_id   Int?
+  created_at DateTime?   @default(now())
+  updated_at DateTime?   @updatedAt
+
+  owner                      MD_Owner?                    @relation(fields: [owner_id], references: [id])
+  documents_associateditem   Documents_AssociatedItem[]
+  document_childs            Documents_RelatedDocument[]  @relation("ParentRelation")
+  document_parents           Documents_RelatedDocument[]  @relation("ChildRelation")
+  asset                      Asset?                       @relation(fields: [assetId], references: [id], onDelete: Cascade)
+  Announcement_DocsRelated   Announcement_DocsRelated[]
+  Knowledge_DocsRelated      Knowledge_DocsRelated[]
+  Standar_Policy_DocsRelated Standar_Policy_DocsRelated[]
+  ATS_DocsRelated            ATS_DocsRelated[]
+
+  @@map("documents")
+}
+
+model Documents_AssociatedItem {
+  id          Int       @id @default(autoincrement())
+  assetId     Int
+  documentsId Int
+  created_at  DateTime  @default(now())
+  updated_at  DateTime? @updatedAt
+
+  document Documents? @relation(fields: [documentsId], references: [id], onDelete: Cascade)
+  asset    Asset?     @relation(fields: [assetId], references: [id], onDelete: Cascade)
+
+  @@unique([assetId, documentsId])
+  @@map("documents_associated_item")
+}
+
+model Documents_RelatedDocument {
+  id              Int       @id @default(autoincrement())
+  document_parent Int?
+  document_child  Int?
+  created_at      DateTime  @default(now())
+  updated_at      DateTime? @updatedAt
+
+  documentParent Documents? @relation("ParentRelation", fields: [document_parent], references: [id], onDelete: Cascade)
+  detailChild    Documents? @relation("ChildRelation", fields: [document_child], references: [id], onDelete: Cascade)
+
+  @@map("documents_related_document")
+}
+
+model Licenses {
+  id              Int       @id @default(autoincrement())
+  name            String
+  serial_number   String?
+  description     String?   @db.Text
+  expiration      DateTime?
+  price           Float?
+  number          Int?
+  status_id       Int?
+  asset_id        Int?
+  md_publisher    Int?
+  md_type_license Int?
+  owner_name      String?
+  owner_id        Int?
+  created_at      DateTime  @default(now())
+  updated_at      DateTime? @updatedAt
+
+  asset     Asset?     @relation(fields: [asset_id], references: [id], onDelete: Cascade)
+  status    MD_Status? @relation(fields: [status_id], references: [id])
+  publisher MD_Type?   @relation("Publisher", fields: [md_publisher], references: [id], onDelete: Cascade)
+  type      MD_Type?   @relation("Type", fields: [md_type_license], references: [id], onDelete: Cascade)
+  owner     MD_Owner?  @relation(fields: [owner_id], references: [id])
+
+  @@map("licenses")
+}
+
+model Approval {
+  id                Int       @id @default(autoincrement())
+  userId            Int?
+  item_id           Int?
+  item_type         String?
+  status            String?
+  approved_at       DateTime?
+  comment           String?   @db.Text
+  approval_sequence Int?
+  created_at        DateTime? @default(now())
+  updated_at        DateTime? @updatedAt
+
+  approver_id User? @relation(fields: [userId], references: [id])
+
+  @@map("approvals")
+}
+
+model Logs {
+  id          Int       @id @default(autoincrement())
+  userId      Int?
+  item_id     Int?
+  item_type   String?
+  action_type String?
+  old_value   Json?
+  new_value   Json?
+  created_at  DateTime  @default(now())
+  updated_at  DateTime? @updatedAt
+
+  user User? @relation(fields: [userId], references: [id], onDelete: NoAction)
+
+  @@map("logs")
+}
+
+model CategoryTicket {
+  id          Int       @id @default(autoincrement())
+  parent_id   Int?
+  name        String
+  description String?
+  created_at  DateTime  @default(now())
+  updated_at  DateTime? @updatedAt
+  onIncidents Boolean?  @default(true)
+  onProblems  Boolean?  @default(true)
+  onRequest   Boolean?  @default(true)
+  onChanges   Boolean?  @default(true)
+
+  parent   CategoryTicket?  @relation("CategoryParent", fields: [parent_id], references: [id])
+  children CategoryTicket[] @relation("CategoryParent")
+
+  @@map("categories")
+}
+
+model Tickets {
+  id            Int             @id @default(autoincrement())
+  type          TicketType
+  title         String
+  description   String?         @db.Text
+  priority      PriorityTicket?
+  impact        String?
+  categoryId    Int?
+  resolvedDate  DateTime?
+  urgency       String?
+  status        StatusTicket    @default(NEW)
+  created_by_id Int
+  assigneeId    Int?
+  impacts       String?         @db.Text
+  causes        String?         @db.Text
+  created_at    DateTime        @default(now())
+  updated_at    DateTime?       @updatedAt
+
+  assignee           User?                @relation("assigneeRelation", fields: [assigneeId], references: [id])
+  created_by         User                 @relation("createdByRelation", fields: [created_by_id], references: [id])
+  category           MD_Categories?       @relation(fields: [categoryId], references: [id], onDelete: Cascade)
+  TicketComment      TicketComment[]
+  TicketHistory      TicketHistory[]
+  TicketItemsMapping TicketItemsMapping[]
+  TicketAttachment   TicketAttachment[]
+
+  @@map("tickets")
+}
+
+model TicketAttachment {
+  id         Int       @id @default(autoincrement())
+  ticketId   Int?
+  filename   String?
+  filepath   String?
+  created_at DateTime  @default(now())
+  updated_at DateTime? @updatedAt
+
+  ticket Tickets? @relation(fields: [ticketId], references: [id], onDelete: Cascade)
+
+  @@map("ticket_attachments")
+}
+
+model TicketComment {
+  id         Int      @id @default(autoincrement())
+  comment    String   @db.Text
+  userId     Int
+  ticketId   Int
+  filepath   String?
+  created_at DateTime @default(now())
+
+  user   User    @relation(fields: [userId], references: [id], onDelete: Cascade)
+  ticket Tickets @relation(fields: [ticketId], references: [id], onDelete: Cascade) // Updated relation name
+
+  @@map("ticket_comments")
+}
+
+model TicketHistory {
+  id         Int          @id @default(autoincrement())
+  status     StatusTicket @default(NEW)
+  updated_at DateTime     @default(now())
+  ticket     Tickets      @relation(fields: [ticketId], references: [id], onDelete: Cascade) // Updated relation name
+  ticketId   Int
+  userId     Int
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@map("ticket_histories")
+}
+
+model TicketItemsMapping {
+  id         Int      @id @default(autoincrement())
+  item_id    Int
+  item_type  String?
+  created_at DateTime @default(now())
+  ticketId   Int
+
+  ticket Tickets @relation(fields: [ticketId], references: [id], onDelete: Cascade) // Updated relation name
+  asset  Asset   @relation(fields: [item_id], references: [id], onDelete: Cascade) // Updated relation name
+
+  @@map("ticket_items_mapping")
+}
+
+model Announcement {
+  id         Int       @id @default(autoincrement())
+  title      String
+  content    String    @db.LongText
+  status     String
+  link       String?   @unique
+  created_at DateTime  @default(now())
+  updated_at DateTime? @updatedAt
+
+  docs_related Announcement_DocsRelated[]
+
+  @@map("announcements")
+}
+
+model Announcement_DocsRelated {
+  id              Int      @id @default(autoincrement())
+  created_at      DateTime @default(now())
+  document_id     Int
+  announcement_id Int
+
+  announcementId Announcement @relation(fields: [announcement_id], references: [id], onDelete: Cascade)
+  detail         Documents    @relation(fields: [document_id], references: [id], onDelete: Cascade)
+
+  @@map("announcement_docs_related")
+}
+
+model MD_Type {
+  id          Int       @id @default(autoincrement())
+  parent_id   Int?
+  parent      MD_Type?  @relation("TypeParent", fields: [parent_id], references: [id], onDelete: Cascade)
+  children    MD_Type[] @relation("TypeParent")
+  name        String
+  description String?   @db.Text
+  item_type   String
+  created_at  DateTime  @default(now())
+  updated_at  DateTime? @updatedAt
+
+  Licenses     Licenses[]  @relation("Publisher")
+  LicensesType Licenses[]  @relation("Type")
+  Computers    Computers[]
+
+  @@map("md_types")
+}
+
+model MD_Models {
+  id                Int       @id @default(autoincrement())
+  name              String
+  product_number    String?
+  description       String?   @db.Text
+  item_model        String
+  weight            Int?
+  depth             Int?
+  power_consumption String?
+  power_connection  String?
+  created_at        DateTime  @default(now())
+  updated_at        DateTime? @updatedAt
+
+  Computers Computers[]
+
+  @@map("md_models")
+}
+
+model MD_Locations {
+  id          Int       @id @default(autoincrement())
+  name        String
+  postal_code String?
+  state       String?
+  address     String?
+  country     String?
+  longitude   String?
+  latitude    String?
+  description String?   @db.Text
+  created_at  DateTime  @default(now())
+  updated_at  DateTime? @updatedAt
+
+  Computers Computers[]
+  Supplier  Supplier[]
+
+  @@map("md_locations")
+}
+
+model MD_Status {
+  id          Int       @id @default(autoincrement())
+  parent_id   Int?
+  name        String
+  item_status String
+  created_at  DateTime  @default(now())
+  updated_at  DateTime? @updatedAt
+
+  Licenses  Licenses[]
+  Computers Computers[]
+  Project   Project[]
+  parent    MD_Status?  @relation("StatusParent", fields: [parent_id], references: [id], onDelete: Cascade)
+  children  MD_Status[] @relation("StatusParent")
+
+  @@unique([name, item_status], name: "name_item_status")
+  @@map("md_status")
+}
+
+model MD_Network {
+  id           Int       @id @default(autoincrement())
+  name         String
+  item_network String
+  created_at   DateTime  @default(now())
+  updated_at   DateTime? @updatedAt
+
+  @@map("md_network")
+}
+
+model MD_Manufacturer {
+  id                 Int       @id @default(autoincrement())
+  name               String
+  item_manufacturer  String
+  type_registeredIDs String?
+  registered_IDs     String?
+  created_at         DateTime? @default(now())
+  updated_at         DateTime? @updatedAt
+
+  Computers Computers[]
+
+  @@map("md_manufacturers")
+}
+
+model MD_Categories {
+  id            Int       @id @default(autoincrement())
+  name          String
+  description   String?
+  item_category String
+  created_at    DateTime  @default(now())
+  updated_at    DateTime? @updatedAt
+
+  KnowledgeBase   KnowledgeBase[]
+  Tickets         Tickets[]
+  Standard_Policy Standard_Policy[]
+
+  @@map("md_categories")
+}
+
+model MD_Owner {
+  id         Int       @id @default(autoincrement())
+  name       String
+  created_at DateTime  @default(now())
+  updated_at DateTime? @updatedAt
+
+  Project   Project[]
+  Licenses  Licenses[]
+  Documents Documents[]
+  Computers Computers[]
+  Domains   Domains[]
+  Asset     Asset[]
+  ATS       ATS[]
+
+  @@map("md_owner")
+}
+
+model MD_Timezone {
+  id         Int       @id @default(autoincrement())
+  day        String    @unique
+  start_time String
+  end_time   String
+  created_at DateTime  @default(now())
+  updated_at DateTime? @updatedAt
+
+  @@map("md_timezones")
+}
+
+model KnowledgeBase {
+  id           Int       @id @default(autoincrement())
+  title        String
+  content      String    @db.LongText
+  categoriesId Int?
+  author_id    Int
+  status       Boolean
+  link         String?   @unique
+  created_at   DateTime  @default(now())
+  updated_at   DateTime? @updatedAt
+
+  category              MD_Categories?          @relation(fields: [categoriesId], references: [id], onDelete: Cascade)
+  author                User                    @relation(fields: [author_id], references: [id], onDelete: Cascade)
+  knowledge_docsrelated Knowledge_DocsRelated[]
+
+  @@map("knowledge_bases")
+}
+
+model Knowledge_DocsRelated {
+  id              Int      @id @default(autoincrement())
+  documentsId     Int
+  knowledgeBaseId Int
+  created_at      DateTime @default(now())
+
+  document       Documents     @relation(fields: [documentsId], references: [id], onDelete: Cascade)
+  knowledge_base KnowledgeBase @relation(fields: [knowledgeBaseId], references: [id], onDelete: Cascade)
+
+  @@map("knowledge_docs_related")
+}
+
+model Standard_Policy {
+  id           Int       @id @default(autoincrement())
+  title        String
+  content      String    @db.LongText
+  type         String
+  categoriesId Int?
+  author_id    Int
+  status       Boolean
+  link         String?   @unique
+  created_at   DateTime  @default(now())
+  updated_at   DateTime? @updatedAt
+
+  category                     MD_Categories?               @relation(fields: [categoriesId], references: [id], onDelete: Cascade)
+  author                       User                         @relation(fields: [author_id], references: [id], onDelete: Cascade)
+  standardspolices_docsrelated Standar_Policy_DocsRelated[]
+
+  @@map("standards_policies")
+}
+
+model Standar_Policy_DocsRelated {
+  id                  Int      @id @default(autoincrement())
+  documentsId         Int
+  standardsPoliciesId Int
+  created_at          DateTime @default(now())
+
+  document       Documents       @relation(fields: [documentsId], references: [id], onDelete: Cascade)
+  knowledge_base Standard_Policy @relation(fields: [standardsPoliciesId], references: [id], onDelete: Cascade)
+
+  @@map("standards_policies_docs_related")
+}
+
+model Supplier {
+  id            Int       @id @default(autoincrement())
+  supplier_name String
+  contact_name  String?
+  contact_phone String?
+  contact_email String?
+  location_id   Int?
+  status        Boolean   @default(true)
+  created_at    DateTime  @default(now())
+  updated_at    DateTime? @updatedAt
+
+  location MD_Locations? @relation(fields: [location_id], references: [id], onDelete: Cascade)
+  Domains  Domains[]
+  ATS      ATS[]
+
+  @@map("md_suppliers")
+}
+
+model Change_Request {
+  // id          Int       @id @default(autoincrement())
+  id          String    @id @default(uuid()) @db.Char(36)
+  title       String
+  description String
+  priority    String
+  environment String
+  type        String
+  deadline    DateTime
+  status      String    @default("PENDING")
+  created_at  DateTime  @default(now())
+  updated_at  DateTime? @updatedAt
+  userId      Int
+
+  user                  User                    @relation(fields: [userId], references: [id], onDelete: Cascade)
+  SubTask               SubTask[]
+  ApprovalChangeRequest ApprovalChangeRequest[]
+
+  @@map("change_requests")
+}
+
+model SubTask {
+  id              Int     @id @default(autoincrement()) @unique
+  changeRequestId String  @db.Char(36)
+  text            String
+  completed       Boolean @default(false)
+
+  changeRequest Change_Request @relation(fields: [changeRequestId], references: [id], onDelete: Cascade)
+
+  @@map("sub_tasks_change_requests")
+}
+
+model ApprovalChangeRequest {
+  id              Int     @id @default(autoincrement())
+  changeRequestId String  @db.Char(36)
+  role            String
+  approved        Boolean @default(false)
+
+  changeRequest Change_Request @relation(fields: [changeRequestId], references: [id], onDelete: Cascade)
+
+  @@map("approval_change_requests")
+}
+
+enum StatusTicket {
+  NEW
+  OPEN
+  IN_PROGRESS
+  RESOLVED
+  CLOSED
+}
+
+enum PriorityTicket {
+  LOW
+  MEDIUM
+  HIGH
+}
+
+enum TicketType {
+  INCIDENT
+  PROBLEM
+  REQUEST
+  CHANGE
+}

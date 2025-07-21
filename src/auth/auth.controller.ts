@@ -1,0 +1,104 @@
+import { FileInterceptor } from '@nestjs/platform-express';
+import { AuthService } from './auth.service';
+import {
+  BadRequestException,
+  Body,
+  Controller,
+  Get,
+  Headers,
+  HttpCode,
+  HttpStatus,
+  Post,
+  Req,
+  UploadedFile,
+  UseInterceptors,
+  ValidationPipe,
+} from '@nestjs/common';
+import { multerConfig } from 'multer.config';
+import { CreateUserDto } from 'src/users/dto';
+import { UsersService } from 'src/users/users.service';
+import { LoginDto } from './dto/login.dto';
+import { Request } from 'express';
+
+@Controller('auth')
+export class AuthController {
+  constructor(
+    private authService: AuthService,
+    private readonly usersService: UsersService,
+  ) {}
+
+  @Get()
+  getHello() {
+    return 'Auth!';
+  }
+
+  @HttpCode(HttpStatus.OK)
+  @Post('login')
+  async login(@Body() loginDto: LoginDto, @Req() req: Request) {
+    if (!loginDto.email || !loginDto.password) {
+      throw new BadRequestException('Email and password are required');
+    }
+
+    try {
+      const data = await this.authService.signIn(loginDto, req);
+      return data;
+    } catch (error) {
+      throw new BadRequestException(error.message);
+    }
+  }
+
+  @Post('register')
+  @UseInterceptors(FileInterceptor('image', { storage: multerConfig.img }))
+  async store(
+    @Body(new ValidationPipe()) data: CreateUserDto,
+    @UploadedFile() image: Express.Multer.File,
+  ) {
+    if (!image) {
+      throw new BadRequestException('image is required');
+    }
+    // console.log('image: ', image);
+    // return;
+    try {
+      const user = await this.usersService.create(data, image);
+
+      return user;
+    } catch (error) {
+      return {
+        statusCode: 500,
+        message: 'Error creating user',
+        error: error.message,
+      };
+    }
+  }
+
+  @HttpCode(HttpStatus.OK)
+  @Post('check-token')
+  async checkToken(@Headers('authorization') authorization: string) {
+    if (!authorization || !authorization.startsWith('Bearer ')) {
+      throw new BadRequestException(
+        'Authorization header with Bearer token is required',
+      );
+    }
+
+    const token = authorization.split(' ')[1];
+
+    try {
+      const data = await this.authService.checkToken(token);
+
+      if (data.valid) {
+        return {
+          statusCode: 200,
+          message: 'Token is valid',
+          data,
+        };
+      }
+
+      return {
+        statusCode: 401,
+        message: 'Token is invalid',
+      };
+    } catch (error) {
+      throw new BadRequestException(error.message);
+    }
+  }
+}

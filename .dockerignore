@@ -1,0 +1,30 @@
+# Node modules dan dependencies yang di-install di dalam container
+node_modules
+# npm-debug.log
+# yarn.lock
+# pnpm-lock.yaml
+
+dist
+
+.env
+.env.example
+
+*.log
+
+# Docker sendiri
+Dockerfile
+docker-compose.yml
+docker-compose.override.yml
+
+test
+.gitignore
+.prettierrc
+Dockerfile
+
+README.md
+
+.vercel
+prisma/migrations
+prismaz
+
+.git

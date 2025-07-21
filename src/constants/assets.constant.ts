@@ -1,0 +1,46 @@
+export const Asset = {
+  computer: 'Computer',
+  document: 'Document',
+  documentItems: 'DocumentItem',
+};
+
+export const TableAsset = {
+  computer: 'computers',
+  document: 'documents',
+  documentItems: 'documents_associateditem',
+  documentRelated: 'documents_relateddocument',
+  incidents: 'incidents',
+  incidenthistory: 'incidenthistory',
+  incidentcomment: 'incidentcomment',
+};
+
+export const Table = {
+  setting: 'settings',
+  computers: 'computers',
+  documents: 'documents',
+  documentItems: 'documents_associateditem',
+  documentRelateds: 'documents_relateddocument',
+  incidents: 'incidents',
+  logs: 'logs',
+  incidenthistory: 'incidenthistory',
+  incidentcomment: 'incidentcomment',
+  problems: 'problems',
+  problemComment: 'problemcomment',
+  request: 'requests',
+  requestComment: 'requestcomment',
+  change: 'changes',
+  changeComment: 'changecomment',
+  announcement: 'announcements',
+  user: 'user',
+  license: 'licenses',
+  announcementdocsrelated: 'announcement_docsrelated',
+  knowledgeBase: 'knowledgebase',
+  knowledgeBasedocsrelated: 'knowledgebase_docsrelated',
+  location: 'locations',
+  project: 'projects',
+  standard_policy: 'standard_policy',
+  standard_policy_docsrelated: 'standard_policy_docsrelated',
+  supplier: 'suppliers',
+  domains: 'domains',
+  ats: 'ats',
+};

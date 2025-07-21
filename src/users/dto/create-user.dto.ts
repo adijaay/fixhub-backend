@@ -1,0 +1,38 @@
+import { Type } from 'class-transformer';
+import {
+  IsEmail,
+  IsNotEmpty,
+  IsNumber,
+  IsOptional,
+  IsString,
+} from 'class-validator';
+
+export class CreateUserDto {
+  @IsString()
+  @IsNotEmpty()
+  name: string;
+
+  @IsEmail()
+  @IsNotEmpty()
+  email: string;
+
+  @IsString()
+  @IsNotEmpty()
+  password: string;
+
+  @IsString()
+  @IsNotEmpty()
+  username: string;
+
+  @IsOptional()
+  @Type(() => Number)
+  @IsNumber({}, { message: 'role must be a valid number' })
+  role: number;
+
+  @IsOptional()
+  image?: string;
+
+  @IsOptional()
+  @IsString()
+  np: string;
+}

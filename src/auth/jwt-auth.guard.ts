@@ -1,0 +1,115 @@
+import {
+  CanActivate,
+  ExecutionContext,
+  ForbiddenException,
+  Injectable,
+  UnauthorizedException,
+} from '@nestjs/common';
+import { Reflector } from '@nestjs/core';
+import { JwtService } from '@nestjs/jwt';
+import { Request } from 'express';
+import { PrismaService } from 'src/prisma';
+import { handleError } from 'src/utils';
+import { PERMISSION_KEY } from 'src/utils/permissions/permissions.decorator';
+
+const actionMapping: { [key: string]: string } = {
+  c: 'create',
+  r: 'read',
+  u: 'update',
+  d: 'delete',
+};
+
+@Injectable()
+export class JwtAuthGuard implements CanActivate {
+  constructor(
+    private jwtService: JwtService,
+    private prisma: PrismaService,
+    private reflector: Reflector,
+  ) {}
+
+  async canActivate(context: ExecutionContext): Promise<boolean> {
+    const request = context.switchToHttp().getRequest();
+    const token = this.extractTokenFromHeader(request);
+
+    if (!token) {
+      throw new UnauthorizedException('Token not provided');
+    }
+
+    try {
+      const tokenInDb = await this.prisma.jWTToken.findFirst({
+        where: { token },
+      });
+
+      if (!tokenInDb) {
+        throw new UnauthorizedException('Token not found');
+      }
+
+      const payload = await this.jwtService.verifyAsync(token, {
+        secret: process.env.JWT_SECRET,
+      });
+
+      request['user'] = payload;
+
+      const requiredPermission = this.reflector.getAllAndOverride(
+        PERMISSION_KEY,
+        [context.getHandler(), context.getClass()],
+      );
+
+      if (!requiredPermission) {
+        return true;
+      }
+
+      const { module, action } = requiredPermission;
+      const userRoleId = payload.roleId;
+
+      if (!userRoleId) {
+        throw new ForbiddenException('User role not found');
+      }
+
+      const hasPermission = await this.prisma.permission.findFirst({
+        where: {
+          roleId: userRoleId,
+          module,
+          actions: {
+            contains: action,
+          },
+        },
+      });
+      const perUserPermission = await this.prisma.permissionsPerUser.findFirst({
+        where: {
+          userId: payload.id,
+          module,
+          actions: {
+            contains: action,
+          },
+        },
+      });
+
+      if (perUserPermission || hasPermission) {
+        return true;
+      }
+
+      if (!hasPermission) {
+        const actionDescription = actionMapping[action] || action;
+
+        throw new ForbiddenException(
+          `You do not have permission to ${actionDescription} on ${module}`,
+        );
+      }
+    } catch (error) {
+      if (error.name === 'TokenExpiredError') {
+        throw new UnauthorizedException('Token has expired');
+      } else if (error.name === 'JsonWebTokenError') {
+        throw new UnauthorizedException('Invalid token');
+      } else {
+        handleError(error, 'Error validating token');
+        throw new UnauthorizedException('Token validation failed');
+      }
+    }
+  }
+
+  private extractTokenFromHeader(request: Request): string | undefined {
+    const [type, token] = request.headers.authorization?.split(' ') ?? [];
+    return type === 'Bearer' ? token : undefined;
+  }
+}

@@ -1,0 +1,361 @@
+import {
+  BadRequestException,
+  Body,
+  Controller,
+  Delete,
+  Get,
+  HttpCode,
+  NotFoundException,
+  Param,
+  Post,
+  Put,
+  Query,
+  Request,
+  Res,
+  UploadedFile,
+  UseGuards,
+  UseInterceptors,
+} from '@nestjs/common';
+import { FileInterceptor } from '@nestjs/platform-express';
+import { Response } from 'express';
+import * as fs from 'fs';
+import { createReadStream } from 'fs';
+import { multerConfig } from 'multer.config';
+import { extname, join } from 'path';
+import { JwtAuthGuard } from 'src/auth/jwt-auth.guard';
+import { Table } from 'src/constants';
+import { handleError } from 'src/utils';
+import { Permission } from 'src/utils/permissions';
+import { UpdateUserDto } from './dto';
+import { CreateUserDto } from './dto/create-user.dto';
+import { UsersService } from './users.service';
+
+@Controller('users')
+export class UsersController {
+  constructor(private readonly usersService: UsersService) {}
+
+  @UseGuards(JwtAuthGuard)
+  @HttpCode(200)
+  @Post()
+  @Permission('users', 'r')
+  async findAll(@Body() data?: any) {
+    try {
+      const users = await this.usersService.findAll(data);
+      return {
+        statusCode: 200,
+        message: 'Users fetched successfully',
+        data: users,
+      };
+    } catch (error) {
+      handleError(error, 'Error getting users');
+    }
+  }
+
+  @UseGuards(JwtAuthGuard)
+  @HttpCode(200)
+  @Post('all')
+  // @Permission('users', 'r')
+  async optionAll(@Body() data?: any) {
+    try {
+      const users = await this.usersService.findAll(data);
+      return {
+        statusCode: 200,
+        message: 'Users fetched successfully',
+        data: users,
+      };
+    } catch (error) {
+      handleError(error, 'Error getting users');
+    }
+  }
+
+  @UseGuards(JwtAuthGuard)
+  @Post('store')
+  @UseInterceptors(
+    FileInterceptor('image', {
+      storage: multerConfig.img,
+      fileFilter: multerConfig.imageFilter,
+    }),
+  )
+  @Permission('users', 'c')
+  async store(
+    @Body() data: CreateUserDto,
+    @Request() req,
+    @UploadedFile() image?: Express.Multer.File,
+  ) {
+    // if (!image) {
+    //   throw new BadRequestException('image is required');
+    // }
+    try {
+      const currentUserId = req.user.user_id;
+      const log = {
+        item_type: Table.user,
+        userId: currentUserId,
+      };
+
+      const user = await this.usersService.create(data, image, log);
+
+      return {
+        statusCode: 200,
+        message: 'User created successfully',
+        data: user,
+      };
+    } catch (error) {
+      handleError(error, 'Error creating user');
+    }
+  }
+
+  @UseGuards(JwtAuthGuard)
+  @Get('show/:id')
+  @Permission('users', 'r')
+  async show(@Param('id') id: number) {
+    try {
+      if (!id) {
+        throw new BadRequestException('id is required');
+      }
+
+      const userId = Number(id);
+      const user = await this.usersService.findOne(userId);
+
+      if (!user) {
+        return {
+          statusCode: 404,
+          message: 'User not found',
+        };
+      }
+
+      return {
+        statusCode: 200,
+        message: 'User fetched successfully',
+        data: user,
+      };
+    } catch (error) {
+      handleError(error, 'Error fetching user');
+    }
+  }
+
+  @UseGuards(JwtAuthGuard)
+  @Get('myprofile')
+  async myProfile(@Request() req) {
+    try {
+      const userId = req.user.user_id;
+      const user = await this.usersService.findOne(userId);
+      if (!user) {
+        return {
+          statusCode: 404,
+          message: 'User not found',
+        };
+      }
+      user.image = await this.usersService.getImgUrl(user.image);
+
+      return {
+        statusCode: 200,
+        message: 'User fetched successfully',
+        data: user,
+      };
+    } catch (error) {
+      handleError(error, 'Error fetching user');
+    }
+  }
+
+  @UseGuards(JwtAuthGuard)
+  @Put()
+  @Permission('users', 'u')
+  @UseInterceptors(FileInterceptor('image', { storage: multerConfig.img }))
+  async update(
+    @Query('id') id: number,
+    @Body() data: UpdateUserDto,
+    @UploadedFile() image: Express.Multer.File,
+    @Request() req,
+  ) {
+    try {
+      if (!id) {
+        throw new BadRequestException('id is required');
+      }
+
+      if (!data) {
+        throw new BadRequestException('data is required');
+      }
+
+      if (data.role) {
+        data.role = Number(data.role);
+      }
+
+      const userId = Number(id);
+      const user = await this.usersService.findOne(userId);
+      if (!user) {
+        return {
+          statusCode: 404,
+          message: 'User not found',
+        };
+      }
+      const currentUserId = req.user.user_id;
+
+      const log = {
+        item_id: userId,
+        item_type: Table.user,
+        old_value: user,
+        userId: currentUserId,
+      };
+
+      const updatedUser = await this.usersService.update(
+        userId,
+        data,
+        image,
+        log,
+      );
+
+      return {
+        statusCode: 200,
+        message: 'User updated successfully',
+        data: updatedUser,
+      };
+    } catch (error) {
+      return handleError(error, 'Error updating user');
+    }
+  }
+
+  @UseGuards(JwtAuthGuard)
+  @Put('/myprofile')
+  @UseInterceptors(FileInterceptor('image', { storage: multerConfig.img }))
+  async updateMyProfile(
+    @Body() data: UpdateUserDto,
+    @UploadedFile() image: Express.Multer.File,
+    @Request() req,
+  ) {
+    try {
+      const id = Number(req.user.user_id);
+
+      if (!id) {
+        throw new BadRequestException('id is required');
+      }
+
+      if (!data) {
+        throw new BadRequestException('data is required');
+      }
+
+      const userId = Number(id);
+      const user = await this.usersService.findOne(userId);
+      if (!user) {
+        return {
+          statusCode: 404,
+          message: 'User not found',
+        };
+      }
+      const currentUserId = req.user.user_id;
+
+      const log = {
+        item_id: userId,
+        item_type: Table.user,
+        old_value: user,
+        userId: currentUserId,
+      };
+
+      const updatedUser = await this.usersService.update(
+        userId,
+        data,
+        image,
+        log,
+      );
+
+      return {
+        statusCode: 200,
+        message: 'Updated successfully',
+        data: updatedUser,
+      };
+    } catch (error) {
+      handleError(error, 'Error updating user');
+    }
+  }
+
+  @UseGuards(JwtAuthGuard)
+  @Delete()
+  @Permission('users', 'd')
+  async delete(@Query('id') id: number, @Request() req: any) {
+    try {
+      if (!id) {
+        throw new BadRequestException('id is required');
+      }
+      const userId = Number(id);
+      const user = await this.usersService.findOne(userId);
+
+      if (!user) {
+        throw new NotFoundException('User #' + id + ' not found');
+      }
+
+      const currentUserId = req.user.user_id;
+
+      // eslint-disable-next-line @typescript-eslint/no-unused-vars
+      const { password, ...rest } = user;
+
+      const log = {
+        old_value: user,
+        item_type: Table.user,
+        userId: currentUserId,
+      };
+
+      await this.usersService.remove(userId, log);
+
+      return {
+        statusCode: 200,
+        message: 'User deleted successfully',
+        data: rest,
+      };
+    } catch (error) {
+      handleError(error, 'Error deleting user');
+    }
+  }
+
+  @Get('/image/:filename')
+  async getImage(@Param('filename') filename: string, @Res() res: Response) {
+    if (!filename) {
+      throw new BadRequestException('Filename is required');
+    }
+
+    const image = await this.usersService.findByFilepath(filename);
+
+    if (!image) {
+      throw new NotFoundException('Image not found');
+    }
+
+    const filePath = join(process.cwd(), 'public', 'assets', 'img', filename);
+
+    const fileExists = fs.existsSync(filePath);
+    if (!fileExists) {
+      throw new NotFoundException('Image file not found');
+    }
+
+    const fileExt = extname(filename).toLowerCase();
+
+    let contentType: string;
+
+    switch (fileExt) {
+      case '.jpg':
+      case '.jpeg':
+        contentType = 'image/jpeg';
+        break;
+      case '.png':
+        contentType = 'image/png';
+        break;
+      case '.gif':
+        contentType = 'image/gif';
+        break;
+      case '.bmp':
+        contentType = 'image/bmp';
+        break;
+      case '.webp':
+        contentType = 'image/webp';
+        break;
+      case '.svg':
+        contentType = 'image/svg+xml';
+        break;
+      default:
+        throw new NotFoundException('Unsupported image file type');
+    }
+
+    res.setHeader('Content-Type', contentType);
+    res.setHeader('Content-Disposition', `inline; filename="${filename}"`);
+
+    const fileStream = createReadStream(filePath);
+    return fileStream.pipe(res);
+  }
+}
