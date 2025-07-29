@@ -29,7 +29,7 @@ async function bootstrap() {
   // app.useStaticAssets(join(__dirname, '..', '..', 'public'), {
   //   prefix: '/',
   // });
-  app.setGlobalPrefix('api');
+  // app.setGlobalPrefix('api');
   
   const port = parseInt(process.env.PORT, 10) || 3001;
 
