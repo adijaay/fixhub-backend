@@ -30,9 +30,8 @@ async function bootstrap() {
   //   prefix: '/',
   // });
   app.setGlobalPrefix('api');
-  const configService = app.get(ConfigService);
-
-  const port = configService.get<number>('PORT') || 3001;
+  
+  const port = parseInt(process.env.PORT, 10) || 3001;
 
   await app.listen(port);
 }
