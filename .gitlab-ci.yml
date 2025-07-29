@@ -29,7 +29,7 @@ deploy-dev:
   script:
     - echo "🚀 Deploying DEV branch on this server"
     - cd /home/svr-app-fixhub/Aplikasi/backend-dev
-    - cp .env.dev .env
+    - cp .env.example .env
     - npx prisma migrate dev --name auto-dev
     - pm2 restart backend-dev || pm2 start dist/main.js --name backend-dev
 
@@ -40,6 +40,6 @@ deploy-prod:
   script:
     - echo "🚀 Deploying PROD branch on this server"
     - cd /home/svr-app-fixhub/Aplikasi/backend
-    - cp .env.prod .env
+    - cp .env.example .env
     - npx prisma migrate deploy
     - pm2 restart backend-prod || pm2 start dist/main.js --name backend-prod
