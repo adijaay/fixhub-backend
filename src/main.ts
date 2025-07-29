@@ -29,10 +29,9 @@ async function bootstrap() {
   // app.useStaticAssets(join(__dirname, '..', '..', 'public'), {
   //   prefix: '/',
   // });
-  app.setGlobalPrefix('api');
-  const configService = app.get(ConfigService);
-
-  const port = configService.get<number>('PORT') || 3001;
+  // app.setGlobalPrefix('api');
+  
+  const port = parseInt(process.env.PORT, 10) || 3001;
 
   await app.listen(port);
 }
