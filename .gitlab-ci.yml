@@ -21,7 +21,6 @@ build:
     paths:
       - dist/
       - prisma/
-      - node_modules/
 
 deploy-dev:
   stage: deploy
