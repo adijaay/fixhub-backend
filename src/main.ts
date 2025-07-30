@@ -18,8 +18,13 @@ async function bootstrap() {
 
   // Enable CORS
   // app.enableCors();
+  // app.enableCors({
+  //   origin: '*',
+  // });
+
   app.enableCors({
-    origin: '*',
+    origin: 'https://fixhub.peruri.co.id',
+    credentials: true,
   });
 
   // app.use(bodyParser.urlencoded({ extended: true }));
@@ -30,7 +35,7 @@ async function bootstrap() {
   //   prefix: '/',
   // });
   // app.setGlobalPrefix('api');
-  
+
   const port = parseInt(process.env.PORT, 10) || 3001;
 
   await app.listen(port);
