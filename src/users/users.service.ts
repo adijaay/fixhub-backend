@@ -50,6 +50,11 @@ export class UsersService {
       where,
       include: {
         Role: true,
+        department: {
+          include: {
+            parent: true
+          }
+        }
       },
       skip: skip,
       take: perPage,

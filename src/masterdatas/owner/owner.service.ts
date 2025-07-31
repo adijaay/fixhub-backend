@@ -46,7 +46,7 @@ export class OwnerService {
     try {
       const prisma = this.prisma;
 
-      const exist = await prisma.mD_Type.findFirst({
+      const exist = await prisma.mD_Owner.findFirst({
         where: {
           name: data.name,
         },
@@ -119,7 +119,7 @@ export class OwnerService {
 
   async update(id: number, data: any, logs?: any) {
     const prisma = this.prisma;
-    const exist = await prisma.mD_Type.findFirst({
+    const exist = await prisma.mD_Owner.findFirst({
       where: {
         name: data.name,
         NOT: {
