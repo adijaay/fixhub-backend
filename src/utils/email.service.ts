@@ -27,9 +27,11 @@ export class EmailService {
       host: this.configService.get<string>('EMAIL_HOST'),
       port: this.configService.get<number>('EMAIL_PORT'),
       secure: this.configService.get<boolean>('EMAIL_SECURE'), // false for STARTTLS
-      auth: null, // jika kirim dari server lokal (tanpa auth)
+      tls: {
+        rejectUnauthorized: false, // opsional kalau self-signed atau testing
+      },
+      auth: null,
     });
-
   }
 
   generateEmailHtmlTemplate(bodyContent: string): string {
