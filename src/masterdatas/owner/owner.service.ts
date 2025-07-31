@@ -15,6 +15,15 @@ export class OwnerService {
     if (data.search) {
       where.OR = [{ name: { contains: data.search } }];
     }
+    const isParent = data.isParent;
+
+    if (isParent) {
+      if (data.isParent == true) {
+        where.parent_id = { not: null };
+      } else {
+        where.parent_id = null;
+      }
+    }
 
     const page = Number(data.page) || 1;
     const perPage = Number(data.per_page) || 10;
