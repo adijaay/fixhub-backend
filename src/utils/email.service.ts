@@ -13,14 +13,30 @@ export class EmailService {
     private configService: ConfigService,
     private prisma: PrismaService,
   ) {
+    // this.transporter = nodemailer.createTransport({
+    //   host: this.configService.get<string>('EMAIL_HOST'),
+    //   port: this.configService.get<number>('EMAIL_PORT'),
+    //   secure: this.configService.get('EMAIL_SECURE'),
+    //   auth: {
+    //     user: this.configService.get<string>('EMAIL_USER'),
+    //     pass: this.configService.get<string>('EMAIL_PASS'),
+    //   },
+    // });
+
+    // this.transporter = nodemailer.createTransport({
+    //   host: this.configService.get<string>('EMAIL_HOST'),
+    //   port: this.configService.get<number>('EMAIL_PORT'),
+    //   secure: this.configService.get<boolean>('EMAIL_SECURE'), // false for STARTTLS
+    //   tls: {
+    //     rejectUnauthorized: false, // opsional kalau self-signed atau testing
+    //   },
+    //   auth: null,
+    // });
+
     this.transporter = nodemailer.createTransport({
-      host: this.configService.get<string>('EMAIL_HOST'),
-      port: this.configService.get<number>('EMAIL_PORT'),
-      secure: this.configService.get('EMAIL_SECURE'),
-      auth: {
-        user: this.configService.get<string>('EMAIL_USER'),
-        pass: this.configService.get<string>('EMAIL_PASS'),
-      },
+      sendmail: true,
+      newline: 'unix',
+      path: '/usr/sbin/sendmail',
     });
   }
 
