@@ -10,7 +10,7 @@ export class UsersService {
     private prisma: PrismaService,
     private uploadService: UploadService,
     private logService: LogService,
-  ) {}
+  ) { }
 
   async findAll(data?: any) {
     const where: any = {};
@@ -99,6 +99,20 @@ export class UsersService {
       delete data.role;
     }
 
+    let deptToAssign = null;
+    if (data.department_id) {
+      data.department_id = Number(data.department_id);
+      deptToAssign = await this.prisma.mD_Owner.findFirst({
+        where: {
+          id: data.department_id,
+        },
+      });
+
+      if (!deptToAssign) {
+        throw new BadRequestException('Department not found');
+      }
+    }
+
     if (data.np) {
       const existingNp = await this.prisma.user.findFirst({
         where: {
@@ -126,7 +140,8 @@ export class UsersService {
             name: data.name,
             email: data.email,
             password: hashedPassword,
-            role: roleToAssign.id,
+            role: roleToAssign.id || null,
+            department_id: deptToAssign.id || null,
             image: imageUrl,
             np: data.np || null,
           },
@@ -158,7 +173,14 @@ export class UsersService {
       where: {
         id: id,
       },
-      include: { Role: true },
+      include: {
+        Role: true,
+        department: {
+          include: {
+            parent: true
+          }
+        }
+      },
     });
 
     if (user) {
@@ -244,6 +266,20 @@ export class UsersService {
       });
     }
 
+    let deptToAssign = null;
+    if (data.department_id) {
+      data.department_id = Number(data.department_id);
+      deptToAssign = await this.prisma.mD_Owner.findFirst({
+        where: {
+          id: data.department_id,
+        },
+      });
+
+      if (!deptToAssign) {
+        throw new BadRequestException('Department not found');
+      }
+    }
+
     if (data.np) {
       const existingNp = await this.prisma.user.findFirst({
         where: {
@@ -265,7 +301,8 @@ export class UsersService {
       ...data,
       ...(hashedPassword && { password: hashedPassword }),
       ...(imageUrl && { image: imageUrl }),
-      role: roleToAssign?.id,
+      role: roleToAssign?.id || null,
+      department_id: deptToAssign?.id || null,
     };
 
     const prisma = this.prisma;

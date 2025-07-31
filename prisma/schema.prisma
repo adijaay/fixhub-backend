@@ -31,18 +31,20 @@ model Settings {
 }
 
 model User {
-  id         Int       @id @default(autoincrement())
-  username   String    @unique
-  name       String
-  email      String    @unique
-  password   String
-  role       Int?
-  np         String?   @unique
-  image      String?
-  created_at DateTime  @default(now())
-  updated_at DateTime? @updatedAt
-  deleted_at DateTime?
+  id            Int       @id @default(autoincrement())
+  username      String    @unique
+  name          String
+  email         String    @unique
+  password      String
+  role          Int?
+  np            String?   @unique
+  department_id Int?
+  image         String?
+  created_at    DateTime  @default(now())
+  updated_at    DateTime? @updatedAt
+  deleted_at    DateTime?
 
+  department         MD_Owner?            @relation(fields: [department_id], references: [id])
   Approval           Approval[]
   Logs               Logs[]
   assigneeRelation   Tickets[]            @relation("assigneeRelation")
@@ -638,10 +640,13 @@ model MD_Categories {
 
 model MD_Owner {
   id         Int       @id @default(autoincrement())
+  parent_id  Int?
   name       String
   created_at DateTime  @default(now())
   updated_at DateTime? @updatedAt
 
+  parent    MD_Owner?   @relation("ownerParent", fields: [parent_id], references: [id], onDelete: Cascade)
+  children  MD_Owner[]  @relation("ownerParent")
   Project   Project[]
   Licenses  Licenses[]
   Documents Documents[]
@@ -649,6 +654,7 @@ model MD_Owner {
   Domains   Domains[]
   Asset     Asset[]
   ATS       ATS[]
+  User      User[]
 
   @@map("md_owner")
 }
@@ -765,7 +771,7 @@ model Change_Request {
 }
 
 model SubTask {
-  id              Int     @id @default(autoincrement()) @unique
+  id              Int     @id @unique @default(autoincrement())
   changeRequestId String  @db.Char(36)
   text            String
   completed       Boolean @default(false)

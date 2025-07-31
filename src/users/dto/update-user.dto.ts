@@ -29,4 +29,9 @@ export class UpdateUserDto {
   @IsOptional()
   @IsString()
   np: string;
+
+  @IsOptional()
+  @Type(() => Number)
+  @IsNumber({}, { message: 'department_id must be a valid number' })
+  department_id: number;
 }

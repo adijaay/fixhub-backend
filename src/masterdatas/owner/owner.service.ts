@@ -7,7 +7,7 @@ export class OwnerService {
   constructor(
     private logService: LogService,
     private prisma: PrismaService,
-  ) {}
+  ) { }
 
   async findAll(data?: any) {
     const where: any = {};
@@ -130,6 +130,22 @@ export class OwnerService {
 
     if (exist) {
       throw new BadRequestException('Owner already exists');
+    }
+
+    if (data.parent_id) {
+      if (data.parent_id === id) {
+        throw new BadRequestException('Parent ID cannot be the same as the current owner ID');
+      }
+
+      const parentExist = await prisma.mD_Owner.findUnique({
+        where: {
+          id: data.parent_id,
+        },
+      });
+
+      if (!parentExist) {
+        throw new BadRequestException('Parent owner not found');
+      }
     }
 
     const transaction = await prisma.$transaction(async (tx) => {
