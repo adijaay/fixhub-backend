@@ -1,22 +1,70 @@
 stages:
-  - install
+  - sync-source
+  - database
   - build
   - deploy
+
+variables:
+  APP_DIR: /home/svr-app-fixhub/Aplikasi/backend
 
 default:
   tags:
     - backend-fixhub
+  before_script:
+    - echo "🔑 Setting up SSH & Git safe directory"
+    - apt-get update -y && apt-get install -y openssh-client
+    - git config --global --add safe.directory "$APP_DIR"
+    - eval "$(ssh-agent -s)"
+    - mkdir -p ~/.ssh
+    - chmod 700 ~/.ssh
+    - echo "$SSH_PRIVATE_KEY" | tr -d '\r' | ssh-add -
+    - ssh-keyscan git.peruri.co.id >> ~/.ssh/known_hosts
+    - chmod 644 ~/.ssh/known_hosts
 
-install:
-  stage: install
+sync-source:
+  stage: sync-source
   script:
-    - npm ci
+    - |
+      if [ "$CI_COMMIT_REF_NAME" = "main" ]; then
+        APP_DIR="/home/svr-app-fixhub/Aplikasi/backend"
+      else
+        APP_DIR="/home/svr-app-fixhub/Aplikasi/backend-dev"
+      fi
+
+      echo "🚀 Deploying branch $CI_COMMIT_REF_NAME to $APP_DIR"
+
+      if [ ! -d "$APP_DIR/.git" ]; then
+        echo "📥 Cloning repo into $APP_DIR"
+        git clone -b "$CI_COMMIT_REF_NAME" git@git.peruri.co.id:guntursatya/backend_fixhub.git "$APP_DIR"
+      else
+        echo "🔄 Updating repo in $APP_DIR"
+        cd "$APP_DIR"
+        git fetch origin
+        git checkout "$CI_COMMIT_REF_NAME"
+        git reset --hard origin/"$CI_COMMIT_REF_NAME"
+      fi
+
+db:
+  stage: database
+  only:
+    - dev
+  script:
+    - echo "🚀 Deploying DEV database"
+    - cd /home/svr-app-fixhub/Aplikasi/backend-dev
+    - npx prisma migrate dev --name auto-dev
 
 build:
   stage: build
   script:
-    - npx prisma generate
-    - npm run build
+    - |
+      if [ "$CI_COMMIT_REF_NAME" = "main" ]; then
+        APP_DIR="/home/svr-app-fixhub/Aplikasi/backend"
+      else
+        APP_DIR="/home/svr-app-fixhub/Aplikasi/backend-dev"
+      fi
+      cd "$APP_DIR"
+      npm install
+      npm run build
   artifacts:
     paths:
       - dist/
@@ -29,7 +77,6 @@ deploy-dev:
   script:
     - echo "🚀 Deploying DEV branch on this server"
     - cd /home/svr-app-fixhub/Aplikasi/backend-dev
-    - npx prisma migrate dev --name auto-dev
     - sudo -u svr-app-fixhub pm2 restart backend-dev || sudo -u svr-app-fixhub pm2 start dist/src/main.js --name backend-dev
 
 deploy-prod:
