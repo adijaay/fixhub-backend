@@ -1,21 +1,58 @@
 stages:
-  - install
+  - sync-source
+  - database
   - build
   - deploy
 
 default:
   tags:
     - backend-fixhub
+  before_script:
+    - echo "🔑 Setting up SSH & Git safe directory"
+    - apt-get update -y && apt-get install -y openssh-client
+    - eval "$(ssh-agent -s)"
+    - mkdir -p ~/.ssh
+    - chmod 700 ~/.ssh
+    - echo "$SSH_PRIVATE_KEY" | tr -d '\r' | ssh-add -
+    - ssh-keyscan git.peruri.co.id >> ~/.ssh/known_hosts
+    - chmod 644 ~/.ssh/known_hosts
 
-install:
-  stage: install
+# ========================= DEV =========================
+
+sync-source-dev:
+  stage: sync-source
+  only:
+    - dev
   script:
-    - npm ci
+    - export APP_DIR="/home/svr-app-fixhub/Aplikasi/backend-dev"
+    - echo "🚀 Cloning/Updating DEV repo into $APP_DIR"
+    - |
+      if [ ! -d "$APP_DIR/.git" ]; then
+        git clone -b dev git@git.peruri.co.id:guntursatya/backend_fixhub.git "$APP_DIR"
+      else
+        cd "$APP_DIR"
+        git config --global --add safe.directory "$APP_DIR"
+        git fetch origin
+        git checkout dev
+        git reset --hard origin/dev
+      fi
 
-build:
+db-dev:
+  stage: database
+  only:
+    - dev
+  script:
+    - cd /home/svr-app-fixhub/Aplikasi/backend-dev
+    - echo "🚀 Running dev database migration"
+    - npx prisma migrate dev --name auto-dev
+
+build-dev:
   stage: build
+  only:
+    - dev
   script:
-    - npx prisma generate
+    - cd /home/svr-app-fixhub/Aplikasi/backend-dev
+    - npm install
     - npm run build
   artifacts:
     paths:
@@ -27,17 +64,49 @@ deploy-dev:
   only:
     - dev
   script:
-    - echo "🚀 Deploying DEV branch on this server"
     - cd /home/svr-app-fixhub/Aplikasi/backend-dev
-    - npx prisma migrate dev --name auto-dev
+    - echo "🚀 Deploying DEV"
     - sudo -u svr-app-fixhub pm2 restart backend-dev || sudo -u svr-app-fixhub pm2 start dist/src/main.js --name backend-dev
+
+# ========================= PROD =========================
+
+sync-source-prod:
+  stage: sync-source
+  only:
+    - main
+  script:
+    - export APP_DIR="/home/svr-app-fixhub/Aplikasi/backend"
+    - echo "🚀 Cloning/Updating PROD repo into $APP_DIR"
+    - |
+      if [ ! -d "$APP_DIR/.git" ]; then
+        git clone -b main git@git.peruri.co.id:guntursatya/backend_fixhub.git "$APP_DIR"
+      else
+        cd "$APP_DIR"
+        git config --global --add safe.directory "$APP_DIR"
+        git fetch origin
+        git checkout main
+        git reset --hard origin/main
+      fi
+
+build-prod:
+  stage: build
+  only:
+    - main
+  script:
+    - cd /home/svr-app-fixhub/Aplikasi/backend
+    - npm install
+    - npm run build
+  artifacts:
+    paths:
+      - dist/
+      - prisma/
 
 deploy-prod:
   stage: deploy
   only:
     - main
   script:
-    - echo "🚀 Deploying PROD branch on this server"
     - cd /home/svr-app-fixhub/Aplikasi/backend
+    - echo "🚀 Deploying PROD"
     - npx prisma migrate deploy
     - sudo -u svr-app-fixhub pm2 restart backend-prod || sudo -u svr-app-fixhub pm2 start dist/src/main.js --name backend-prod
