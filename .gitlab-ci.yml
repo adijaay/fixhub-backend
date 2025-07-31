@@ -55,6 +55,7 @@ build-dev:
     - npm install
     - npm run build
   artifacts:
+    expire_in: 6 hours
     paths:
       - dist/
       - prisma/
@@ -97,6 +98,7 @@ build-prod:
     - npm install
     - npm run build
   artifacts:
+    expire_in: 6 hours
     paths:
       - dist/
       - prisma/

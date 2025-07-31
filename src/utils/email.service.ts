@@ -23,14 +23,20 @@ export class EmailService {
     //   },
     // });
 
+    // this.transporter = nodemailer.createTransport({
+    //   host: this.configService.get<string>('EMAIL_HOST'),
+    //   port: this.configService.get<number>('EMAIL_PORT'),
+    //   secure: this.configService.get<boolean>('EMAIL_SECURE'), // false for STARTTLS
+    //   tls: {
+    //     rejectUnauthorized: false, // opsional kalau self-signed atau testing
+    //   },
+    //   auth: null,
+    // });
+
     this.transporter = nodemailer.createTransport({
-      host: this.configService.get<string>('EMAIL_HOST'),
-      port: this.configService.get<number>('EMAIL_PORT'),
-      secure: this.configService.get<boolean>('EMAIL_SECURE'), // false for STARTTLS
-      tls: {
-        rejectUnauthorized: false, // opsional kalau self-signed atau testing
-      },
-      auth: null,
+      sendmail: true,
+      newline: 'unix',
+      path: '/usr/sbin/sendmail',
     });
   }
 
