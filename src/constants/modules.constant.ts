@@ -25,6 +25,8 @@ export const ModulesConstant = [
   'domains',
   'owner',
   'ats',
+  'room',
+  'roombooking',
 ];
 
 export const ModuleConstantKey = {
