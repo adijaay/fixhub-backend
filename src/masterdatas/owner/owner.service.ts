@@ -38,6 +38,7 @@ export class OwnerService {
 
     const items = await this.prisma.mD_Owner.findMany({
       where,
+      include: { parent: true },
       skip: skip,
       take: perPage,
     });
@@ -97,6 +98,9 @@ export class OwnerService {
       where: {
         id: id,
       },
+      include: {
+        parent: true
+      }
     });
   }
 
