@@ -111,4 +111,4 @@ deploy-prod:
     - cd /home/svr-app-fixhub/Aplikasi/backend
     - echo "🚀 Deploying PROD"
     - npx prisma migrate deploy
-    - sudo -u svr-app-fixhub pm2 restart backend-prod || sudo -u svr-app-fixhub pm2 start dist/src/main.js --name backend-prod
+    - sudo -u svr-app-fixhub pm2 restart backend || sudo -u svr-app-fixhub pm2 start dist/src/main.js --name backend
