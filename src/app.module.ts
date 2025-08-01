@@ -27,6 +27,7 @@ import { SummaryModule } from './ai/summary.module';
 import { SuppliersModule } from './suppliers/suppliers.module';
 import { ChangeModuleModule } from './changes2/change_module.module';
 import { ChangeRequestModule } from './change_request/change_request.module';
+import { RoomsModule } from './rooms/rooms.module';
 
 @Module({
   imports: [
@@ -57,6 +58,7 @@ import { ChangeRequestModule } from './change_request/change_request.module';
     SummaryModule,
     SuppliersModule,
     ChangeRequestModule,
+    RoomsModule,
     // ServeStaticModule.forRoot({
     //   rootPath: join(__dirname, '..', '..', 'public'),
     //   serveRoot: '/files/',

@@ -35,6 +35,8 @@ async function main() {
       domains: 'c,r,u,d',
       owner: 'c,r,u,d',
       ats: 'c,r,u,d',
+      rooms: 'c,r,u,d',
+      roombooking: 'c,r,u,d',
     },
     admin: {
       permission: 'c,r,u',

@@ -36,6 +36,7 @@ model User {
   name          String
   email         String    @unique
   password      String
+  phone         String?
   role          Int?
   np            String?   @unique
   department_id Int?
@@ -57,6 +58,7 @@ model User {
   Standard_Policy    Standard_Policy[]
   JWTToken           JWTToken[]
   Change_Request     Change_Request[]
+  RoomBooking        RoomBooking[]
 
   @@map("users")
 }
@@ -790,6 +792,34 @@ model ApprovalChangeRequest {
   changeRequest Change_Request @relation(fields: [changeRequestId], references: [id], onDelete: Cascade)
 
   @@map("approval_change_requests")
+}
+
+model Room {
+  id               Int           @id @default(autoincrement())
+  name             String
+  location         String?
+  capacity         Int?
+  requiresApproval Boolean       @default(false)
+  bookings         RoomBooking[]
+
+  @@map("rooms")
+}
+
+model RoomBooking {
+  id     Int  @id @default(autoincrement())
+  room   Room @relation(fields: [roomId], references: [id], onDelete: Cascade)
+  roomId Int
+
+  user   User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  userId Int
+
+  startTime   DateTime
+  endTime     DateTime
+  title       String
+  description String?
+  status      String   @default("booked")
+
+  @@index([roomId, startTime, endTime])
 }
 
 enum StatusTicket {

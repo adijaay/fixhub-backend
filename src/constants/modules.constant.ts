@@ -54,4 +54,6 @@ export const ModuleConstantKey = {
   suppliers: 'suppliers',
   domains: 'domains',
   ats: 'ats',
+  room: 'room',
+  roombooking: 'roombooking',
 };
