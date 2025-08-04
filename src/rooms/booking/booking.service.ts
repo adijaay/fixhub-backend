@@ -1,12 +1,15 @@
 import { BadRequestException, ConflictException, Injectable, NotFoundException } from '@nestjs/common';
 import { PrismaService } from 'src/prisma';
-import { LogService } from 'src/utils';
+import { logger, LogService } from 'src/utils';
 import { CreateBookingDto } from './dto/create-booking.dto';
 import { UpdateBookingDto } from './dto/update-booking.dto';
+import { WhatsappService } from 'src/whatsapp/whatsapp.service';
 
 @Injectable()
 export class BookingService {
-    constructor(private prisma: PrismaService, private logService: LogService) { }
+    constructor(private prisma: PrismaService, private logService: LogService,
+        private whatsappService: WhatsappService, // tambahkan dependency ini
+    ) { }
 
     async findAll(data?: any) {
         const where: any = {};
@@ -125,6 +128,12 @@ export class BookingService {
 
         const status = room.requiresApproval ? 'pending' : 'booked';
 
+        const user = await this.prisma.user.findUnique({ where: { id: userId } });
+
+        if (!user) {
+            throw new NotFoundException(`User #${userId} not found`);
+        }
+
         const transaction = await prisma.$transaction(async (tx) => {
             const result = await this.prisma.roomBooking.create({
                 data: {
@@ -147,8 +156,26 @@ export class BookingService {
                 );
             }
 
+            // if (user.phone) {
+            //     const message = `Booking ruang ${room.name} pada ${startTime} - ${endTime} berhasil dibuat.`;
+            //     await this.whatsappService.sendMessage(user.phone, message);
+            // }
+
             return result;
         });
+
+        if (user.phone && status === 'booked') {
+            const startDate = new Date(startTime);
+            const endDate = new Date(endTime);
+            const formattedRange = `${startDate.toLocaleString('id-ID', { dateStyle: 'medium', timeStyle: 'short' })} - ${endDate.toLocaleString('id-ID', { dateStyle: 'medium', timeStyle: 'short' })}`;
+
+            const message = `Booking ruang ${room.name} pada ${formattedRange} berhasil dibuat.`;
+            try {
+                await this.whatsappService.sendMessage(user.phone, message);
+            } catch (error) {
+                logger.error(`Gagal kirim WhatsApp: ${error?.message || error}`);
+            }
+        }
 
         return transaction;
     }
