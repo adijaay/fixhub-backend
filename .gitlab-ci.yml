@@ -54,11 +54,11 @@ build-dev:
     - cd /home/svr-app-fixhub/Aplikasi/backend-dev
     - npm install
     - npm run build
-  artifacts:
-    expire_in: 6 hours
-    paths:
-      - dist/
-      - prisma/
+  # artifacts:
+  #   expire_in: 6 hours
+  #   paths:
+  #     - dist/
+  #     - prisma/
 
 deploy-dev:
   stage: deploy
