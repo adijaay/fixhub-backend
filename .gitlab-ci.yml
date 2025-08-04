@@ -1,6 +1,6 @@
 stages:
   - sync-source
-  - database
+  # - database
   - build
   - deploy
 
@@ -37,14 +37,14 @@ sync-source-dev:
         git reset --hard origin/dev
       fi
 
-db-dev:
-  stage: database
-  only:
-    - dev
-  script:
-    - cd /home/svr-app-fixhub/Aplikasi/backend-dev
-    - echo "🚀 Running dev database migration"
-    - npx prisma migrate dev --name auto-dev
+# db-dev:
+#   stage: database
+#   only:
+#     - dev
+#   script:
+#     - cd /home/svr-app-fixhub/Aplikasi/backend-dev
+#     - echo "🚀 Running dev database migration"
+#     - npx prisma migrate dev --name auto-dev
 
 build-dev:
   stage: build
