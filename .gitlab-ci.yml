@@ -67,6 +67,7 @@ deploy-dev:
   script:
     - cd /home/svr-app-fixhub/Aplikasi/backend-dev
     - echo "🚀 Deploying DEV"
+    - npx prisma migrate deploy
     - sudo -u svr-app-fixhub pm2 restart backend-dev || sudo -u svr-app-fixhub pm2 start dist/src/main.js --name backend-dev
 
 # ========================= PROD =========================
