@@ -16,15 +16,29 @@ export class WhatsappService {
         this.apiKey = this.configService.get<string>('WHATSAPP_API_KEY');
     }
 
+    // async sendMessage(number: string, message: string) {
+    //     const payload = { number, message };
+    //     const headers = {
+    //         'x-api-key': this.apiKey,
+    //         'Content-Type': 'application/json',
+    //     };
+
+    //     const response = await firstValueFrom(
+    //         this.httpService.post(`${this.apiUrl}/send-message`, payload, { headers }),
+    //     );
+
+    //     return response.data;
+    // }
+
     async sendMessage(number: string, message: string) {
         const payload = { number, message };
         const headers = {
-            'x-api-key': this.apiKey,
+            'Authorization': `Bearer ${this.apiKey}`,
             'Content-Type': 'application/json',
         };
 
         const response = await firstValueFrom(
-            this.httpService.post(`${this.apiUrl}/send-message`, payload, { headers }),
+            this.httpService.post(`${this.apiUrl}/whatsapp/send`, payload, { headers }),
         );
 
         return response.data;
