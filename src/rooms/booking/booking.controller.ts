@@ -155,6 +155,10 @@ export class BookingController {
         throw new NotFoundException(`Room booking #${id} not found`);
       }
 
+      if (exist.userId !== user_id) {
+        throw new BadRequestException('You are not allowed to delete this booking');
+      }
+
       const log = {
         old_value: exist,
         item_type: Table.roombooking,
@@ -172,4 +176,46 @@ export class BookingController {
       handleError(error, 'Error deleting room booking');
     }
   }
+
+  @UseGuards(JwtAuthGuard)
+  @Put('my')
+  async updateMy(
+    @Query('id') id: number,
+    @Body() dto: UpdateBookingDto,
+    @Request() req: any,
+  ) {
+    try {
+      id = Number(id);
+      if (!id) throw new BadRequestException('id is required');
+
+      const exist = await this.bookingService.findOne(id);
+      const user_id = Number(req.user.user_id);
+
+      if (!exist) {
+        throw new NotFoundException(`Room booking #${id} not found`);
+      }
+
+      if (exist.userId !== user_id) {
+        throw new BadRequestException('You are not allowed to update this booking');
+      }
+
+      const log = {
+        item_id: id,
+        item_type: Table.roombooking,
+        old_value: exist,
+        userId: user_id,
+      };
+
+      const result = await this.bookingService.update(id, dto, log);
+
+      return {
+        statusCode: 200,
+        message: 'Your room booking updated successfully',
+        data: result,
+      };
+    } catch (error) {
+      handleError(error, 'Error updating your room booking');
+    }
+  }
+
 }
