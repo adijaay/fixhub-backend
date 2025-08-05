@@ -251,7 +251,7 @@ export class EmailService {
       },
     });
 
-    const emailSender = to?.value || 'guntursatya812@gmail.com';
+    const emailSender = to?.value || 'guntur.pramudya@inadigital.co.id';
     const mailOptions = {
       from,
       to: emailSender,
