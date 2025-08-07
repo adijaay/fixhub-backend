@@ -82,7 +82,6 @@ export class AtsController {
   }
 
   @UseGuards(JwtAuthGuard)
-  @HttpCode(200)
   @Post('store')
   @UseInterceptors(
     FilesInterceptor('documents', 10, {

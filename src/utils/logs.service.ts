@@ -4,7 +4,7 @@ import { PrismaService } from 'src/prisma/prisma.service';
 
 @Injectable()
 export class LogService {
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(private readonly prisma: PrismaService) { }
 
   async createLog(
     item_type: string,
@@ -29,7 +29,7 @@ export class LogService {
   }
 
   async updateLog(
-    item_id: number,
+    item_id: number | string,
     item_type: string,
     old_value: any,
     new_value: any,
@@ -40,7 +40,7 @@ export class LogService {
       return null;
     }
     const logData = {
-      item_id: item_id,
+      item_id: String(item_id),
       item_type: item_type,
       action_type: 'update ' + item_type,
       old_value: old_value,
@@ -54,7 +54,7 @@ export class LogService {
   }
 
   async deleteLog(
-    item_id: number,
+    item_id: number | string,
     item_type: string,
     old_value: any,
     userId: number,
@@ -65,7 +65,7 @@ export class LogService {
     }
 
     const logData = {
-      item_id: item_id,
+      item_id: String(item_id),
       item_type: item_type,
       action_type: 'delete ' + item_type,
       old_value: old_value,
