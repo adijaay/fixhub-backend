@@ -1,16 +1,20 @@
 import { Injectable } from '@nestjs/common';
+import { Prisma } from '@prisma/client';
+import * as fs from 'fs/promises';
+import * as path from 'path';
+import { Table } from 'src/constants';
 import { PrismaService } from 'src/prisma';
-import { handleError, LogService } from 'src/utils';
+import { handleError, logger, LogService, UploadService } from 'src/utils';
 
 @Injectable()
 export class ChangeRequestService {
   constructor(
     private prisma: PrismaService,
     private logService: LogService,
-    // private uploadService: UploadService,
+    private uploadService: UploadService,
     // private emailService: EmailService,
     // private userService: UsersService,
-  ) {}
+  ) { }
 
   async findAll(data?: any, admin?: boolean) {
     const where: any = {};
@@ -78,7 +82,7 @@ export class ChangeRequestService {
     };
   }
 
-  async create(data: any, logs?: any) {
+  async create(data: any, documents?: Express.Multer.File[], logs?: any) {
     const prisma = this.prisma;
 
     const transaction = await prisma.$transaction(async (tx) => {
@@ -95,26 +99,36 @@ export class ChangeRequestService {
             userId: data.created_by_id,
             SubTask: data.subTasks
               ? {
-                  create: data.subTasks.map((task) => ({
-                    text: task.text,
-                    completed: !!task.completed,
-                  })),
-                }
+                create: data.subTasks.map((task) => ({
+                  text: task.text,
+                  completed: !!task.completed,
+                })),
+              }
               : undefined,
             ApprovalChangeRequest: data.approvals
               ? {
-                  create: data.approvals.map((approval) => ({
-                    role: approval.role,
-                    approved: !!approval.approved,
-                  })),
-                }
+                create: data.approvals.map((approval) => ({
+                  role: approval.role,
+                  approved: !!approval.approved,
+                })),
+              }
               : undefined,
           },
-          include: {
-            SubTask: true,
-            ApprovalChangeRequest: true,
-          },
+          // include: {
+          //   SubTask: true,
+          //   ApprovalChangeRequest: true,
+          //   CRMS_DocsRelated: { include: { document: true } },
+          // },
         });
+
+        if (documents && documents.length > 0) {
+          await this.handleDocuments(
+            documents,
+            result.id,
+            logs?.userId,
+            tx
+          );
+        }
 
         if (logs) {
           await this.logService.createLog(
@@ -125,7 +139,16 @@ export class ChangeRequestService {
           );
         }
 
-        return result;
+        const fullResult = await tx.change_Request.findUnique({
+          where: { id: result.id },
+          include: {
+            SubTask: true,
+            ApprovalChangeRequest: true,
+            CRMS_DocsRelated: { include: { document: true } },
+          },
+        });
+
+        return fullResult;
       } catch (error) {
         handleError(error, 'Error creating change');
       }
@@ -134,7 +157,9 @@ export class ChangeRequestService {
     return transaction;
   }
 
-  async update(id: string, data: any, logs?: any) {
+  async update(id: string, data: any,
+    documents?: Express.Multer.File[],
+    logs?: any) {
     const prisma = this.prisma;
 
     const transaction = await prisma.$transaction(async (tx) => {
@@ -189,6 +214,77 @@ export class ChangeRequestService {
           },
         });
 
+        if (!documents || documents.length === 0) {
+          const relatedDocs = await tx.cRMS_DocsRelated.findMany({
+            where: {
+              changeRequestId: result.id,
+            },
+            include: {
+              document: true,
+            },
+          });
+
+          for (const doc of relatedDocs) {
+            const filePath = path.join(
+              process.cwd(),
+              'public',
+              'assets',
+              'documents',
+              doc.document.filepath,
+            );
+
+            try {
+              await fs.unlink(filePath);
+            } catch (err) {
+              logger.error(err);
+            }
+          }
+
+          await tx.cRMS_DocsRelated.deleteMany({
+            where: {
+              changeRequestId: result.id,
+            },
+          });
+        } else {
+          const relatedDocs = await tx.cRMS_DocsRelated.findMany({
+            where: {
+              changeRequestId: result.id,
+            },
+            include: {
+              document: true,
+            },
+          });
+
+          for (const doc of relatedDocs) {
+            const filePath = path.join(
+              process.cwd(),
+              'public',
+              'assets',
+              'documents',
+              doc.document.filepath,
+            );
+
+            try {
+              await fs.unlink(filePath);
+            } catch (err) {
+              logger.error(err);
+            }
+          }
+
+          await tx.cRMS_DocsRelated.deleteMany({
+            where: {
+              changeRequestId: result.id,
+            },
+          });
+
+          await this.handleDocuments(
+            documents,
+            result.id,
+            logs?.userId,
+            tx,
+          );
+        }
+
         if (logs) {
           await this.logService.createLog(
             logs.item_type,
@@ -217,12 +313,52 @@ export class ChangeRequestService {
         //   where: { changeRequestId: id },
         // });
 
+        const docs_relateds = await tx.cRMS_DocsRelated.findMany({
+          where: {
+            changeRequestId: id,
+          },
+          include: {
+            document: true,
+          },
+        });
+
+        for (const docs_related of docs_relateds) {
+          const filePath = path.join(
+            process.cwd(),
+            'public',
+            'assets',
+            'documents',
+            docs_related.document.filepath,
+          );
+
+          try {
+            await fs.unlink(filePath);
+          } catch (err) {
+            logger.error(err);
+          }
+
+          const doc = await tx.documents.delete({
+            where: {
+              id: docs_related.documentId,
+            },
+          });
+
+          if (doc.assetId) {
+            await tx.asset.delete({
+              where: {
+                id: doc.assetId,
+              },
+            });
+          }
+        }
+
         const deleted = await tx.change_Request.delete({
           where: { id },
         });
 
         if (logs) {
-          await this.logService.createLog(
+          await this.logService.deleteLog(
+            id,
             logs.item_type,
             deleted,
             logs.userId,
@@ -245,7 +381,67 @@ export class ChangeRequestService {
       include: {
         SubTask: true,
         ApprovalChangeRequest: true,
+        CRMS_DocsRelated: {
+          include: {
+            document: true,
+          },
+        },
       },
     });
+  }
+
+  private async handleDocuments(
+    documents: Express.Multer.File[],
+    crms_id: string,
+    userId: number | undefined,
+    tx: Prisma.TransactionClient,
+    owner?: any,
+  ) {
+    for (const document of documents) {
+      try {
+        const fileUrl = this.uploadService.getFileUrl(document);
+        const fileName = document.originalname;
+
+        const asset = await tx.asset.create({
+          data: {
+            name: fileName,
+            item_type: 'change_request_docs',
+            owner_id: owner?.id || null,
+            owner_name: owner?.name || null,
+          },
+        });
+
+        const uploadedDocument = await tx.documents.create({
+          data: {
+            name: fileName,
+            isPublic: false,
+            filename: fileName,
+            filepath: fileUrl,
+            assetId: asset.id,
+          },
+        });
+
+        const log = {
+          item_type: Table.change,
+          userId: userId,
+        };
+
+        await this.logService.createLog(
+          log.item_type,
+          uploadedDocument,
+          log.userId,
+          tx,
+        );
+
+        await tx.cRMS_DocsRelated.create({
+          data: {
+            changeRequestId: crms_id,
+            documentId: uploadedDocument.id,
+          },
+        });
+      } catch (err) {
+        throw err;
+      }
+    }
   }
 }

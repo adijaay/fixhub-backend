@@ -621,7 +621,6 @@ export class AtsService {
 
     return transaction;
   }
-
   //   async exportData(data?: any) {}
 
   private async handleDocuments(

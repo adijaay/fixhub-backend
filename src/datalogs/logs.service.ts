@@ -82,10 +82,11 @@ export class DataLogsService {
     };
   }
 
-  async findByAsset(assetId: number, assetType: string) {
+  async findByAsset(assetId: number | string, assetType: string) {
     return this.prisma.logs.findMany({
       where: {
-        item_id: assetId,
+        // item_id: assetId,
+        item_id: String(assetId),
         item_type: assetType,
       },
       orderBy: {

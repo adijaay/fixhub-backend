@@ -312,6 +312,7 @@ model Documents {
   Knowledge_DocsRelated      Knowledge_DocsRelated[]
   Standar_Policy_DocsRelated Standar_Policy_DocsRelated[]
   ATS_DocsRelated            ATS_DocsRelated[]
+  CRMS_DocsRelated           CRMS_DocsRelated[]
 
   @@map("documents")
 }
@@ -389,7 +390,7 @@ model Approval {
 model Logs {
   id          Int       @id @default(autoincrement())
   userId      Int?
-  item_id     Int?
+  item_id     String?
   item_type   String?
   action_type String?
   old_value   Json?
@@ -768,8 +769,21 @@ model Change_Request {
   user                  User                    @relation(fields: [userId], references: [id], onDelete: Cascade)
   SubTask               SubTask[]
   ApprovalChangeRequest ApprovalChangeRequest[]
+  CRMS_DocsRelated      CRMS_DocsRelated[]
 
   @@map("change_requests")
+}
+
+model CRMS_DocsRelated {
+  id              Int      @id @default(autoincrement())
+  changeRequestId String   @db.Char(36)
+  documentId      Int
+  created_at      DateTime @default(now())
+
+  changeRequest Change_Request @relation(fields: [changeRequestId], references: [id], onDelete: Cascade)
+  document      Documents      @relation(fields: [documentId], references: [id], onDelete: Cascade)
+
+  @@map("crms_docs_related")
 }
 
 model SubTask {

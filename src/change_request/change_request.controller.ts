@@ -11,7 +11,9 @@ import {
   Put,
   Query,
   Request,
+  UploadedFiles,
   UseGuards,
+  UseInterceptors,
 } from '@nestjs/common';
 import { JwtAuthGuard } from 'src/auth/jwt-auth.guard';
 import { Table } from 'src/constants';
@@ -21,6 +23,11 @@ import { UsersService } from 'src/users/users.service';
 import { handleError } from 'src/utils';
 import { Permission } from 'src/utils/permissions';
 import { ChangeRequestService } from './change_request.service';
+import { FilesInterceptor } from '@nestjs/platform-express';
+import { multerConfig } from 'multer.config';
+import { UploadConstantKey } from 'src/constants/upload.constant';
+import { CreateChangeRequestDto } from './dto/create.dto';
+import { UpdateChangeRequestDto } from './dto/update.dto';
 
 @Controller('change-request')
 export class ChangeRequestController {
@@ -28,7 +35,7 @@ export class ChangeRequestController {
     private readonly changeRequestService: ChangeRequestService,
     private readonly usersService: UsersService,
     private readonly prisma: PrismaService,
-  ) {}
+  ) { }
 
   @UseGuards(JwtAuthGuard)
   @HttpCode(200)
@@ -72,8 +79,17 @@ export class ChangeRequestController {
 
   @UseGuards(JwtAuthGuard)
   @Post('store')
+  @UseInterceptors(
+    FilesInterceptor('documents', 10, {
+      storage: multerConfig.documentFile,
+      limits: { fileSize: UploadConstantKey.crmsFileSizeDocument },
+    }),
+  )
   @Permission('changes', 'c')
-  async create(@Body() data: any, @Request() req?) {
+  async create(
+    @Body() data: CreateChangeRequestDto,
+    @UploadedFiles() documents: Express.Multer.File[],
+    @Request() req?) {
     try {
       const currentUserId = req.user.user_id;
       data.created_by_id = currentUserId;
@@ -82,7 +98,7 @@ export class ChangeRequestController {
         item_type: Table.change,
         userId: currentUserId,
       };
-      const result = await this.changeRequestService.create(data, log);
+      const result = await this.changeRequestService.create(data, documents, log);
 
       return {
         statusCode: 201,
@@ -96,8 +112,18 @@ export class ChangeRequestController {
 
   @UseGuards(JwtAuthGuard)
   @Put()
+  @UseInterceptors(
+    FilesInterceptor('documents', 10, {
+      storage: multerConfig.documentFile,
+      limits: { fileSize: UploadConstantKey.crmsFileSizeDocument },
+    }),
+  )
   @Permission('changes', 'u')
-  async update(@Query('id') id: string, @Body() data: any, @Request() req) {
+  async update(
+    @Query('id') id: string,
+    @Body() data: UpdateChangeRequestDto,
+    @UploadedFiles() documents: Express.Multer.File[],
+    @Request() req) {
     try {
       // id = Number(id);
       const currentUserId = req.user.user_id;
@@ -108,7 +134,7 @@ export class ChangeRequestController {
         userId: currentUserId,
       };
 
-      const result = await this.changeRequestService.update(id, data, log);
+      const result = await this.changeRequestService.update(id, data, documents, log);
       return {
         statusCode: 200,
         message: 'Changes updated successfully',
