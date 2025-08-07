@@ -43,4 +43,6 @@ export const Table = {
   supplier: 'suppliers',
   domains: 'domains',
   ats: 'ats',
+  room: 'rooms',
+  roombooking: 'roombooking',
 };

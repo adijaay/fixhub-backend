@@ -2,7 +2,7 @@ import { Injectable } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import * as nodemailer from 'nodemailer';
 import { PrismaService } from 'src/prisma';
-import { logger } from './logger.utils';
+import { logger } from '../utils/logger.utils';
 import { SettingConstantKey } from 'src/constants/settings.constant';
 
 @Injectable()
@@ -21,16 +21,6 @@ export class EmailService {
     //     user: this.configService.get<string>('EMAIL_USER'),
     //     pass: this.configService.get<string>('EMAIL_PASS'),
     //   },
-    // });
-
-    // this.transporter = nodemailer.createTransport({
-    //   host: this.configService.get<string>('EMAIL_HOST'),
-    //   port: this.configService.get<number>('EMAIL_PORT'),
-    //   secure: this.configService.get<boolean>('EMAIL_SECURE'), // false for STARTTLS
-    //   tls: {
-    //     rejectUnauthorized: false, // opsional kalau self-signed atau testing
-    //   },
-    //   auth: null,
     // });
 
     this.transporter = nodemailer.createTransport({
@@ -261,7 +251,7 @@ export class EmailService {
       },
     });
 
-    const emailSender = to?.value || 'guntursatya812@gmail.com';
+    const emailSender = to?.value || 'guntur.pramudya@inadigital.co.id';
     const mailOptions = {
       from,
       to: emailSender,

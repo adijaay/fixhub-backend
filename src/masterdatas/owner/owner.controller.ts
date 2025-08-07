@@ -104,7 +104,7 @@ export class OwnerController {
   @Permission(ModuleConstantKey.owner, 'u')
   async update(
     @Query('id') id: number,
-    @Body() data: any,
+    @Body() data: CreateOwnerDto,
     @Request() req: any,
   ) {
     try {

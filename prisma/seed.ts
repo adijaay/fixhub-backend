@@ -35,6 +35,8 @@ async function main() {
       domains: 'c,r,u,d',
       owner: 'c,r,u,d',
       ats: 'c,r,u,d',
+      rooms: 'c,r,u,d',
+      roombooking: 'c,r,u,d',
     },
     admin: {
       permission: 'c,r,u',
@@ -64,6 +66,8 @@ async function main() {
       domains: 'c,r,u',
       owner: 'c,r,u',
       ats: 'c,r,u',
+      rooms: 'c,r,u,d',
+      roombooking: 'c,r,u,d',
     },
     user: {
       // incident: 'c,r',
@@ -75,6 +79,8 @@ async function main() {
       knowledge: 'r',
       documents: 'r',
       standard_policy: 'r',
+      rooms: 'c,r',
+      roombooking: 'c,r',
     },
   };
 

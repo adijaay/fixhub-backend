@@ -4,7 +4,6 @@ import * as dotenv from 'dotenv';
 import { ValidationPipe } from '@nestjs/common';
 // import { join } from 'path';
 import { NestExpressApplication } from '@nestjs/platform-express';
-// import * as bodyParser from 'body-parser';
 import { ConfigService } from '@nestjs/config';
 
 dotenv.config();
@@ -22,10 +21,20 @@ async function bootstrap() {
   //   origin: '*',
   // });
 
+  const environment = process.env.ENVIRONMENT || 'prod'; 
+
   app.enableCors({
-    origin: 'https://fixhub.peruri.co.id',
+    origin:
+      environment === 'dev'
+        ? [
+          'http://localhost:3000',
+          'http://127.0.0.1:3000',
+          'https://fixhub.peruri.co.id',
+        ]
+        : ['https://fixhub.peruri.co.id'],
     credentials: true,
   });
+
 
   // app.use(bodyParser.urlencoded({ extended: true }));
   // app.use(bodyParser.json());

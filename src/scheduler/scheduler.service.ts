@@ -9,6 +9,7 @@ import { DomainService } from 'src/assets/domain/domain.service';
 import { AtsService } from 'src/assets/ats/ats.service';
 import { ComputersService } from 'src/assets/computers/computers.service';
 import { ProjectsService } from 'src/projects/projects.service';
+import * as fs from 'fs';
 
 const logger = createLogger({
   // format: format.combine(format.timestamp(), format.json()),
@@ -21,7 +22,7 @@ const logger = createLogger({
     }),
   ),
   transports: [
-    new transports.Console(),
+    // new transports.Console(),
     new transports.File({ filename: 'cron.log' }),
   ],
 });
@@ -37,7 +38,7 @@ export class SchedulerService {
     private readonly computerService: ComputersService,
     private readonly projectService: ProjectsService,
     private prisma: PrismaService,
-  ) {}
+  ) { }
 
   // @Cron('*/2 * * * *') // Berjalan setiap 2 menit
   @Cron('0 * * * *') // Cron job akan dijalankan setiap sejam
@@ -226,6 +227,25 @@ export class SchedulerService {
       const body = `The RAB associated with ATS "${item.ats.name}" is nearing expiration (in ${days} days). Please ensure all necessary measures are taken.`;
 
       await this.emailService.sendReminderEmail(subject, body);
+    }
+  }
+
+  @Cron('0 0 1 1,4,7,10 *')
+  // @Cron('*/2 * * * *') // Berjalan setiap 2 menit
+  async clearApplicationLog() {
+    const appLogPath = 'application.log';
+    const cronLogPath = 'cron.log';
+    try {
+      fs.writeFileSync(appLogPath, '');
+      logger.info('application.log cleared by scheduler');
+    } catch (error) {
+      logger.error(`Failed to clear application.log: ${error?.message || error}`);
+    }
+    try {
+      fs.writeFileSync(cronLogPath, '');
+      logger.info('cron.log cleared by scheduler');
+    } catch (error) {
+      logger.error(`Failed to clear cron.log: ${error?.message || error}`);
     }
   }
 }

@@ -7,13 +7,22 @@ export class OwnerService {
   constructor(
     private logService: LogService,
     private prisma: PrismaService,
-  ) {}
+  ) { }
 
   async findAll(data?: any) {
     const where: any = {};
 
     if (data.search) {
       where.OR = [{ name: { contains: data.search } }];
+    }
+    const isParent = data.isParent;
+
+    if (isParent) {
+      if (data.isParent == true) {
+        where.parent_id = { not: null };
+      } else {
+        where.parent_id = null;
+      }
     }
 
     const page = Number(data.page) || 1;
@@ -29,6 +38,7 @@ export class OwnerService {
 
     const items = await this.prisma.mD_Owner.findMany({
       where,
+      include: { parent: true },
       skip: skip,
       take: perPage,
     });
@@ -46,7 +56,7 @@ export class OwnerService {
     try {
       const prisma = this.prisma;
 
-      const exist = await prisma.mD_Type.findFirst({
+      const exist = await prisma.mD_Owner.findFirst({
         where: {
           name: data.name,
         },
@@ -88,6 +98,9 @@ export class OwnerService {
       where: {
         id: id,
       },
+      include: {
+        parent: true
+      }
     });
   }
 
@@ -119,7 +132,7 @@ export class OwnerService {
 
   async update(id: number, data: any, logs?: any) {
     const prisma = this.prisma;
-    const exist = await prisma.mD_Type.findFirst({
+    const exist = await prisma.mD_Owner.findFirst({
       where: {
         name: data.name,
         NOT: {
@@ -130,6 +143,22 @@ export class OwnerService {
 
     if (exist) {
       throw new BadRequestException('Owner already exists');
+    }
+
+    if (data.parent_id) {
+      if (data.parent_id === id) {
+        throw new BadRequestException('Parent ID cannot be the same as the current owner ID');
+      }
+
+      const parentExist = await prisma.mD_Owner.findUnique({
+        where: {
+          id: data.parent_id,
+        },
+      });
+
+      if (!parentExist) {
+        throw new BadRequestException('Parent owner not found');
+      }
     }
 
     const transaction = await prisma.$transaction(async (tx) => {

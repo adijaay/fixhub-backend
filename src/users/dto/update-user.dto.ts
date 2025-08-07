@@ -1,5 +1,5 @@
 import { Type } from 'class-transformer';
-import { IsEmail, IsNumber, IsOptional, IsString } from 'class-validator';
+import { IsEmail, IsNumber, IsOptional, IsString, Matches } from 'class-validator';
 
 export class UpdateUserDto {
   @IsString()
@@ -29,4 +29,14 @@ export class UpdateUserDto {
   @IsOptional()
   @IsString()
   np: string;
+
+  @IsOptional()
+  @Type(() => Number)
+  @IsNumber({}, { message: 'department_id must be a valid number' })
+  department_id: number;
+
+  @IsOptional()
+  @IsString()
+  @Matches(/^628\d{7,11}$/, { message: 'phone must start with 628 and contain 10-14 digits' })
+  phone?: string;
 }
