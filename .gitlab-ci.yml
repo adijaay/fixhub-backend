@@ -94,12 +94,12 @@ sync-source-prod:
         git reset --hard origin/main
       fi
 
-db-dev:
+db-prod:
   stage: database
   only:
     - main
   script:
-    - cd /home/svr-app-fixhub/Aplikasi/backend-dev
+    - cd /home/svr-app-fixhub/Aplikasi/backend
     - echo "🚀 Running dev database migration"
     - npx prisma migrate deploy
 
