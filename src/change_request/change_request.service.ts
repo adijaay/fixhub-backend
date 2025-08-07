@@ -386,6 +386,14 @@ export class ChangeRequestService {
             document: true,
           },
         },
+        user: {
+          select: {
+            name: true,
+            email: true,
+            image: true,
+            Role: true,
+          },
+        },
       },
     });
   }
