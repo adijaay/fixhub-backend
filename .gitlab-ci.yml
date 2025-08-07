@@ -1,6 +1,6 @@
 stages:
   - sync-source
-  # - database
+  - database
   - build
   - deploy
 
@@ -37,14 +37,16 @@ sync-source-dev:
         git reset --hard origin/dev
       fi
 
-# db-dev:
-#   stage: database
-#   only:
-#     - dev
-#   script:
-#     - cd /home/svr-app-fixhub/Aplikasi/backend-dev
-#     - echo "🚀 Running dev database migration"
-#     - npx prisma migrate dev --name auto-dev
+db-dev:
+  stage: database
+  only:
+    - dev
+  script:
+    - cd /home/svr-app-fixhub/Aplikasi/backend-dev
+    # - echo "🚀 Running dev database migration"
+    # - npx prisma migrate dev --name auto-dev
+    - echo "🚀 Running dev database migration"
+    - npx prisma migrate deploy
 
 build-dev:
   stage: build
@@ -67,7 +69,7 @@ deploy-dev:
   script:
     - cd /home/svr-app-fixhub/Aplikasi/backend-dev
     - echo "🚀 Deploying DEV"
-    - npx prisma migrate deploy
+    # - npx prisma migrate deploy
     - sudo -u svr-app-fixhub pm2 restart backend-dev || sudo -u svr-app-fixhub pm2 start dist/src/main.js --name backend-dev
 
 # ========================= PROD =========================
@@ -90,6 +92,15 @@ sync-source-prod:
         git reset --hard origin/main
       fi
 
+db-dev:
+  stage: database
+  only:
+    - main
+  script:
+    - cd /home/svr-app-fixhub/Aplikasi/backend-dev
+    - echo "🚀 Running dev database migration"
+    - npx prisma migrate deploy
+
 build-prod:
   stage: build
   only:
@@ -111,5 +122,4 @@ deploy-prod:
   script:
     - cd /home/svr-app-fixhub/Aplikasi/backend
     - echo "🚀 Deploying PROD"
-    - npx prisma migrate deploy
     - sudo -u svr-app-fixhub pm2 restart backend || sudo -u svr-app-fixhub pm2 start dist/src/main.js --name backend
