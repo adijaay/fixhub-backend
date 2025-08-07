@@ -54,7 +54,9 @@ build-dev:
     - dev
   script:
     - cd /home/svr-app-fixhub/Aplikasi/backend-dev
+    - echo "🚀 Building DEV"
     - npm install
+    - npx prisma generate
     - npm run build
   # artifacts:
   #   expire_in: 6 hours
@@ -107,7 +109,9 @@ build-prod:
     - main
   script:
     - cd /home/svr-app-fixhub/Aplikasi/backend
+    - echo "🚀 Building PROD"
     - npm install
+    - npx prisma generate
     - npm run build
   artifacts:
     expire_in: 6 hours
