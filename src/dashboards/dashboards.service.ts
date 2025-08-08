@@ -5,7 +5,7 @@ import { PrismaService } from 'src/prisma';
 
 @Injectable()
 export class DashboardsService {
-  constructor(private prisma: PrismaService) {}
+  constructor(private prisma: PrismaService) { }
 
   async assetData(data?: any) {
     const prisma = this.prisma;
@@ -253,11 +253,11 @@ export class DashboardsService {
 
     const yearFilter = year
       ? {
-          created_at: {
-            gte: startOfYear,
-            lte: endOfYear,
-          },
-        }
+        created_at: {
+          gte: startOfYear,
+          lte: endOfYear,
+        },
+      }
       : {};
 
     const ownerFilter = owner ? { owner_id: owner } : {};
@@ -615,11 +615,11 @@ export class DashboardsService {
 
     const yearFilter = year
       ? {
-          created_at: {
-            gte: startOfYear,
-            lte: endOfYear,
-          },
-        }
+        created_at: {
+          gte: startOfYear,
+          lte: endOfYear,
+        },
+      }
       : {};
 
     // Ticket Counts by Type and Status
@@ -976,5 +976,252 @@ export class DashboardsService {
         count: r._count.status,
       })),
     };
+  }
+
+  async assetSummaryData(data?: any) {
+    const prisma = this.prisma;
+
+    const year = data?.year ? Number(data.year) : null;
+    const owner = data?.owner_id ? Number(data.owner_id) : null;
+
+    const startOfYear = year ? new Date(`${year}-01-01T00:00:00.000Z`) : null;
+    const endOfYear = year ? new Date(`${year}-12-31T23:59:59.999Z`) : null;
+
+    const yearFilter = year
+      ? {
+        created_at: {
+          gte: startOfYear,
+          lte: endOfYear,
+        },
+      }
+      : {};
+
+    const ownerFilter = owner ? { owner_id: owner } : {};
+
+    const combinedFilter = { ...yearFilter, ...ownerFilter };
+
+    const assetCount = await prisma.asset.count({
+      where: combinedFilter,
+    });
+
+    const docsCount = await prisma.documents.count({
+      where: combinedFilter,
+    });
+
+    const computerStats = await prisma.computers.aggregate({
+      where: combinedFilter,
+      _count: true,
+      _sum: {
+        price: true,
+      },
+    });
+
+    const licenseStats = await prisma.licenses.aggregate({
+      where: combinedFilter,
+      _count: true,
+      _sum: {
+        price: true,
+      },
+    });
+
+    const domainStats = await prisma.domains.aggregate({
+      where: combinedFilter,
+      _count: true,
+      _sum: {
+        price: true,
+      },
+    });
+
+    const atsStats = await prisma.aTS.aggregate({
+      where: combinedFilter,
+      _count: true,
+      _sum: {
+        value: true,
+      },
+    });
+
+    const computersCount = computerStats._count;
+    const totalPriceComputer = computerStats._sum.price || 0;
+
+    const licensesCount = licenseStats._count;
+    const totalPriceLicense = licenseStats._sum.price || 0;
+
+    const domainsCount = domainStats._count;
+    const totalPriceDomain = domainStats._sum.price || 0;
+
+    const atsCount = atsStats._count;
+    const totalPriceAts = atsStats._sum.value || 0;
+
+    const licenseWillExpire = await prisma.licenses.count({
+      where: {
+        ...combinedFilter,
+        expiration: {
+          gte: new Date(),
+          lte: new Date(new Date().setDate(new Date().getDate() + 30)),
+        },
+      },
+    });
+
+    const computerWillExpire = await prisma.computers.count({
+      where: {
+        ...combinedFilter,
+        expiration: {
+          gte: new Date(),
+          lte: new Date(new Date().setDate(new Date().getDate() + 30)),
+        },
+      },
+    });
+
+    const domainWillExpire = await prisma.domains.count({
+      where: {
+        ...combinedFilter,
+        expiration_date: {
+          gte: new Date(),
+          lte: new Date(new Date().setDate(new Date().getDate() + 30)),
+        },
+      },
+    });
+
+    const atsWillExpire = await prisma.aTS.count({
+      where: {
+        ...combinedFilter,
+        expiration_date: {
+          gte: new Date(),
+          lte: new Date(new Date().setDate(new Date().getDate() + 30)),
+        },
+      },
+    });
+
+    const licenseExpired = await prisma.licenses.count({
+      where: {
+        ...combinedFilter,
+        expiration: {
+          lte: new Date(),
+        },
+      },
+    });
+
+    const computerExpired = await prisma.computers.count({
+      where: {
+        ...combinedFilter,
+        expiration: {
+          lte: new Date(),
+        },
+      },
+    });
+
+    const domainExpired = await prisma.domains.count({
+      where: {
+        ...combinedFilter,
+        expiration_date: {
+          lte: new Date(),
+        },
+      },
+    });
+
+    const atsExpired = await prisma.aTS.count({
+      where: {
+        ...combinedFilter,
+        expiration_date: {
+          lte: new Date(),
+        },
+      },
+    });
+
+    const totalPriceAsset =
+      totalPriceLicense + totalPriceComputer + totalPriceDomain + totalPriceAts;
+
+    const expiredComputers = await prisma.computers.findMany({
+      where: {
+        ...combinedFilter,
+        expiration: {
+          lte: new Date(),
+        },
+      },
+      select: {
+        id: true,
+        name: true,
+        serial_number: true,
+        expiration: true,
+        price: true,
+      },
+    });
+
+    const expiredLicenses = await prisma.licenses.findMany({
+      where: {
+        ...combinedFilter,
+        expiration: {
+          lte: new Date(),
+        },
+      },
+      select: {
+        id: true,
+        name: true,
+        serial_number: true,
+        expiration: true,
+        price: true,
+      },
+    });
+
+    const expiredAts = await prisma.aTS.findMany({
+      where: {
+        ...combinedFilter,
+        expiration_date: {
+          lte: new Date(),
+        },
+      },
+      select: {
+        id: true,
+        name: true,
+        expiration_date: true,
+        value: true,
+      },
+    });
+
+    const expiredDomains = await prisma.domains.findMany({
+      where: {
+        ...combinedFilter,
+        expiration_date: {
+          lte: new Date(),
+        },
+      },
+      select: {
+        id: true,
+        domain_name: true,
+        expiration_date: true,
+        price: true,
+      },
+    });
+
+    return {
+      totalAset: assetCount,
+      nilaiTotalAset: totalPriceAsset,
+      detailAset: {
+        dokumen: docsCount,
+        komputer: computersCount,
+        domain: domainsCount,
+        lisensi: licensesCount,
+        ats: atsCount,
+      },
+      asetKadaluarsa: {
+        dokumen: domainExpired,
+        komputer: computerExpired,
+        domain: domainExpired,
+        lisensi: licenseExpired,
+        ats: atsExpired,
+      },
+      asetKadaluarsa30: {
+        komputer: computerWillExpire,
+        domain: domainWillExpire,
+        lisensi: licenseWillExpire,
+        ats: atsWillExpire,
+      },
+      detailAsetKadaluarsa: {
+        komputer: expiredComputers,
+        domain: expiredDomains,
+        lisensi: expiredLicenses,
+        ats: expiredAts,
+      }
+    }
   }
 }
