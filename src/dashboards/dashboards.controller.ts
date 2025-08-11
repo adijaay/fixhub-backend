@@ -27,6 +27,24 @@ export class DashboardsController {
     }
   }
 
+  @Post('asset/summary')
+  @UseGuards(JwtAuthGuard)
+  @HttpCode(200)
+  @Permission(ModuleConstantKey.dashboard_asset, 'r')
+  async assetSummary(@Body() data?: any) {
+    try {
+      const result = await this.dashboardsService.assetSummaryData(data);
+
+      return {
+        statusCode: 200,
+        message: 'Data Assets summary retrieved successfully',
+        result,
+      };
+    } catch (error) {
+      handleError(error, 'Error getting Data Assets summary');
+    }
+  }
+
   // @Post('testatsrab')
   // @UseGuards(JwtAuthGuard)
   // @HttpCode(200)
@@ -133,4 +151,6 @@ export class DashboardsController {
       handleError(error, 'Error fetching dashboard status');
     }
   }
+
+
 }

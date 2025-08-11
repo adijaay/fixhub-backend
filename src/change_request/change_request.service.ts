@@ -422,7 +422,7 @@ export class ChangeRequestService {
         const uploadedDocument = await tx.documents.create({
           data: {
             name: fileName,
-            isPublic: false,
+            isPublic: true,
             filename: fileName,
             filepath: fileUrl,
             assetId: asset.id,

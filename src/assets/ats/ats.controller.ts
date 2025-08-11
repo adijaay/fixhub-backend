@@ -31,10 +31,10 @@ import { UploadConstantKey } from 'src/constants/upload.constant';
 export class AtsController {
   constructor(private readonly atsService: AtsService) {}
 
-  @Get('test')
-  async testt() {
-    return this.atsService.getRAbContentExpiringInDays(7);
-  }
+  // @Get('test')
+  // async testt() {
+  //   return this.atsService.getRAbContentExpiringInDays(7);
+  // }
 
   @UseGuards(JwtAuthGuard)
   @HttpCode(200)

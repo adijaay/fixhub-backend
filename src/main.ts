@@ -30,6 +30,7 @@ async function bootstrap() {
           'http://localhost:3000',
           'http://127.0.0.1:3000',
           'https://fixhub.peruri.co.id',
+          'http://10.30.11.150:3003'
         ]
         : ['https://fixhub.peruri.co.id'],
     credentials: true,

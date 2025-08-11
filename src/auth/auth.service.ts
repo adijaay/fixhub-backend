@@ -75,6 +75,15 @@ export class AuthService {
       }),
     );
 
+    const department = await this.prisma.mD_Owner.findUnique({
+      where: {
+        id: result.department_id,
+      },
+      include: {
+        parent: true,
+      },
+    });
+
     const payload = {
       name: result.name,
       username: result.username,
@@ -83,6 +92,8 @@ export class AuthService {
       roleId: result.role,
       roleName: result.Role?.name,
       permission: permissions,
+      phone: result.phone || null,
+      department: department || null,
     };
 
     const expiresIn = process.env.EXP_JWT_ACCESS || '1h';
