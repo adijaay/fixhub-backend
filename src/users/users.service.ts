@@ -149,6 +149,7 @@ export class UsersService {
             department_id: deptToAssign.id || null,
             image: imageUrl,
             np: data.np || null,
+            phone: data.phone || null,
           },
         });
 

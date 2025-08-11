@@ -42,7 +42,6 @@ export class CreateUserDto {
   @IsNumber({}, { message: 'department_id must be a valid number' })
   department_id: number;
 
-
   @IsOptional()
   @IsString()
   @Matches(/^628\d+$/, { message: 'phone must start with 628' })
