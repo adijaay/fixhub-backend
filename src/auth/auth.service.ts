@@ -13,7 +13,7 @@ export class AuthService {
     private readonly usersService: UsersService,
     private readonly jwtService: JwtService,
     private prisma: PrismaService,
-  ) {}
+  ) { }
 
   async signIn(data: LoginDto, @Req() req?: Request): Promise<any> {
     const user = await this.usersService.findEmail(data.email);
@@ -75,14 +75,17 @@ export class AuthService {
       }),
     );
 
-    const department = await this.prisma.mD_Owner.findUnique({
-      where: {
-        id: result.department_id,
-      },
-      include: {
-        parent: true,
-      },
-    });
+    let department = null;
+    if (result.department_id) {
+      department = await this.prisma.mD_Owner.findUnique({
+        where: {
+          id: result.department_id,
+        },
+        include: {
+          parent: true,
+        },
+      });
+    }
 
     const payload = {
       name: result.name,
