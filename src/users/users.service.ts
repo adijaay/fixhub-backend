@@ -35,6 +35,12 @@ export class UsersService {
       };
     }
 
+    if (data.position_id) {
+      where.positionId = {
+        contains: data.position,
+      };
+    }
+
     const page = Number(data.page) || 1;
     const perPage = Number(data.per_page) || 10;
 
@@ -130,6 +136,18 @@ export class UsersService {
       }
     }
 
+    if (data.position_id){
+      const position = await this.prisma.position.findFirst({
+        where: {
+          id: data.position_id,
+        },
+      });
+
+      if (!position) { 
+        throw new BadRequestException('Position not found');
+      }
+    }
+
     let imageUrl: string | null = null;
     if (image) {
       imageUrl = this.uploadService.getImgUrl(image);
@@ -150,6 +168,7 @@ export class UsersService {
             image: imageUrl,
             np: data.np || null,
             phone: data.phone || null,
+            positionId: data.position_id || null,
           },
         });
 
@@ -185,7 +204,8 @@ export class UsersService {
           include: {
             parent: true
           }
-        }
+        },
+        Position: true,
       },
     });
 
@@ -301,6 +321,18 @@ export class UsersService {
       }
     }
 
+    if( data.position_id) {
+      const position = await this.prisma.position.findFirst({
+        where: {
+          id: data.position_id,
+        },
+      });
+
+      if (!position) { 
+        throw new BadRequestException('Position not found');
+      }
+    }
+
     if (data.password) delete data.password;
 
     const updatedData = {
@@ -309,6 +341,8 @@ export class UsersService {
       ...(imageUrl && { image: imageUrl }),
       role: roleToAssign?.id || null,
       department_id: deptToAssign?.id || null,
+      phone: data.phone || null,
+      positionId: data.position_id || null,
     };
 
     const prisma = this.prisma;
