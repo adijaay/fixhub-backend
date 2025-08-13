@@ -28,6 +28,7 @@ export const ModulesConstant = [
   'room',
   'roombooking',
   'position',
+  'skills',
 ];
 
 export const ModuleConstantKey = {
@@ -60,4 +61,5 @@ export const ModuleConstantKey = {
   room: 'room',
   roombooking: 'roombooking',
   position: 'position',
+  skills: 'skills',
 };

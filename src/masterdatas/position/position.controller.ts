@@ -14,6 +14,7 @@ export class PositionController {
   @UseGuards(JwtAuthGuard)
   @HttpCode(200)
   @Post()
+  @Permission(ModuleConstantKey.position, 'r')
   async findAll(@Body() data?: any) {
     try {
       const result = await this.positionService.findAll(data);

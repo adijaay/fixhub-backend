@@ -1,4 +1,4 @@
-import { Injectable } from '@nestjs/common';
+import { BadRequestException, Injectable } from '@nestjs/common';
 import { PrismaService } from 'src/prisma';
 import { LogService } from 'src/utils';
 
@@ -42,4 +42,118 @@ export class SkillsService {
         };
     }
 
+    async create(data: any, logs?: any) {
+        try {
+            const prisma = this.prisma;
+
+            const exist = await prisma.skills.findFirst({
+                where: {
+                    name: data.name,
+                },
+            });
+
+            if (exist) {
+                throw new BadRequestException('Skills already exists');
+            }
+
+            const transaction = await prisma.$transaction(async (tx) => {
+                const result = await tx.skills.create({
+                    data,
+                });
+
+                if (logs) {
+                    await this.logService.createLog(
+                        logs.item_type,
+                        result,
+                        logs.userId,
+                        tx,
+                    );
+                }
+
+                return result;
+            });
+
+            return transaction;
+        } catch (error) {
+            return {
+                statusCode: 500,
+                message: 'Error while creating skills',
+                error: error.message,
+            };
+        }
+    }
+
+    async findOne(id: number) {
+        return this.prisma.skills.findUnique({
+            where: {
+                id: id,
+            }
+        });
+    }
+
+    async delete(id: number, logs?: any) {
+        const prisma = this.prisma;
+
+        const transaction = await prisma.$transaction(async (tx) => {
+            const result = await tx.skills.delete({
+                where: {
+                    id: id,
+                },
+            });
+
+            if (logs) {
+                await this.logService.deleteLog(
+                    id,
+                    logs.item_type,
+                    logs.old_value,
+                    logs.userId,
+                    tx,
+                );
+            }
+
+            return result;
+        });
+
+        return transaction;
+    }
+
+    async update(id: number, data: any, logs?: any) {
+        const prisma = this.prisma;
+        const exist = await prisma.skills.findFirst({
+            where: {
+                name: data.name,
+                NOT: {
+                    id: id,
+                },
+            },
+        });
+
+        if (exist) {
+            throw new BadRequestException('Skills already exists');
+        }
+
+        const transaction = await prisma.$transaction(async (tx) => {
+            const result = await tx.skills.update({
+                where: {
+                    id,
+                },
+                data,
+            });
+
+            if (logs) {
+                await this.logService.updateLog(
+                    logs.item_id,
+                    logs.item_type,
+                    logs.old_value,
+                    result,
+                    logs.userId,
+                    tx,
+                );
+            }
+
+            return result;
+        });
+
+        return transaction;
+    }
 }
