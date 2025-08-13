@@ -8,4 +8,5 @@ import { PrismaService } from 'src/prisma';
   controllers: [PositionController],
   providers: [PositionService, PrismaService, LogService],
 })
+
 export class PositionModule { }

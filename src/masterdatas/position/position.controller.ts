@@ -5,6 +5,7 @@ import { JwtAuthGuard } from 'src/auth/jwt-auth.guard';
 import { Permission } from 'src/utils/permissions';
 import { ModuleConstantKey } from 'src/constants/modules.constant';
 import { CreatePositionDto } from './dto/create-position.dto';
+import { Table } from 'src/constants';
 
 @Controller('masterdatas/position')
 export class PositionController {
@@ -35,7 +36,7 @@ export class PositionController {
     const currentUserId = req.user.user_id;
 
     const log = {
-      item_type: 'position',
+      item_type: Table.position,
       userId: currentUserId,
     };
 
@@ -68,7 +69,7 @@ export class PositionController {
 
       const log = {
         old_value: exist,
-        item_type: 'position',
+        item_type: Table.position,
         userId: currentUserId,
       };
 
@@ -107,7 +108,7 @@ export class PositionController {
 
   @UseGuards(JwtAuthGuard)
   @Put()
-  @Permission(ModuleConstantKey.owner, 'u')
+  @Permission(ModuleConstantKey.position, 'u')
   async update(
     @Query('id') id: number,
     @Body() data: CreatePositionDto,
@@ -130,7 +131,7 @@ export class PositionController {
 
       const log = {
         item_id: id,
-        item_type: 'position',
+        item_type: Table.position,
         old_value: exist,
         userId: currentUserId,
       };

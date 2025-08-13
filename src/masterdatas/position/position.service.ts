@@ -21,7 +21,7 @@ export class PositionService {
 
         const skip = (page - 1) * perPage;
 
-        const totalItems = await this.prisma.mD_Owner.count({
+        const totalItems = await this.prisma.position.count({
             where,
         });
 
