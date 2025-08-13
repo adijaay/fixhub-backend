@@ -10,6 +10,7 @@ import { LocationModule } from './location/location.module';
 import { RolesModule } from './roles/roles.module';
 import { OwnerModule } from './owner/owner.module';
 import { TimeZoneModule } from './time-zone/time-zone.module';
+import { PositionModule } from './position/position.module';
 
 @Module({
   controllers: [MasterdatasController],
@@ -24,6 +25,7 @@ import { TimeZoneModule } from './time-zone/time-zone.module';
     RolesModule,
     OwnerModule,
     TimeZoneModule,
+    PositionModule,
   ],
 })
 export class MasterdatasModule {}
