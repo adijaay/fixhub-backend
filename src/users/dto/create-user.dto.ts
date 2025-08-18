@@ -21,9 +21,9 @@ export class CreateUserDto {
   @IsNotEmpty()
   password: string;
 
-  @IsString()
-  @IsNotEmpty()
-  username: string;
+  // @IsString()
+  // @IsNotEmpty()
+  // username: string;
 
   @IsOptional()
   @Type(() => Number)
@@ -46,4 +46,9 @@ export class CreateUserDto {
   @IsString()
   @Matches(/^628\d+$/, { message: 'phone must start with 628' })
   phone?: string;
+
+  @IsOptional()
+  @Type(() => Number)
+  @IsNumber({}, { message: 'position_id must be a valid number' })
+  position_id?: number;
 }

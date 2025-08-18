@@ -153,7 +153,6 @@ async function main() {
     await prisma.user.create({
       data: {
         name: 'Super Admin',
-        username: 'superadmin',
         email: 'superadmin@fixhub.com',
         password: passwordHash,
         role: superAdminRole.id,

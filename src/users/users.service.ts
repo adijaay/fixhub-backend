@@ -21,7 +21,7 @@ export class UsersService {
       where.OR = [
         { name: { contains: data.search } },
         { email: { contains: data.search } },
-        { username: { contains: data.search } },
+        // { username: { contains: data.search } },
         { np: { contains: data.search } },
       ];
     }
@@ -32,6 +32,12 @@ export class UsersService {
         lte: new Date(
           new Date(data.endDate).setDate(new Date(data.endDate).getDate() + 1),
         ),
+      };
+    }
+
+    if (data.position_id) {
+      where.positionId = {
+        contains: data.position,
       };
     }
 
@@ -78,12 +84,12 @@ export class UsersService {
   async create(data: CreateUserDto, image?: Express.Multer.File, logs?: any) {
     const existingUser = await this.prisma.user.findFirst({
       where: {
-        OR: [{ email: data.email }, { username: data.username }],
+        OR: [{ email: data.email }],
       },
     });
 
     if (existingUser) {
-      throw new BadRequestException('Email or Username already exists');
+      throw new BadRequestException('Email already exists');
     }
 
     const hashedPassword = await bcrypt.hash(data.password, 10);
@@ -130,6 +136,18 @@ export class UsersService {
       }
     }
 
+    if (data.position_id){
+      const position = await this.prisma.position.findFirst({
+        where: {
+          id: data.position_id,
+        },
+      });
+
+      if (!position) { 
+        throw new BadRequestException('Position not found');
+      }
+    }
+
     let imageUrl: string | null = null;
     if (image) {
       imageUrl = this.uploadService.getImgUrl(image);
@@ -141,7 +159,7 @@ export class UsersService {
       const transaction = await prisma.$transaction(async (tx) => {
         const user = await tx.user.create({
           data: {
-            username: data.username,
+            // username: data.username,
             name: data.name,
             email: data.email,
             password: hashedPassword,
@@ -150,6 +168,7 @@ export class UsersService {
             image: imageUrl,
             np: data.np || null,
             phone: data.phone || null,
+            positionId: data.position_id || null,
           },
         });
 
@@ -185,7 +204,8 @@ export class UsersService {
           include: {
             parent: true
           }
-        }
+        },
+        Position: true,
       },
     });
 
@@ -199,21 +219,21 @@ export class UsersService {
     return null;
   }
 
-  async findUsername(username: string) {
-    const user = await this.prisma.user.findUnique({
-      where: {
-        username: username,
-      },
-      include: { Role: true },
-    });
-    if (user) {
-      return {
-        ...user,
-        roleName: user.Role?.name,
-      };
-    }
-    return null;
-  }
+  // async findUsername(username: string) {
+  //   const user = await this.prisma.user.findUnique({
+  //     where: {
+  //       username: username,
+  //     },
+  //     include: { Role: true },
+  //   });
+  //   if (user) {
+  //     return {
+  //       ...user,
+  //       roleName: user.Role?.name,
+  //     };
+  //   }
+  //   return null;
+  // }
 
   async getImgUrl(image: string) {
     return '/image/' + image;
@@ -301,6 +321,18 @@ export class UsersService {
       }
     }
 
+    if( data.position_id) {
+      const position = await this.prisma.position.findFirst({
+        where: {
+          id: data.position_id,
+        },
+      });
+
+      if (!position) { 
+        throw new BadRequestException('Position not found');
+      }
+    }
+
     if (data.password) delete data.password;
 
     const updatedData = {
@@ -309,6 +341,8 @@ export class UsersService {
       ...(imageUrl && { image: imageUrl }),
       role: roleToAssign?.id || null,
       department_id: deptToAssign?.id || null,
+      phone: data.phone || null,
+      positionId: data.position_id || null,
     };
 
     const prisma = this.prisma;

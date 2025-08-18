@@ -32,12 +32,12 @@ model Settings {
 
 model User {
   id            Int       @id @default(autoincrement())
-  username      String    @unique
   name          String
   email         String    @unique
   password      String
   phone         String?
   role          Int?
+  positionId    Int?
   np            String?   @unique
   department_id Int?
   image         String?
@@ -59,8 +59,59 @@ model User {
   JWTToken           JWTToken[]
   Change_Request     Change_Request[]
   RoomBooking        RoomBooking[]
+  User_Skills        User_Skills[]
+  Position           Position?            @relation(fields: [positionId], references: [id])
 
   @@map("users")
+}
+
+model Position {
+  id          Int       @id @default(autoincrement())
+  name        String    @unique
+  description String?   @db.Text
+  created_at  DateTime  @default(now())
+  updated_at  DateTime? @updatedAt
+
+  User User[]
+
+  @@map("md_positions")
+}
+
+model User_Detail {
+  id        Int       @id @default(autoincrement())
+  userId    Int       @unique
+  value     String    @db.Text
+  key       String
+  createdAt DateTime  @default(now())
+  updatedAt DateTime? @updatedAt
+
+  @@unique([userId, key])
+  @@map("user_details")
+}
+
+model User_Skills {
+  id          Int       @id @default(autoincrement())
+  userId      Int
+  skillId     Int
+  proficiency String?
+  created_at  DateTime  @default(now())
+  updated_at  DateTime? @updatedAt
+
+  user  User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+  skill Skills @relation(fields: [skillId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, skillId])
+  @@map("user_skills")
+}
+
+model Skills {
+  id          Int           @id @default(autoincrement())
+  name        String        @unique
+  created_at  DateTime      @default(now())
+  updated_at  DateTime?     @updatedAt
+  User_Skills User_Skills[]
+
+  @@map("md_skills")
 }
 
 model JWTToken {

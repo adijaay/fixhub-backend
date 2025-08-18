@@ -158,7 +158,7 @@ export class OwnerController {
         data: data,
       };
     } catch (error) {
-      handleError(error, 'Error fetching incident');
+      handleError(error, 'Error fetching owner');
     }
   }
 }

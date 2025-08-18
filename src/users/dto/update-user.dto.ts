@@ -14,9 +14,9 @@ export class UpdateUserDto {
   @IsOptional()
   password: string;
 
-  @IsString()
-  @IsOptional()
-  username: string;
+  // @IsString()
+  // @IsOptional()
+  // username: string;
 
   @IsOptional()
   @Type(() => Number)
@@ -39,4 +39,9 @@ export class UpdateUserDto {
   @IsString()
   @Matches(/^628\d{7,11}$/, { message: 'phone must start with 628 and contain 10-14 digits' })
   phone?: string;
+
+  @IsOptional()
+  @Type(() => Number)
+  @IsNumber({}, { message: 'position_id must be a valid number' })
+  position_id?: number;
 }
