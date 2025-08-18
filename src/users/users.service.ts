@@ -19,9 +19,9 @@ export class UsersService {
 
     if (data.search) {
       where.OR = [
-        { name: { contains: data.search, mode: 'insensitive' } },
-        { email: { contains: data.search, mode: 'insensitive' } },
-        { np: { contains: data.search, mode: 'insensitive' } },
+        { name: { contains: data.search } },
+        { email: { contains: data.search } },
+        { np: { contains: data.search } },
       ];
     }
 
