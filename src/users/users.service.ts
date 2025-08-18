@@ -19,7 +19,7 @@ export class UsersService {
 
     if (data.search) {
       where.OR = [
-        { name: { contains: data.search } },
+        { name: { contains: data.search.toLowerCase() } },
         { email: { contains: data.search } },
         { np: { contains: data.search } },
       ];
