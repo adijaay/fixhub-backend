@@ -21,9 +21,9 @@ export class CreateUserDto {
   @IsNotEmpty()
   password: string;
 
-  @IsString()
-  @IsNotEmpty()
-  username: string;
+  // @IsString()
+  // @IsNotEmpty()
+  // username: string;
 
   @IsOptional()
   @Type(() => Number)

@@ -14,9 +14,9 @@ export class UpdateUserDto {
   @IsOptional()
   password: string;
 
-  @IsString()
-  @IsOptional()
-  username: string;
+  // @IsString()
+  // @IsOptional()
+  // username: string;
 
   @IsOptional()
   @Type(() => Number)

@@ -65,7 +65,6 @@ export class StandardPolicyService {
         author: {
           select: {
             name: true,
-            username: true,
             email: true,
             role: true,
             image: true,
@@ -110,7 +109,6 @@ export class StandardPolicyService {
         author: {
           select: {
             name: true,
-            username: true,
             email: true,
             role: true,
             image: true,

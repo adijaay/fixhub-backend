@@ -89,7 +89,6 @@ export class AuthService {
 
     const payload = {
       name: result.name,
-      username: result.username,
       user_id: result.id,
       email: result.email,
       roleId: result.role,
@@ -137,15 +136,15 @@ export class AuthService {
     };
   }
 
-  async validateUser(username: string, pass: string): Promise<any> {
-    const user = await this.usersService.findUsername(username);
-    if (user && user.password === pass) {
-      // eslint-disable-next-line @typescript-eslint/no-unused-vars
-      const { password, ...result } = user;
-      return result;
-    }
-    return null;
-  }
+  // async validateUser(username: string, pass: string): Promise<any> {
+  //   const user = await this.usersService.findUsername(username);
+  //   if (user && user.password === pass) {
+  //     // eslint-disable-next-line @typescript-eslint/no-unused-vars
+  //     const { password, ...result } = user;
+  //     return result;
+  //   }
+  //   return null;
+  // }
 
   async checkToken(token: string) {
     try {
