@@ -19,10 +19,9 @@ export class UsersService {
 
     if (data.search) {
       where.OR = [
-        { name: { contains: data.search } },
-        { email: { contains: data.search } },
-        // { username: { contains: data.search } },
-        { np: { contains: data.search } },
+        { name: { contains: data.search, mode: 'insensitive' } },
+        { email: { contains: data.search, mode: 'insensitive' } },
+        { np: { contains: data.search, mode: 'insensitive' } },
       ];
     }
 
@@ -136,14 +135,14 @@ export class UsersService {
       }
     }
 
-    if (data.position_id){
+    if (data.position_id) {
       const position = await this.prisma.position.findFirst({
         where: {
           id: data.position_id,
         },
       });
 
-      if (!position) { 
+      if (!position) {
         throw new BadRequestException('Position not found');
       }
     }
@@ -163,9 +162,9 @@ export class UsersService {
             name: data.name,
             email: data.email,
             password: hashedPassword,
-            role: roleToAssign.id || null,
-            department_id: deptToAssign.id || null,
-            image: imageUrl,
+            role: roleToAssign?.id || null,
+            department_id: deptToAssign?.id || null,
+            image: imageUrl || null,
             np: data.np || null,
             phone: data.phone || null,
             positionId: data.position_id || null,
@@ -321,14 +320,14 @@ export class UsersService {
       }
     }
 
-    if( data.position_id) {
+    if (data.position_id) {
       const position = await this.prisma.position.findFirst({
         where: {
           id: data.position_id,
         },
       });
 
-      if (!position) { 
+      if (!position) {
         throw new BadRequestException('Position not found');
       }
     }
