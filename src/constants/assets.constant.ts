@@ -47,4 +47,5 @@ export const Table = {
   roombooking: 'roombooking',
   position: 'positions',
   skills: 'skills',
+  userDetails: 'user_details',
 };
