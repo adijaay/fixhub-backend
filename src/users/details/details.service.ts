@@ -62,6 +62,16 @@ export class DetailsService {
 
     async create(data: any, logs?: any) {
         const prisma = this.prisma;
+        
+        const user = await prisma.user.findUnique({
+            where: {
+                id: data.userId,
+            },
+        });
+
+        if (!user) {
+            throw new BadRequestException('User #' + data.userId + ' not found');
+        }
 
         const transaction = await prisma.$transaction(async (tx) => {
             try {
