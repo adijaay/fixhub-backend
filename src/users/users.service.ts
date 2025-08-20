@@ -373,7 +373,6 @@ export class UsersService {
       positionId: data.positionId || null,
     };
 
-    console.log('updatedData: ', updatedData);
     const prisma = this.prisma;
 
     const transaction = await prisma.$transaction(async (tx) => {
