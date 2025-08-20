@@ -21,7 +21,7 @@ async function bootstrap() {
   //   origin: '*',
   // });
 
-  const environment = process.env.ENVIRONMENT || 'prod'; 
+  const environment = process.env.ENVIRONMENT || 'prod';
 
   app.enableCors({
     origin:
@@ -30,7 +30,9 @@ async function bootstrap() {
           'http://localhost:3000',
           'http://127.0.0.1:3000',
           'https://fixhub.peruri.co.id',
-          'http://10.30.11.150:3003'
+          'http://10.30.11.150:3003',
+          'http://10.30.11.150:3005',
+          'http://10.30.11.150:3006',
         ]
         : ['https://fixhub.peruri.co.id'],
     credentials: true,
