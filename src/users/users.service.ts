@@ -40,6 +40,27 @@ export class UsersService {
       };
     }
 
+    if (data.details && typeof data.details === "object") {
+      // contoh: { is_lulus: "true", is_active: null }
+      where.AND = Object.entries(data.details).map(([key, value]) => {
+        if (value === null) {
+          // cari user yang tidak punya key tsb
+          return {
+            User_Detail: {
+              none: { key },
+            },
+          };
+        } else {
+          // cari user yang punya key + value tertentu
+          return {
+            User_Detail: {
+              some: { key, value: String(value) },
+            },
+          };
+        }
+      });
+    }
+
     const page = Number(data.page) || 1;
     const perPage = Number(data.per_page) || 10;
 
@@ -59,7 +80,8 @@ export class UsersService {
           include: {
             parent: true
           }
-        }
+        },
+      
       },
       skip: skip,
       take: perPage,
