@@ -36,13 +36,13 @@ export class DetailsService {
         const sortBy = data.sortBy || 'createdAt';
         const sortOrder = data.sortOrder === 'asc' ? 'asc' : 'desc';
 
-        const totalItems = await this.prisma.user_Detail.count({
+        const totalItems = await this.prisma.users_Detail.count({
             where,
         });
 
         const totalPages = Math.ceil(totalItems / perPage);
 
-        const items = await this.prisma.user_Detail.findMany({
+        const items = await this.prisma.users_Detail.findMany({
             where,
             skip: skip,
             take: perPage,
@@ -62,10 +62,20 @@ export class DetailsService {
 
     async create(data: any, logs?: any) {
         const prisma = this.prisma;
+        
+        const user = await prisma.user.findUnique({
+            where: {
+                id: data.userId,
+            },
+        });
+
+        if (!user) {
+            throw new BadRequestException('User #' + data.userId + ' not found');
+        }
 
         const transaction = await prisma.$transaction(async (tx) => {
             try {
-                const result = await tx.user_Detail.create({
+                const result = await tx.users_Detail.create({
                     data: {
                         userId: data.userId,
                         value: data.value,
@@ -82,7 +92,7 @@ export class DetailsService {
                     );
                 }
 
-                const fullResult = await tx.user_Detail.findUnique({
+                const fullResult = await tx.users_Detail.findUnique({
                     where: { id: result.id },
                 });
 
@@ -96,7 +106,7 @@ export class DetailsService {
     }
 
     async findOne(id: number) {
-        return this.prisma.user_Detail.findUnique({
+        return this.prisma.users_Detail.findUnique({
             where: {
                 id: id,
             }
@@ -107,7 +117,7 @@ export class DetailsService {
         const prisma = this.prisma;
 
         const transaction = await prisma.$transaction(async (tx) => {
-            const result = await tx.user_Detail.delete({
+            const result = await tx.users_Detail.delete({
                 where: {
                     id: id,
                 },
@@ -131,7 +141,7 @@ export class DetailsService {
 
     async update(id: number, data: any, logs?: any) {
         const prisma = this.prisma;
-        const exist = await prisma.user_Detail.findFirst({
+        const exist = await prisma.users_Detail.findFirst({
             where: {
                 key: data.key,
                 NOT: {
@@ -145,7 +155,7 @@ export class DetailsService {
         }
 
         const transaction = await prisma.$transaction(async (tx) => {
-            const result = await tx.user_Detail.update({
+            const result = await tx.users_Detail.update({
                 where: {
                     id,
                 },
