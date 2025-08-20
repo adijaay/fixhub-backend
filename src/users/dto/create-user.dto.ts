@@ -1,5 +1,6 @@
 import { Type } from 'class-transformer';
 import {
+  IsBoolean,
   IsEmail,
   IsNotEmpty,
   IsNumber,
@@ -51,4 +52,19 @@ export class CreateUserDto {
   @Type(() => Number)
   @IsNumber({}, { message: 'positionId must be a valid number' })
   positionId?: number;
+
+
+  @IsBoolean()
+  @IsOptional()
+  @Type(() => Boolean)
+  isActive?: boolean;
+
+  @IsOptional()
+  @Type(() => Number)
+  @IsNumber({}, { message: 'availbility must be a valid number' })
+  availbility?: number;
+
+  @IsOptional()
+  @IsString()
+  levels?: string;
 }

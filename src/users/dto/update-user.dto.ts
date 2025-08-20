@@ -1,5 +1,5 @@
-import { Type } from 'class-transformer';
-import { IsEmail, IsNumber, IsOptional, IsString, Matches } from 'class-validator';
+import { Transform, Type } from 'class-transformer';
+import { IsBoolean, IsEmail, IsNumber, IsOptional, IsString, Matches } from 'class-validator';
 
 export class UpdateUserDto {
   @IsString()
@@ -44,4 +44,23 @@ export class UpdateUserDto {
   @Type(() => Number)
   @IsNumber({}, { message: 'positionId must be a valid number' })
   positionId?: number;
+
+  @IsBoolean()
+  @IsOptional()
+  @Transform(({ value }) => {
+    if (typeof value === 'string') {
+      return value.toLowerCase() === 'true';
+    }
+    return Boolean(value);
+  })
+  isActive?: boolean;
+
+  @IsOptional()
+  @Type(() => Number)
+  @IsNumber({}, { message: 'availbility must be a valid number' })
+  availbility?: number;
+
+  @IsOptional()
+  @IsString()
+  levels?: string;
 }
