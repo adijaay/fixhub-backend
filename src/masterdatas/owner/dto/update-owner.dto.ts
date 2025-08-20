@@ -10,4 +10,8 @@ export class CreateOwnerDto {
     @Type(() => Number)
     @IsNumber({}, { message: 'parent_id must be a valid number' })
     parent_id?: number;
+
+    @IsOptional()
+    @IsString()
+    unit_code?: string;
 }

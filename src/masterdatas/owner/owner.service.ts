@@ -13,7 +13,7 @@ export class OwnerService {
     const where: any = {};
 
     if (data.search) {
-      where.OR = [{ name: { contains: data.search } }];
+      where.OR = [{ name: { contains: data.search }, unit_code: { contains: data.search } }];
     }
     const isParent = data.isParent;
 
@@ -58,12 +58,15 @@ export class OwnerService {
 
       const exist = await prisma.mD_Owner.findFirst({
         where: {
-          name: data.name,
+          OR: [
+            { name: data.name },
+            { unit_code: data.unit_code }
+          ],
         },
       });
 
       if (exist) {
-        throw new BadRequestException('Owner already exists');
+        throw new BadRequestException('Owner name or unit code already exists');
       }
 
       const transaction = await prisma.$transaction(async (tx) => {
@@ -132,9 +135,13 @@ export class OwnerService {
 
   async update(id: number, data: any, logs?: any) {
     const prisma = this.prisma;
+    
     const exist = await prisma.mD_Owner.findFirst({
       where: {
-        name: data.name,
+        OR: [
+          { name: data.name },
+          { unit_code: data.unit_code },
+        ],
         NOT: {
           id: id,
         },
