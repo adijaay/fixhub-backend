@@ -285,6 +285,7 @@ export class UsersService {
     image?: Express.Multer.File,
     logs?: any,
   ) {
+    console.log('data: ', data);
     let imageUrl: string | null = null;
 
     if (image) imageUrl = this.uploadService.getImgUrl(image);
@@ -293,7 +294,7 @@ export class UsersService {
     if (data.password) hashedPassword = await bcrypt.hash(data.password, 10);
 
     if (id && 'role' in data) {
-      delete data.role;
+      // delete data.role;
     }
 
     let roleToAssign = null;
@@ -368,6 +369,101 @@ export class UsersService {
       ...(roleToAssign && { role: roleToAssign.id }),
       ...(deptToAssign && { department_id: deptToAssign.id }),
       // department_id: deptToAssign?.id || null,
+      phone: data.phone || null,
+      positionId: data.positionId || null,
+    };
+
+    console.log('updatedData: ', updatedData);
+    const prisma = this.prisma;
+
+    const transaction = await prisma.$transaction(async (tx) => {
+      const result = await tx.user.update({
+        where: {
+          id: id,
+        },
+        data: updatedData,
+      });
+
+      if (logs) {
+        await this.logService.updateLog(
+          logs.item_id,
+          logs.item_type,
+          logs.old_value,
+          result,
+          logs.userId,
+          tx,
+        );
+      }
+
+      return result;
+    });
+    return transaction;
+  }
+  async updateMyProfile(
+    id: number,
+    data: UpdateUserDto,
+    image?: Express.Multer.File,
+    logs?: any,
+  ) {
+    let imageUrl: string | null = null;
+
+    if (image) imageUrl = this.uploadService.getImgUrl(image);
+
+    let hashedPassword = null;
+    if (data.password) hashedPassword = await bcrypt.hash(data.password, 10);
+
+    if (id && 'role' in data) {
+      delete data.role;
+    }
+
+    let deptToAssign = null;
+    if (data.department_id) {
+      data.department_id = Number(data.department_id);
+      deptToAssign = await this.prisma.mD_Owner.findFirst({
+        where: {
+          id: data.department_id,
+        },
+      });
+
+      if (!deptToAssign) {
+        throw new BadRequestException('Department not found');
+      }
+    }
+
+    if (data.np) {
+      const existingNp = await this.prisma.user.findFirst({
+        where: {
+          np: data.np,
+          NOT: {
+            id: id,
+          },
+        },
+      });
+
+      if (existingNp) {
+        throw new BadRequestException('NP already exists');
+      }
+    }
+
+    if (data.positionId) {
+      const position = await this.prisma.position.findFirst({
+        where: {
+          id: data.positionId,
+        },
+      });
+
+      if (!position) {
+        throw new BadRequestException('Position not found');
+      }
+    }
+
+    if (data.password) delete data.password;
+
+    const updatedData = {
+      ...data,
+      ...(hashedPassword && { password: hashedPassword }),
+      ...(imageUrl && { image: imageUrl }),
+      ...(deptToAssign && { department_id: deptToAssign.id }),
       phone: data.phone || null,
       positionId: data.positionId || null,
     };
