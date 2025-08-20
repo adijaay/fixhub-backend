@@ -292,6 +292,10 @@ export class UsersService {
     let hashedPassword = null;
     if (data.password) hashedPassword = await bcrypt.hash(data.password, 10);
 
+    if (id && 'role' in data) {
+      delete data.role;
+    }
+
     let roleToAssign = null;
     if (data.role) {
       data.role = Number(data.role);
@@ -360,8 +364,10 @@ export class UsersService {
       ...data,
       ...(hashedPassword && { password: hashedPassword }),
       ...(imageUrl && { image: imageUrl }),
-      role: roleToAssign?.id || null,
-      department_id: deptToAssign?.id || null,
+      // role: roleToAssign?.id || null,
+      ...(roleToAssign && { role: roleToAssign.id }),
+      ...(deptToAssign && { department_id: deptToAssign.id }),
+      // department_id: deptToAssign?.id || null,
       phone: data.phone || null,
       positionId: data.positionId || null,
     };
