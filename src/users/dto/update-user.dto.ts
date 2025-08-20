@@ -42,6 +42,6 @@ export class UpdateUserDto {
 
   @IsOptional()
   @Type(() => Number)
-  @IsNumber({}, { message: 'position_id must be a valid number' })
-  position_id?: number;
+  @IsNumber({}, { message: 'positionId must be a valid number' })
+  positionId?: number;
 }

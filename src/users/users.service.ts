@@ -34,9 +34,9 @@ export class UsersService {
       };
     }
 
-    if (data.position_id) {
+    if (data.positionId) {
       where.positionId = {
-        contains: data.position,
+        contains: data.positionId,
       };
     }
 
@@ -157,10 +157,10 @@ export class UsersService {
       }
     }
 
-    if (data.position_id) {
+    if (data.positionId) {
       const position = await this.prisma.position.findFirst({
         where: {
-          id: data.position_id,
+          id: data.positionId,
         },
       });
 
@@ -189,7 +189,7 @@ export class UsersService {
             image: imageUrl || null,
             np: data.np || null,
             phone: data.phone || null,
-            positionId: data.position_id || null,
+            positionId: data.positionId || null,
           },
         });
 
@@ -342,10 +342,10 @@ export class UsersService {
       }
     }
 
-    if (data.position_id) {
+    if (data.positionId) {
       const position = await this.prisma.position.findFirst({
         where: {
-          id: data.position_id,
+          id: data.positionId,
         },
       });
 
@@ -363,7 +363,7 @@ export class UsersService {
       role: roleToAssign?.id || null,
       department_id: deptToAssign?.id || null,
       phone: data.phone || null,
-      positionId: data.position_id || null,
+      positionId: data.positionId || null,
     };
 
     const prisma = this.prisma;
