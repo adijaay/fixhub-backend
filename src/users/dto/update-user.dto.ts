@@ -31,7 +31,7 @@ export class UpdateUserDto {
   np: string;
 
   @IsOptional()
-  @Type(() => Number)
+  @Transform(({ value }) => (value !== undefined ? parseFloat(value) : value))
   @IsNumber({}, { message: 'department_id must be a valid number' })
   department_id: number;
 
@@ -41,7 +41,7 @@ export class UpdateUserDto {
   phone?: string;
 
   @IsOptional()
-  @Type(() => Number)
+  @Transform(({ value }) => (value !== undefined ? parseFloat(value) : value))
   @IsNumber({}, { message: 'positionId must be a valid number' })
   positionId?: number;
 

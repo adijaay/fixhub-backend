@@ -1,4 +1,4 @@
-import { Type } from 'class-transformer';
+import { Transform, Type } from 'class-transformer';
 import {
   IsBoolean,
   IsEmail,
@@ -39,7 +39,7 @@ export class CreateUserDto {
   np: string;
 
   @IsOptional()
-  @Type(() => Number)
+  @Transform(({ value }) => (value !== undefined ? parseFloat(value) : value))
   @IsNumber({}, { message: 'department_id must be a valid number' })
   department_id: number;
 
@@ -49,10 +49,9 @@ export class CreateUserDto {
   phone?: string;
 
   @IsOptional()
-  @Type(() => Number)
+  @Transform(({ value }) => (value !== undefined ? parseFloat(value) : value))
   @IsNumber({}, { message: 'positionId must be a valid number' })
   positionId?: number;
-
 
   @IsBoolean()
   @IsOptional()
