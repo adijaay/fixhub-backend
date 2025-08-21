@@ -19,6 +19,9 @@ export class PositionService {
         const page = Number(data.page) || 1;
         const perPage = Number(data.per_page) || 10;
 
+        const sortBy = data.sortBy || 'name';
+        const order = data.order === 'desc' ? 'desc' : 'asc';
+
         const skip = (page - 1) * perPage;
 
         const totalItems = await this.prisma.position.count({
@@ -31,6 +34,9 @@ export class PositionService {
             where,
             skip: skip,
             take: perPage,
+            orderBy: {
+                [sortBy]: order,
+            },
         });
 
         return {
