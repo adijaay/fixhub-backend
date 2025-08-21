@@ -39,9 +39,14 @@ export class CreateUserDto {
   np: string;
 
   @IsOptional()
-  @Transform(({ value }) => (value !== undefined ? parseFloat(value) : value))
+  @Transform(({ value }) => {
+    if (value === null || value === undefined || value === '') {
+      return undefined;
+    }
+    return parseFloat(value);
+  })
   @IsNumber({}, { message: 'department_id must be a valid number' })
-  department_id: number;
+  department_id?: number;
 
   @IsOptional()
   @IsString()
