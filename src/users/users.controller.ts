@@ -250,7 +250,7 @@ export class UsersController {
         userId: currentUserId,
       };
 
-      const updatedUser = await this.usersService.update(
+      const updatedUser = await this.usersService.updateMyProfile(
         userId,
         data,
         image,

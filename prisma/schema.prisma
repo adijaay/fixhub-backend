@@ -41,6 +41,9 @@ model User {
   np            String?   @unique
   department_id Int?
   image         String?
+  isActive      Boolean   @default(false)
+  availbility   Int?
+  levels        String?
   created_at    DateTime  @default(now())
   updated_at    DateTime? @updatedAt
   deleted_at    DateTime?
@@ -62,6 +65,7 @@ model User {
   User_Skills        User_Skills[]
   Position           Position?            @relation(fields: [positionId], references: [id])
   User_Detail        Users_Detail[]
+  ProjectUser        ProjectUser[]
 
   @@map("users")
 }
@@ -166,21 +170,23 @@ model PermissionsPerUser {
 }
 
 model Project {
-  id         Int       @id @default(autoincrement())
-  name       String
-  desc       String?   @db.Text
-  start_date DateTime?
-  end_date   DateTime?
-  status_id  Int?
-  value      Int?
-  owner_name String?
-  owner_id   Int?
-  created_at DateTime  @default(now())
-  updated_at DateTime? @updatedAt
+  id           Int       @id @default(autoincrement())
+  name         String
+  desc         String?   @db.Text
+  start_date   DateTime?
+  end_date     DateTime?
+  value        Float?
+  account_type String?
+  type_output  String?
+  phase        String?
+  risk         String?
+  frequency    String?
+  load         Float?
+  created_at   DateTime  @default(now())
+  updated_at   DateTime? @updatedAt
 
-  assets ProjectAsset[]
-  status MD_Status?     @relation(fields: [status_id], references: [id])
-  owner  MD_Owner?      @relation(fields: [owner_id], references: [id])
+  assets      ProjectAsset[]
+  ProjectUser ProjectUser[]
 
   @@map("projects")
 }
@@ -195,6 +201,30 @@ model ProjectAsset {
 
   @@unique([projectId, assetId])
   @@map("project_assets")
+}
+
+model ProjectUser {
+  id            Int @id @default(autoincrement())
+  userId        Int
+  projectId     Int
+  roleProjectId Int
+
+  project Project     @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  user    User        @relation(fields: [userId], references: [id], onDelete: Cascade)
+  role    RoleProject @relation(fields: [roleProjectId], references: [id], onDelete: Cascade)
+
+  @@unique([projectId, userId])
+  @@map("project_users")
+}
+
+model RoleProject {
+  id   Int    @id @default(autoincrement())
+  name String @unique
+  load Float
+
+  ProjectUser ProjectUser[]
+
+  @@map("role_project")
 }
 
 model Asset {
@@ -648,7 +678,6 @@ model MD_Status {
 
   Licenses  Licenses[]
   Computers Computers[]
-  Project   Project[]
   parent    MD_Status?  @relation("StatusParent", fields: [parent_id], references: [id], onDelete: Cascade)
   children  MD_Status[] @relation("StatusParent")
 
@@ -705,7 +734,6 @@ model MD_Owner {
 
   parent    MD_Owner?   @relation("ownerParent", fields: [parent_id], references: [id], onDelete: Cascade)
   children  MD_Owner[]  @relation("ownerParent")
-  Project   Project[]
   Licenses  Licenses[]
   Documents Documents[]
   Computers Computers[]

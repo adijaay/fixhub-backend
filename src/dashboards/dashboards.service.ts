@@ -822,7 +822,6 @@ export class DashboardsService {
     const projects = await prisma.project.findMany({
       where: filters,
       include: {
-        status: true,
         assets: {
           include: {
             asset: {
@@ -838,48 +837,48 @@ export class DashboardsService {
     });
 
     // Mengelompokkan proyek berdasarkan status_id
-    const groupedData = projects.reduce((acc, project) => {
-      const statusId = project.status_id || 'Unknown';
-      const statusName = project.status?.name || 'Unknown';
+    // const groupedData = projects.reduce((acc, project) => {
+    //   const statusId = project.status_id || 'Unknown';
+    //   const statusName = project.status?.name || 'Unknown';
 
-      if (!acc[statusId]) {
-        acc[statusId] = {
-          status_id: statusId,
-          status_name: statusName,
-          total_projects: 0,
-          total_value: 0,
-          total_value_asset: 0,
-          total_value_with_asset: 0,
-        };
-      }
+    //   if (!acc[statusId]) {
+    //     acc[statusId] = {
+    //       status_id: statusId,
+    //       status_name: statusName,
+    //       total_projects: 0,
+    //       total_value: 0,
+    //       total_value_asset: 0,
+    //       total_value_with_asset: 0,
+    //     };
+    //   }
 
-      acc[statusId].total_projects += 1;
-      acc[statusId].total_value += project.value || 0;
+    //   acc[statusId].total_projects += 1;
+    //   acc[statusId].total_value += project.value || 0;
 
-      const projectAssetValue = project.assets.reduce((sum, projectAsset) => {
-        const asset = projectAsset.asset;
-        let detail = [];
+    //   const projectAssetValue = project.assets.reduce((sum, projectAsset) => {
+    //     const asset = projectAsset.asset;
+    //     let detail = [];
 
-        if (asset.Licenses?.length) {
-          detail = asset.Licenses;
-        } else if (asset.Documents?.length) {
-          detail = asset.Documents;
-        } else if (asset.Computers?.length) {
-          detail = asset.Computers;
-        }
+    //     if (asset.Licenses?.length) {
+    //       detail = asset.Licenses;
+    //     } else if (asset.Documents?.length) {
+    //       detail = asset.Documents;
+    //     } else if (asset.Computers?.length) {
+    //       detail = asset.Computers;
+    //     }
 
-        return sum + detail.reduce((acc, item) => acc + (item.price || 0), 0);
-      }, 0);
+    //     return sum + detail.reduce((acc, item) => acc + (item.price || 0), 0);
+    //   }, 0);
 
-      acc[statusId].total_value_asset += projectAssetValue;
-      acc[statusId].total_value_with_asset =
-        acc[statusId].total_value + acc[statusId].total_value_asset;
+    //   acc[statusId].total_value_asset += projectAssetValue;
+    //   acc[statusId].total_value_with_asset =
+    //     acc[statusId].total_value + acc[statusId].total_value_asset;
 
-      return acc;
-    }, {});
+    //   return acc;
+    // }, {});
 
     // Ubah object ke array agar mudah dipakai di frontend
-    return Object.values(groupedData);
+    return Object.values(projects);
   }
 
   async getDashboardByOwner(data?: any) {

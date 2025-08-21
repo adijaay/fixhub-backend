@@ -19,9 +19,8 @@ import { PrismaService } from 'src/prisma';
 import { UsersService } from 'src/users/users.service';
 import { handleError } from 'src/utils';
 import { Permission } from 'src/utils/permissions';
-import { CreateProjectDto } from './dto/create-project.dto';
 import { ProjectsService } from './projects.service';
-import { UpdateProjectDTO } from './dto/update-project.dto';
+import { ProjectDTO } from './dto/project.dto';
 
 @Controller('projects')
 export class ProjectsController {
@@ -29,7 +28,7 @@ export class ProjectsController {
     private readonly projectsService: ProjectsService,
     private readonly usersService: UsersService,
     private readonly prisma: PrismaService,
-  ) {}
+  ) { }
 
   @UseGuards(JwtAuthGuard)
   @HttpCode(200)
@@ -52,23 +51,9 @@ export class ProjectsController {
   @UseGuards(JwtAuthGuard)
   @Post('store')
   @Permission('projects', 'c')
-  async create(@Body() data: CreateProjectDto, @Request() req) {
+  async create(@Body() data: ProjectDTO, @Request() req) {
     try {
       const currentUserId = req.user.user_id;
-      if (data.status_id) {
-        const md_status = await this.prisma.mD_Status.findUnique({
-          where: {
-            id: Number(data.status_id),
-            item_status: 'project_status',
-          },
-        });
-
-        if (!md_status) {
-          throw new NotFoundException(
-            'Status #' + data.status_id + ' not found',
-          );
-        }
-      }
 
       const log = {
         item_type: Table.project,
@@ -98,7 +83,7 @@ export class ProjectsController {
 
       id = Number(id);
 
-      const exist = await this.projectsService.findOne(id);
+      const exist = await this.projectsService.findOneDetail(id);
 
       if (!exist) {
         throw new NotFoundException('Item project #' + id + ' not found');
@@ -106,11 +91,11 @@ export class ProjectsController {
 
       return {
         statusCode: 200,
-        message: 'Item project fetched successfully',
+        message: 'Project fetched successfully',
         data: exist,
       };
     } catch (error) {
-      return handleError(error, 'Error fetching item project');
+      return handleError(error, 'Error fetching project');
     }
   }
 
@@ -156,27 +141,12 @@ export class ProjectsController {
   @Permission('projects', 'u')
   async update(
     @Query('id') id: number,
-    @Body() data: UpdateProjectDTO,
+    @Body() data: ProjectDTO,
     @Request() req,
   ) {
     try {
       id = Number(id);
       const currentUserId = req.user.user_id;
-
-      if (data.status_id) {
-        const md_status = await this.prisma.mD_Status.findUnique({
-          where: {
-            id: Number(data.status_id),
-            item_status: 'project_status',
-          },
-        });
-
-        if (!md_status) {
-          throw new NotFoundException(
-            'Status #' + data.status_id + ' not found',
-          );
-        }
-      }
 
       const log = {
         item_id: id,
@@ -191,7 +161,7 @@ export class ProjectsController {
         data: result,
       };
     } catch (error) {
-      return handleError(error, 'Error updating item project');
+      return handleError(error, 'Error updating project');
     }
   }
 }
