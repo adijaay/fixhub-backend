@@ -194,7 +194,7 @@ export class SchedulerService {
       await this.atsService.updateStatusExpired();
       await this.licenseService.updateStatusExpired();
       await this.computerService.updateStatusExpired();
-      await this.projectService.updateStatusExpired();
+      // await this.projectService.updateStatusExpired();
       await this.domainService.updateDomainExpired();
       await this.domainService.updateSSLDomainExpired();
 

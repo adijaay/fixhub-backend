@@ -211,6 +211,41 @@ async function main() {
     ),
   );
   console.log('Item statuses seeded successfully!');
+
+  console.log('Seeding role_project start...');
+
+  const roleProjectsData = [
+    { name: 'Program Manager Owner', load: 3 },
+    { name: 'Program Manager Executor / Project Manager', load: 5 },
+    { name: 'Project Manager (khusus SmartCard)', load: 4 },
+    { name: 'Co-Project Manager (khusus Smartcard)', load: 2 },
+    { name: 'Project Manager (khusus COTS)', load: 2 },
+    { name: 'Co-Project Manager (khusus COTS)', load: 1 },
+    { name: 'Co-Project Manager / Junior Project Manager', load: 3 },
+    { name: 'Junior Technical Project Manager', load: 4 },
+    { name: 'Technical Writer', load: 2 },
+    { name: 'Supervisor', load: 2 },
+    { name: 'PMO', load: 3 },
+    { name: 'Engineer', load: 5 },
+    { name: 'Business Analyst (Solution Design)', load: 5 },
+    { name: 'Business Analyst (PoC)', load: 1 },
+    { name: 'Business Analyst (Delivery)', load: 4 },
+    { name: 'Solution Analyst (Solution Design)', load: 5 },
+    { name: 'Solution Analyst (PoC)', load: 1 },
+    { name: 'Solution Analyst (Delivery)', load: 4 },
+  ];
+
+  for (const roleProject of roleProjectsData) {
+    console.log('Seeding role_project ' + roleProject.name);
+    await prisma.roleProject.upsert({
+      where: { name: roleProject.name },
+      create: roleProject,
+      update: { load: roleProject.load },
+    });
+  }
+
+  console.log('Seeding role_project completed!');
+
   console.log('All Seeding completed!');
 }
 

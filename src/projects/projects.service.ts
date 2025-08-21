@@ -29,14 +29,6 @@ export class ProjectsService {
       };
     }
 
-    if (data.owner_id) {
-      where.owner_id = Number(data.owner_id);
-    }
-
-    if (data.status) {
-      where.status = data.status;
-    }
-
     const page = Number(data.page) || 1;
     const perPage = Number(data.per_page) || 10;
 
@@ -58,20 +50,11 @@ export class ProjectsService {
       orderBy: {
         [sortBy]: order,
       },
-      include: {
-        status: {
-          select: {
-            id: true,
-            name: true,
-          },
-        },
-      },
     });
 
     // eslint-disable-next-line @typescript-eslint/no-unused-vars
-    const formattedItems = items.map(({ status_id, status, ...rest }) => ({
+    const formattedItems = items.map(({ ...rest }) => ({
       ...rest,
-      status_name: status?.name || null,
     }));
 
     return {
@@ -87,24 +70,12 @@ export class ProjectsService {
     const prisma = this.prisma;
 
     const transaction = await prisma.$transaction(async (tx) => {
-      let owner = null;
-      if (data.owner_id) {
-        owner = await tx.mD_Owner.findUnique({
-          where: { id: data.owner_id },
-        });
-        if (!owner) {
-          throw new BadRequestException('Owner not found');
-        }
-      }
-
       const assetsInput = data.items ? JSON.parse(data.items) : null;
       delete data.items;
 
       const result = await tx.project.create({
         data: {
           ...data,
-          owner_name: owner?.name || null,
-          owner_id: owner?.id || null,
         },
       });
 
@@ -268,62 +239,55 @@ export class ProjectsService {
     }
     const prisma = this.prisma;
 
-    const assetsInput = JSON.parse(data.items);
-    delete data.items;
+    let assetsInput = null;
+    if (data.items) {
+      assetsInput = JSON.parse(data.items);
+      delete data.items;
+    }
 
     const transaction = await prisma.$transaction(async (tx) => {
-      let owner = null;
-      if (data.owner_id) {
-        owner = await tx.mD_Owner.findUnique({
-          where: { id: data.owner_id },
-        });
-        if (!owner) {
-          throw new BadRequestException('Owner not found');
-        }
-      }
-
       const result = await tx.project.update({
         where: {
           id,
         },
         data: {
           ...data,
-          owner_name: owner?.name || null,
-          owner_id: owner?.id || null,
         },
       });
 
-      if (assetsInput && Array.isArray(assetsInput)) {
-        const assets = await tx.asset.findMany({
-          where: { id: { in: assetsInput.map((id: number) => Number(id)) } },
-          select: { id: true, item_type: true },
-        });
+      if (data.items) {
+        if (assetsInput && Array.isArray(assetsInput)) {
+          const assets = await tx.asset.findMany({
+            where: { id: { in: assetsInput.map((id: number) => Number(id)) } },
+            select: { id: true, item_type: true },
+          });
 
-        const foundAssetIds = assets.map((asset) => asset.id);
-        const missingAssets = assetsInput.filter(
-          (id: number) => !foundAssetIds.includes(id),
-        );
-
-        if (missingAssets.length > 0) {
-          throw new BadRequestException(
-            `Assets not found: ${missingAssets.join(', ')}`,
+          const foundAssetIds = assets.map((asset) => asset.id);
+          const missingAssets = assetsInput.filter(
+            (id: number) => !foundAssetIds.includes(id),
           );
+
+          if (missingAssets.length > 0) {
+            throw new BadRequestException(
+              `Assets not found: ${missingAssets.join(', ')}`,
+            );
+          }
+
+          await tx.projectAsset.deleteMany({
+            where: {
+              projectId: id,
+            },
+          });
+
+          const assetMappings = assets.map((asset) => ({
+            projectId: result.id,
+            assetId: asset.id,
+          }));
+
+          await tx.projectAsset.createMany({
+            data: assetMappings,
+          });
         }
-
-        await tx.projectAsset.deleteMany({
-          where: {
-            projectId: id,
-          },
-        });
-
-        const assetMappings = assets.map((asset) => ({
-          projectId: result.id,
-          assetId: asset.id,
-        }));
-
-        await tx.projectAsset.createMany({
-          data: assetMappings,
-        });
       }
 
       if (logs) {
@@ -395,7 +359,7 @@ export class ProjectsService {
         end_date: {
           lt: new Date(),
         },
-        status_id: statusActive.id,
+        // status_id: statusActive.id,
       },
     });
 
@@ -405,10 +369,10 @@ export class ProjectsService {
           end_date: {
             lt: new Date(),
           },
-          status_id: statusActive.id,
+          // status_id: statusActive.id,
         },
         data: {
-          status_id: statusInactive.id,
+          // status_id: statusInactive.id,
         },
       });
     }
