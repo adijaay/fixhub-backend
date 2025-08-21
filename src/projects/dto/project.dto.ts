@@ -39,10 +39,10 @@ export enum RiskLevelProject {
 }
 
 export enum FrequencyProject {
-  LTE10 = '≤10jam/minggu',
-  GT10 = '>10jam/minggu',
-  GT16 = '>16jam/minggu',
-  GT24 = '>24jam/minggu',
+  LTE10 = 'lte10',
+  GT10 = 'gt10',
+  GT16 = 'gt16',
+  GT24 = 'gt24',
 }
 
 export class ProjectDTO {
@@ -86,6 +86,6 @@ export class ProjectDTO {
   risk?: RiskLevelProject;
 
   @IsOptional()
-  @IsEnum(FrequencyProject, { message: 'frequency must be ≤10jam/minggu, >10jam/minggu, >16jam/minggu, >24jam/minggu' })
+  @IsEnum(FrequencyProject, { message: 'frequency must be lte10, gt10, gt16, gt24' })
   frequency?: FrequencyProject;
 }

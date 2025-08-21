@@ -48,4 +48,5 @@ export const Table = {
   position: 'positions',
   skills: 'skills',
   userDetails: 'user_details',
+  projectUser: 'project_user',
 };

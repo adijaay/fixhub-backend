@@ -83,7 +83,7 @@ export class ProjectsController {
 
       id = Number(id);
 
-      const exist = await this.projectsService.findOne(id);
+      const exist = await this.projectsService.findOneDetail(id);
 
       if (!exist) {
         throw new NotFoundException('Item project #' + id + ' not found');
@@ -91,11 +91,11 @@ export class ProjectsController {
 
       return {
         statusCode: 200,
-        message: 'Item project fetched successfully',
+        message: 'Project fetched successfully',
         data: exist,
       };
     } catch (error) {
-      return handleError(error, 'Error fetching item project');
+      return handleError(error, 'Error fetching project');
     }
   }
 

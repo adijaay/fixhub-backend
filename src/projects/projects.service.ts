@@ -6,6 +6,59 @@ import {
 import { PrismaService } from 'src/prisma';
 import { LogService } from 'src/utils';
 
+const accountWeights: Record<string, number> = {
+  Enterprise: 0.3,
+  Government: 2,
+};
+
+const typeOutputWeights: Record<string, number> = {
+  COTS: 0.1,
+  Customation: 0.2,
+  COTS_Onpremise: 0.2,
+  Customation_Onpremise: 0.3,
+  Solution: 2,
+};
+
+const phaseWeights: Record<string, number> = {
+  'Solution_Design_(Presales)_EA': 0.2,
+  'Solution_Design_(Presales)_GA': 1,
+  PoC: 0.2,
+  Delivery: 0.2,
+  Operational_Maintenance: 1,
+  'Development_from_Scratch_(including_STG)': 2,
+};
+
+function getValueWeight(value: number): number {
+  if (value <= 100_000_000) return 0.1;
+  if (value <= 300_000_000) return 0.2;
+  if (value <= 2_000_000_000) return 0.5;
+  if (value <= 10_000_000_000) return 1;
+  return 2;
+}
+
+const riskWeights: Record<string, number> = {
+  SMALL: 0.3,
+  MEDIUM: 1,
+  HIGH: 2,
+};
+
+const frequencyWeights: Record<string, number> = {
+  lte10: 0.1,   // ≤ 10 jam/minggu
+  gt10: 0.2,    // > 10 jam/minggu
+  gt16: 0.4,    // > 16 jam/minggu
+  gt24: 2,      // > 24 jam/minggu
+};
+
+type LoadProject = {
+  value: number;
+  account_type: string;
+  type_output: string;
+  phase: string;
+  risk: string;
+  frequency: string;
+};
+
+
 @Injectable()
 export class ProjectsService {
   constructor(
@@ -114,6 +167,19 @@ export class ProjectsService {
         );
       }
 
+      const dataLoad: LoadProject = {
+        value: result.value,
+        account_type: result.account_type,
+        type_output: result.type_output,
+        phase: result.phase,
+        risk: result.risk,
+        frequency: result.frequency,
+      }
+
+      const load = await this.calculateLoadProject(dataLoad);
+
+      data.load = load.totalPerProject;
+
       const project = await tx.project.findUnique({
         where: {
           id: result.id,
@@ -166,6 +232,25 @@ export class ProjectsService {
     });
 
     return transaction;
+  }
+
+  async findOne2(id: number) {
+    const project = await this.prisma.project.findUnique({
+      where: { id },
+    });
+
+    const loadProject: LoadProject = {
+      value: project.value,
+      account_type: project.account_type,
+      type_output: project.type_output,
+      phase: project.phase,
+      risk: project.risk,
+      frequency: project.frequency,
+    }
+
+    const load = await this.calculateLoadProject(loadProject);
+
+    return { ...project, load };
   }
 
   async findOne(id: number) {
@@ -229,6 +314,34 @@ export class ProjectsService {
       total_value_with_asset,
       assets: formattedAssets,
     };
+
+  }
+
+  async findOneDetail(id: number) {
+    const project = await this.prisma.project.findUnique({
+      where: { id },
+      include: {
+        ProjectUser: {
+          select: {
+            id: true,
+            user: {
+              select: {
+                id: true,
+                name: true,
+                email: true,
+              },
+            },
+            role: true,
+          },
+        },
+      },
+    });
+
+    if (!project) {
+      throw new NotFoundException(`Project with ID ${id} not found`);
+    }
+
+    return project;
   }
 
   async update(id: number, data: any, logs?: any) {
@@ -244,6 +357,19 @@ export class ProjectsService {
       assetsInput = JSON.parse(data.items);
       delete data.items;
     }
+
+    const dataLoad: LoadProject = {
+      value: exist.value,
+      account_type: exist.account_type,
+      type_output: exist.type_output,
+      phase: exist.phase,
+      risk: exist.risk,
+      frequency: exist.frequency,
+    }
+
+    const load = await this.calculateLoadProject(dataLoad);
+
+    data.load = load.totalPerProject;
 
     const transaction = await prisma.$transaction(async (tx) => {
       const result = await tx.project.update({
@@ -376,5 +502,37 @@ export class ProjectsService {
         },
       });
     }
+  }
+
+  async calculateLoadProject(data: LoadProject) {
+    const { value, account_type, type_output, phase, risk, frequency } = data;
+
+    const accountWeight = accountWeights[account_type] ?? 0;
+    const typeOutputWeight = typeOutputWeights[type_output] ?? 0;
+    const phaseWeight = phaseWeights[phase] ?? 0;
+    const valueWeight = getValueWeight(value);
+    const riskWeight = riskWeights[risk] ?? 0;
+    const frequencyWeight = frequencyWeights[frequency] ?? 0;
+
+    const total =
+      accountWeight +
+      typeOutputWeight +
+      phaseWeight +
+      valueWeight +
+      riskWeight +
+      frequencyWeight;
+
+    const totalPerProject = total / 12;
+
+    return {
+      accountWeight: parseFloat(accountWeight.toFixed(2)),
+      typeOutputWeight: parseFloat(typeOutputWeight.toFixed(2)),
+      phaseWeight: parseFloat(phaseWeight.toFixed(2)),
+      valueWeight: parseFloat(valueWeight.toFixed(2)),
+      riskWeight: parseFloat(riskWeight.toFixed(2)),
+      frequencyWeight: parseFloat(frequencyWeight.toFixed(2)),
+      total: parseFloat(total.toFixed(2)),
+      totalPerProject: parseFloat(totalPerProject.toFixed(2)),
+    };
   }
 }

@@ -204,14 +204,14 @@ model ProjectAsset {
 }
 
 model ProjectUser {
-  id          Int @id @default(autoincrement())
-  userId      Int
-  projectId   Int
-  roleProject Int
+  id            Int @id @default(autoincrement())
+  userId        Int
+  projectId     Int
+  roleProjectId Int
 
   project Project     @relation(fields: [projectId], references: [id], onDelete: Cascade)
   user    User        @relation(fields: [userId], references: [id], onDelete: Cascade)
-  role    RoleProject @relation(fields: [roleProject], references: [id], onDelete: Cascade)
+  role    RoleProject @relation(fields: [roleProjectId], references: [id], onDelete: Cascade)
 
   @@unique([projectId, userId])
   @@map("project_users")
