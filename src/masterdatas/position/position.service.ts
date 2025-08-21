@@ -43,44 +43,44 @@ export class PositionService {
     }
 
     async create(data: any, logs?: any) {
-        try {
-            const prisma = this.prisma;
+        // try {
+        const prisma = this.prisma;
 
-            const exist = await prisma.position.findFirst({
-                where: {
-                    name: data.name,
-                },
+        const exist = await prisma.position.findFirst({
+            where: {
+                name: data.name,
+            },
+        });
+
+        if (exist) {
+            throw new BadRequestException('Position already exists');
+        }
+
+        const transaction = await prisma.$transaction(async (tx) => {
+            const result = await tx.position.create({
+                data,
             });
 
-            if (exist) {
-                throw new BadRequestException('Position already exists');
+            if (logs) {
+                await this.logService.createLog(
+                    logs.item_type,
+                    result,
+                    logs.userId,
+                    tx,
+                );
             }
 
-            const transaction = await prisma.$transaction(async (tx) => {
-                const result = await tx.position.create({
-                    data,
-                });
+            return result;
+        });
 
-                if (logs) {
-                    await this.logService.createLog(
-                        logs.item_type,
-                        result,
-                        logs.userId,
-                        tx,
-                    );
-                }
-
-                return result;
-            });
-
-            return transaction;
-        } catch (error) {
-            return {
-                statusCode: 500,
-                message: 'Error while creating position',
-                error: error.message,
-            };
-        }
+        return transaction;
+        // } catch (error) {
+        //     return {
+        //         statusCode: 500,
+        //         message: 'Error while creating position',
+        //         error: error.message,
+        //     };
+        // }
     }
 
     async findOne(id: number) {
