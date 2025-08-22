@@ -176,9 +176,23 @@ export class ProjectsService {
         frequency: result.frequency,
       }
 
-      const load = await this.calculateLoadProject(dataLoad);
+      if (!data.load) {
+        const dataLoad: LoadProject = {
+          value: result.value,
+          account_type: result.account_type,
+          type_output: result.type_output,
+          phase: result.phase,
+          risk: result.risk,
+          frequency: result.frequency,
+        }
 
-      data.load = load.totalPerProject;
+        const load = await this.calculateLoadProject(dataLoad);
+
+        await tx.project.update({
+          where: { id: result.id },
+          data: { load: load.totalPerProject }
+        });
+      }
 
       const project = await tx.project.findUnique({
         where: {
@@ -358,20 +372,21 @@ export class ProjectsService {
       delete data.items;
     }
 
-    const dataLoad: LoadProject = {
-      value: exist.value,
-      account_type: exist.account_type,
-      type_output: exist.type_output,
-      phase: exist.phase,
-      risk: exist.risk,
-      frequency: exist.frequency,
-    }
-
-    const load = await this.calculateLoadProject(dataLoad);
-
-    data.load = load.totalPerProject;
-
     const transaction = await prisma.$transaction(async (tx) => {
+      if (!data.load) {
+        const dataLoad: LoadProject = {
+          value: exist.value,
+          account_type: exist.account_type,
+          type_output: exist.type_output,
+          phase: exist.phase,
+          risk: exist.risk,
+          frequency: exist.frequency,
+        }
+
+        const load = await this.calculateLoadProject(dataLoad);
+        data.load = load.totalPerProject;
+      }
+
       const result = await tx.project.update({
         where: {
           id,
