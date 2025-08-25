@@ -1,16 +1,46 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { Cron } from '@nestjs/schedule';
-import { EmailService } from 'src/utils';
-import { createLogger, transports, format } from 'winston';
 import { format as dateFormat } from 'date-fns';
-import { LicensesService } from 'src/assets/licenses';
-import { PrismaService } from 'src/prisma';
-import { DomainService } from 'src/assets/domain/domain.service';
+import * as fs from 'fs';
+import * as path from 'path';
 import { AtsService } from 'src/assets/ats/ats.service';
 import { ComputersService } from 'src/assets/computers/computers.service';
-import { ProjectsService } from 'src/projects/projects.service';
-import * as fs from 'fs';
+import { DomainService } from 'src/assets/domain/domain.service';
+import { LicensesService } from 'src/assets/licenses';
 import { DataLogsService } from 'src/datalogs/logs.service';
+import { PrismaService } from 'src/prisma';
+import { ProjectsService } from 'src/projects/projects.service';
+import { EmailService } from 'src/utils';
+import { createLogger, format, transports } from 'winston';
+import 'winston-daily-rotate-file';
+
+const dir = path.join(process.cwd(), 'logs', 'cron');
+fs.mkdirSync(dir, { recursive: true }); // pastikan folder ada
+
+const fileRotate = new transports.DailyRotateFile({
+  dirname: dir,
+  filename: 'cron-%DATE%.log',
+  datePattern: 'YYYY-MM-DD',
+  zippedArchive: true,
+  maxSize: '20m',
+  maxFiles: '30d',
+});
+
+export const loggerRotate = createLogger({
+  level: process.env.LOG_LEVEL || 'info',
+  // Produksi (disarankan JSON di file):
+  // format: format.combine(format.timestamp(), format.json()),
+  format: format.combine(
+    format.timestamp({ format: () => dateFormat(new Date(), 'yyyy-MM-dd HH:mm:ss') }),
+    format.printf(({ timestamp, level, message }) => `${timestamp} [${level.toUpperCase()}]: ${message}`)
+  ),
+  transports: [fileRotate],
+});
+
+// Observability (opsional)
+fileRotate.on('error', (err) => {
+  // kirim alert/metric
+});
 
 const logger = createLogger({
   // format: format.combine(format.timestamp(), format.json()),
@@ -55,7 +85,7 @@ export class SchedulerService {
       await this.emailService.resendEmails();
       // logger.info({ message: 'Email processing completed successfully' });
     } catch (error) {
-      logger.error({
+      loggerRotate.error({
         message: 'Unexpected error during cron job resend email execution',
         error: error.message,
       });
@@ -133,11 +163,11 @@ export class SchedulerService {
         30,
       );
 
-      // logger.info({
-      //   message: 'Email reminder processing completed for all entities',
-      // });
+      loggerRotate.info({
+        message: 'Email reminder processing completed for all entities',
+      });
     } catch (error) {
-      logger.error({
+      loggerRotate.error({
         message: 'Error during cron job email reminder execution',
         error: error.message,
       });
@@ -173,10 +203,10 @@ export class SchedulerService {
       });
 
       if (deleted.count > 0) {
-        logger.info(`Deleted ${deleted.count} expired tokens.`);
+        loggerRotate.info(`Deleted ${deleted.count} expired tokens.`);
       }
     } catch (error) {
-      logger.error({
+      loggerRotate.error({
         message:
           'Unexpected error during cron job email reminder asset execution',
         error: error.message,
@@ -205,7 +235,7 @@ export class SchedulerService {
       //     'Status expired status assets processing completed successfully',
       // });
     } catch (error) {
-      logger.error({
+      loggerRotate.error({
         message:
           'Unexpected error during cron job status expired assets execution',
         error: error.message,
@@ -232,27 +262,27 @@ export class SchedulerService {
     }
   }
 
-  @Cron('0 0 1 1,4,7,10 *')
-  // @Cron('*/2 * * * *') // Berjalan setiap 2 menit
-  async clearApplicationLog() {
-    const appLogPath = 'application.log';
-    const cronLogPath = 'cron.log';
-    try {
-      fs.writeFileSync(appLogPath, '');
-      logger.info('application.log cleared by scheduler');
-    } catch (error) {
-      logger.error(`Failed to clear application.log: ${error?.message || error}`);
-    }
-    try {
-      fs.writeFileSync(cronLogPath, '');
-      logger.info('cron.log cleared by scheduler');
-    } catch (error) {
-      logger.error(`Failed to clear cron.log: ${error?.message || error}`);
-    }
-  }
+  // @Cron('0 0 1 1,4,7,10 *')
+  // // @Cron('*/2 * * * *') // Berjalan setiap 2 menit
+  // async clearApplicationLog() {
+  //   const appLogPath = 'application.log';
+  //   const cronLogPath = 'cron.log';
+  //   try {
+  //     fs.writeFileSync(appLogPath, '');
+  //     loggerRotate.info('application.log cleared by scheduler');
+  //   } catch (error) {
+  //     loggerRotate.error(`Failed to clear application.log: ${error?.message || error}`);
+  //   }
+  //   try {
+  //     fs.writeFileSync(cronLogPath, '');
+  //     loggerRotate.info('cron.log cleared by scheduler');
+  //   } catch (error) {
+  //     loggerRotate.error(`Failed to clear cron.log: ${error?.message || error}`);
+  //   }
+  // }
 
-  @Cron('0 2 * * *') // jalan tiap hari jam 02:00 (off-peak)
-  // @Cron('*/2 * * * *') // Berjalan setiap 2 menit
+  // @Cron('0 2 * * *') // jalan tiap hari jam 02:00 (off-peak)
+  @Cron('*/2 * * * *') // Berjalan setiap 2 menit
   // @Cron('0 * * * *') // setiap jam
   private async deleteLogs3MonthsAgo() {
     const now = new Date();
@@ -264,9 +294,9 @@ export class SchedulerService {
         where: { created_at: { lt: threeMonthsAgo } },
       });
 
-      logger.info({ message: `Old logs purged count: ${count}` });
+      loggerRotate.info({ message: `Old logs purged count: ${count}` });
     } catch (err) {
-      logger.error({ message: `Old logs purge failed: ${(err as Error).message}` });
+      loggerRotate.error({ message: `Old logs purge failed: ${(err as Error).message}` });
     }
   }
 }

@@ -117,7 +117,7 @@ export class DataLogsService {
     // Tanggal patokan: hari ini minus 3 bulan
     const now = new Date();
     const threeMonthsAgo = new Date(now);
-    threeMonthsAgo.setMonth(threeMonthsAgo.getMonth() - 2);
+    threeMonthsAgo.setMonth(threeMonthsAgo.getMonth() - 3);
 
     // "Lebih dari 3 bulan" artinya created_at lebih kecil dari tanggal patokan
     where.created_at = { lt: threeMonthsAgo };
