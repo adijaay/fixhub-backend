@@ -490,6 +490,7 @@ export class DashboardsService {
       },
 
       asset: {
+        totalwithoutdoc: assetCount - docsCount,
         total: assetCount,
         totalValue: totalPriceAsset,
         detail: {
