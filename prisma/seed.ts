@@ -37,7 +37,7 @@ async function main() {
       ats: 'c,r,u,d',
       rooms: 'c,r,u,d',
       roombooking: 'c,r,u,d',
-      positions: 'c,r,u,d',
+      position: 'c,r,u,d',
       skills: 'c,r,u,d',
       user_details: 'c,r,u,d',
     },
