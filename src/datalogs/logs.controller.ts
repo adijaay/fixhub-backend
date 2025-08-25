@@ -91,8 +91,8 @@ export class DataLogsController {
     }
   }
 
-  // @Get('test')
-  // async test() {
-  //   return await this.datalogsService.findOlderThanThreeMonths();
-  // }
+  @Get('test')
+  async test() {
+    return await this.datalogsService.findOlderThanThreeMonths();
+  }
 }
