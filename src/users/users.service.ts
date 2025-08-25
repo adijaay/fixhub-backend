@@ -190,6 +190,7 @@ export class UsersService {
             np: data.np || null,
             phone: data.phone || null,
             positionId: data.positionId || null,
+            levels: data.levels || null,
           },
         });
 
