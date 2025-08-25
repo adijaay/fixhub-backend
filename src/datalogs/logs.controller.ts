@@ -2,6 +2,7 @@ import {
   BadRequestException,
   Body,
   Controller,
+  Get,
   HttpCode,
   NotFoundException,
   Post,
@@ -89,4 +90,9 @@ export class DataLogsController {
       handleError(error, 'Error getting logs');
     }
   }
+
+  // @Get('test')
+  // async test() {
+  //   return await this.datalogsService.findOlderThanThreeMonths();
+  // }
 }

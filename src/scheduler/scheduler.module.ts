@@ -8,6 +8,7 @@ import { PrismaService } from 'src/prisma';
 import { LogService, UploadService } from 'src/utils';
 import { SchedulerService } from './scheduler.service';
 import { ProjectsService } from 'src/projects/projects.service';
+import { DataLogsService } from 'src/datalogs/logs.service';
 
 @Module({
   providers: [
@@ -20,7 +21,8 @@ import { ProjectsService } from 'src/projects/projects.service';
     LogService,
     SchedulerService,
     ProjectsService,
+    DataLogsService
   ],
   imports: [EmailModule],
 })
-export class SchedulerModule {}
+export class SchedulerModule { }

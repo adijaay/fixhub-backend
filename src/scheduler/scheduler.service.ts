@@ -10,6 +10,7 @@ import { AtsService } from 'src/assets/ats/ats.service';
 import { ComputersService } from 'src/assets/computers/computers.service';
 import { ProjectsService } from 'src/projects/projects.service';
 import * as fs from 'fs';
+import { DataLogsService } from 'src/datalogs/logs.service';
 
 const logger = createLogger({
   // format: format.combine(format.timestamp(), format.json()),
@@ -38,6 +39,7 @@ export class SchedulerService {
     private readonly computerService: ComputersService,
     private readonly projectService: ProjectsService,
     private prisma: PrismaService,
+    private readonly datalogsService: DataLogsService
   ) { }
 
   // @Cron('*/2 * * * *') // Berjalan setiap 2 menit
@@ -246,6 +248,25 @@ export class SchedulerService {
       logger.info('cron.log cleared by scheduler');
     } catch (error) {
       logger.error(`Failed to clear cron.log: ${error?.message || error}`);
+    }
+  }
+
+  @Cron('0 2 * * *') // jalan tiap hari jam 02:00 (off-peak)
+  // @Cron('*/2 * * * *') // Berjalan setiap 2 menit
+  // @Cron('0 * * * *') // setiap jam
+  private async deleteLogs3MonthsAgo() {
+    const now = new Date();
+    const threeMonthsAgo = new Date(now);
+    threeMonthsAgo.setMonth(threeMonthsAgo.getMonth() - 3);
+
+    try {
+      const { count } = await this.prisma.logs.deleteMany({
+        where: { created_at: { lt: threeMonthsAgo } },
+      });
+
+      logger.info({ message: `Old logs purged count: ${count}` });
+    } catch (err) {
+      logger.error({ message: `Old logs purge failed: ${(err as Error).message}` });
     }
   }
 }
