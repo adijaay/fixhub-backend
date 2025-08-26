@@ -81,7 +81,8 @@ export class UsersService {
             parent: true
           }
         },
-        User_Detail: true
+        User_Detail: true,
+        Position: true,
       },
       skip: skip,
       take: perPage,
