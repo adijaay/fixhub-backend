@@ -18,7 +18,7 @@ export class AtsService {
     private prisma: PrismaService,
     private logService: LogService,
     private uploadService: UploadService,
-  ) {}
+  ) { }
 
   async findAll(data?: any) {
     const where: any = {};
@@ -491,69 +491,44 @@ export class AtsService {
         },
       });
 
-      if (!documents || documents.length === 0) {
-        const relatedDocs = await tx.aTS_DocsRelated.findMany({
-          where: {
-            atsId: result.id,
-          },
-          include: {
-            document: true,
-          },
-        });
+      if (data.deletedDocIds) {
+        try {
+          const deletedIds = JSON.parse(data.deletedDocIds);
+          if (Array.isArray(deletedIds) && deletedIds.length > 0) {
+            const docsToDelete = await tx.aTS_DocsRelated.findMany({
+              where: {
+                atsId: result.id,
+                id: { in: deletedIds },
+              },
+              include: { document: true },
+            });
 
-        for (const doc of relatedDocs) {
-          const filePath = path.join(
-            process.cwd(),
-            'public',
-            'assets',
-            'documents',
-            doc.document.filepath,
-          );
+            for (const doc of docsToDelete) {
+              const filePath = path.join(
+                process.cwd(),
+                'public',
+                'assets',
+                'documents',
+                doc.document.filepath,
+              );
+              try {
+                await fs.unlink(filePath);
+              } catch (err) {
+                logger.error(err);
+              }
+            }
 
-          try {
-            await fs.unlink(filePath);
-          } catch (err) {
-            logger.error(err);
+            await tx.aTS_DocsRelated.deleteMany({
+              where: { id: { in: deletedIds } },
+            });
           }
+        } catch (err) {
+          throw new BadRequestException('deletedDocIds must be a valid array');
         }
+      }
 
-        await tx.aTS_DocsRelated.deleteMany({
-          where: {
-            atsId: result.id,
-          },
-        });
-      } else {
-        const relatedDocs = await tx.aTS_DocsRelated.findMany({
-          where: {
-            atsId: result.id,
-          },
-          include: {
-            document: true,
-          },
-        });
-
-        for (const doc of relatedDocs) {
-          const filePath = path.join(
-            process.cwd(),
-            'public',
-            'assets',
-            'documents',
-            doc.document.filepath,
-          );
-
-          try {
-            await fs.unlink(filePath);
-          } catch (err) {
-            logger.error(err);
-          }
-        }
-
-        await tx.aTS_DocsRelated.deleteMany({
-          where: {
-            atsId: result.id,
-          },
-        });
-
+      // Tambah dokumen baru
+      if (documents && documents.length > 0) {
         await this.handleDocuments(
           documents,
           result.id,
