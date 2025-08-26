@@ -491,40 +491,13 @@ export class AtsService {
         },
       });
 
-      if (data.deletedDocIds) {
-        try {
-          const deletedIds = JSON.parse(data.deletedDocIds);
-          if (Array.isArray(deletedIds) && deletedIds.length > 0) {
-            const docsToDelete = await tx.aTS_DocsRelated.findMany({
-              where: {
-                atsId: result.id,
-                id: { in: deletedIds },
-              },
-              include: { document: true },
-            });
-
-            for (const doc of docsToDelete) {
-              const filePath = path.join(
-                process.cwd(),
-                'public',
-                'assets',
-                'documents',
-                doc.document.filepath,
-              );
-              try {
-                await fs.unlink(filePath);
-              } catch (err) {
-                logger.error(err);
-              }
-            }
-
-            await tx.aTS_DocsRelated.deleteMany({
-              where: { id: { in: deletedIds } },
-            });
-          }
-        } catch (err) {
-          throw new BadRequestException('deletedDocIds must be a valid array');
-        }
+      if (data.deletedDocIds?.length) {
+        await tx.aTS_DocsRelated.deleteMany({
+          where: {
+            id: { in: data.deletedDocIds },
+            atsId: id,
+          },
+        });
       }
 
       // Tambah dokumen baru
