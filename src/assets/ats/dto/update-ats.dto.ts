@@ -86,7 +86,7 @@ export class UpdateATSDTO {
       try {
         return JSON.parse(value);
       } catch {
-        return []; // fallback kosong kalau parsing gagal
+        return []; 
       }
     }
     return value;

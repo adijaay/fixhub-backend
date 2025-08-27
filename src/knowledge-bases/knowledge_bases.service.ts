@@ -15,7 +15,7 @@ export class KnowledgeBasesService {
     private prisma: PrismaService,
     private logService: LogService,
     private uploadService: UploadService,
-  ) {}
+  ) { }
 
   async findAll(data?: any) {
     const where: any = {};
@@ -387,6 +387,16 @@ export class KnowledgeBasesService {
         },
       });
 
+      if (data.deletedDocIds?.length) {
+        await tx.aTS_DocsRelated.deleteMany({
+          where: {
+            id: { in: data.deletedDocIds },
+            atsId: id,
+          },
+        });
+      }
+
+      // Tambah dokumen baru
       if (documents && documents.length > 0) {
         await this.handleDocuments(
           documents,
