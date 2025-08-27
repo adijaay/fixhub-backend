@@ -534,10 +534,10 @@ export class StandardPolicyService {
       // }
 
       if (data.deletedDocIds?.length) {
-        await tx.aTS_DocsRelated.deleteMany({
+        await tx.standar_Policy_DocsRelated.deleteMany({
           where: {
             id: { in: data.deletedDocIds },
-            atsId: id,
+            standardsPoliciesId: id,
           },
         });
       }
