@@ -17,7 +17,7 @@ export class StandardPolicyService {
     private prisma: PrismaService,
     private logService: LogService,
     private uploadService: UploadService,
-  ) {}
+  ) { }
 
   async findAll(data?: any) {
     const where: any = {};
@@ -475,56 +475,75 @@ export class StandardPolicyService {
         },
       });
 
-      if (documents === undefined) {
-        // Dokumen tidak diubah, biarkan status dokumen tetap
-      } else if (documents.length === 0) {
-        // Jika disertakan dan kosong, hapus semua dokumen terkait
-        const relatedDocs = await tx.standar_Policy_DocsRelated.findMany({
-          where: { standardsPoliciesId: updateStandard.id },
-          include: { document: true },
+      // if (documents === undefined) {
+      //   // Dokumen tidak diubah, biarkan status dokumen tetap
+      // } else if (documents.length === 0) {
+      //   // Jika disertakan dan kosong, hapus semua dokumen terkait
+      //   const relatedDocs = await tx.standar_Policy_DocsRelated.findMany({
+      //     where: { standardsPoliciesId: updateStandard.id },
+      //     include: { document: true },
+      //   });
+      //   for (const doc of relatedDocs) {
+      //     const filePath = path.join(
+      //       process.cwd(),
+      //       'public',
+      //       'assets',
+      //       'documents',
+      //       doc.document.filepath,
+      //     );
+      //     try {
+      //       await fs.unlink(filePath);
+      //     } catch (err) {
+      //       logger.error(err);
+      //     }
+      //   }
+      //   await tx.standar_Policy_DocsRelated.deleteMany({
+      //     where: { standardsPoliciesId: updateStandard.id },
+      //   });
+      // } else if (documents && documents.length > 0) {
+      //   // Jika disertakan dan ada dokumen baru
+      //   // Hapus dokumen lama
+      //   const relatedDocs = await tx.standar_Policy_DocsRelated.findMany({
+      //     where: { standardsPoliciesId: updateStandard.id },
+      //     include: { document: true },
+      //   });
+      //   for (const doc of relatedDocs) {
+      //     const filePath = path.join(
+      //       process.cwd(),
+      //       'public',
+      //       'assets',
+      //       'documents',
+      //       doc.document.filepath,
+      //     );
+      //     try {
+      //       await fs.unlink(filePath);
+      //     } catch (err) {
+      //       logger.error(err);
+      //     }
+      //   }
+      //   await tx.standar_Policy_DocsRelated.deleteMany({
+      //     where: { standardsPoliciesId: updateStandard.id },
+      //   });
+      //   // Tambahkan dokumen baru
+      //   await this.handleDocuments(
+      //     documents,
+      //     updateStandard.id,
+      //     logs?.userId,
+      //     tx,
+      //   );
+      // }
+
+      if (data.deletedDocIds?.length) {
+        await tx.aTS_DocsRelated.deleteMany({
+          where: {
+            id: { in: data.deletedDocIds },
+            atsId: id,
+          },
         });
-        for (const doc of relatedDocs) {
-          const filePath = path.join(
-            process.cwd(),
-            'public',
-            'assets',
-            'documents',
-            doc.document.filepath,
-          );
-          try {
-            await fs.unlink(filePath);
-          } catch (err) {
-            logger.error(err);
-          }
-        }
-        await tx.standar_Policy_DocsRelated.deleteMany({
-          where: { standardsPoliciesId: updateStandard.id },
-        });
-      } else if (documents && documents.length > 0) {
-        // Jika disertakan dan ada dokumen baru
-        // Hapus dokumen lama
-        const relatedDocs = await tx.standar_Policy_DocsRelated.findMany({
-          where: { standardsPoliciesId: updateStandard.id },
-          include: { document: true },
-        });
-        for (const doc of relatedDocs) {
-          const filePath = path.join(
-            process.cwd(),
-            'public',
-            'assets',
-            'documents',
-            doc.document.filepath,
-          );
-          try {
-            await fs.unlink(filePath);
-          } catch (err) {
-            logger.error(err);
-          }
-        }
-        await tx.standar_Policy_DocsRelated.deleteMany({
-          where: { standardsPoliciesId: updateStandard.id },
-        });
-        // Tambahkan dokumen baru
+      }
+
+      // Tambah dokumen baru
+      if (documents && documents.length > 0) {
         await this.handleDocuments(
           documents,
           updateStandard.id,
