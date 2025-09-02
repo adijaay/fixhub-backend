@@ -1,7 +1,6 @@
 import { Module } from '@nestjs/common';
 import { JwtModule } from '@nestjs/jwt';
 import * as dotenv from 'dotenv';
-import { PrismaService } from 'src/prisma';
 import { UsersModule } from 'src/users/users.module';
 import { AuthController } from './auth.controller';
 import { AuthService } from './auth.service';
@@ -22,6 +21,6 @@ dotenv.config();
     }),
   ],
   controllers: [AuthController],
-  providers: [AuthService, JwtAuthGuard, PrismaService],
+  providers: [AuthService, JwtAuthGuard],
 })
-export class AuthModule {}
+export class AuthModule { }

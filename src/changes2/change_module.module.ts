@@ -1,5 +1,4 @@
 import { Module } from '@nestjs/common';
-import { PrismaService } from 'src/prisma';
 import { UsersService } from 'src/users/users.service';
 import { EmailService, LogService, UploadService } from 'src/utils';
 import { ChangeModuleController } from './change_module.controller';
@@ -14,7 +13,6 @@ import { ChangeHistoryModule } from './change-history/change-history.module';
     LogService,
     UsersService,
     UploadService,
-    PrismaService,
     EmailService,
   ],
   imports: [ChangeCommentModule, ChangeHistoryModule],

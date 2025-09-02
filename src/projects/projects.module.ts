@@ -1,5 +1,4 @@
 import { Module } from '@nestjs/common';
-import { PrismaService } from 'src/prisma';
 import { UsersService } from 'src/users/users.service';
 import { LogService, UploadService } from 'src/utils';
 import { ProjectsController } from './projects.controller';
@@ -11,7 +10,6 @@ import { RolesModule } from './roles/roles.module';
   controllers: [ProjectsController],
   providers: [
     ProjectsService,
-    PrismaService,
     UsersService,
     LogService,
     UploadService,

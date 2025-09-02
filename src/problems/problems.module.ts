@@ -1,5 +1,4 @@
 import { Module } from '@nestjs/common';
-import { PrismaService } from 'src/prisma';
 import { UsersService } from 'src/users/users.service';
 import { EmailService, LogService, UploadService } from 'src/utils';
 import { ProblemCommentsModule } from './problem-comments/problem-comments.module';
@@ -10,7 +9,6 @@ import { ProblemsService } from './problems.service';
   controllers: [ProblemsController],
   providers: [
     ProblemsService,
-    PrismaService,
     LogService,
     UsersService,
     UploadService,

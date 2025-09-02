@@ -5,16 +5,16 @@ import * as path from 'path';
 import * as sanitizeHtml from 'sanitize-html';
 import { DocumentsService } from 'src/assets/documents/documents.service';
 import { Table, TableAsset } from 'src/constants';
-import { PrismaService } from 'src/prisma/prisma.service';
+import { PrismaService } from 'src/prisma';
 import { logger, LogService, UploadService } from 'src/utils';
 
 @Injectable()
 export class AnnouncementService {
   constructor(
-    private prisma: PrismaService,
     private readonly documentsService: DocumentsService,
     private logService: LogService,
     private uploadService: UploadService,
+    private prisma: PrismaService,
   ) { }
 
   async create(data: any, documents?: Express.Multer.File[], logs?: any) {
