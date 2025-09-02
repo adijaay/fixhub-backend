@@ -123,10 +123,13 @@ export class UsersController {
         };
       }
 
+      // eslint-disable-next-line @typescript-eslint/no-unused-vars
+      const { password, ...rest } = user;
+
       return {
         statusCode: 200,
         message: 'User fetched successfully',
-        data: user,
+        data: rest,
       };
     } catch (error) {
       handleError(error, 'Error fetching user');
@@ -147,10 +150,12 @@ export class UsersController {
       }
       user.image = await this.usersService.getImgUrl(user.image);
 
+      // eslint-disable-next-line @typescript-eslint/no-unused-vars
+      const { password, ...rest } = user;
       return {
         statusCode: 200,
         message: 'User fetched successfully',
-        data: user,
+        data: rest,
       };
     } catch (error) {
       handleError(error, 'Error fetching user');
@@ -204,10 +209,13 @@ export class UsersController {
         log,
       );
 
+      // eslint-disable-next-line @typescript-eslint/no-unused-vars
+      const { password, ...rest } = updatedUser;
+
       return {
         statusCode: 200,
         message: 'User updated successfully',
-        data: updatedUser,
+        data: rest,
       };
     } catch (error) {
       return handleError(error, 'Error updating user');
@@ -257,10 +265,13 @@ export class UsersController {
         log,
       );
 
+      // eslint-disable-next-line @typescript-eslint/no-unused-vars
+      const { password, ...rest } = updatedUser;
+
       return {
         statusCode: 200,
         message: 'Updated successfully',
-        data: updatedUser,
+        data: rest,
       };
     } catch (error) {
       handleError(error, 'Error updating user');

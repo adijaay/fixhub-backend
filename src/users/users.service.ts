@@ -235,7 +235,7 @@ export class UsersService {
     if (user) {
       return {
         ...user,
-        roleName: user.Role?.name,
+        // roleName: user.Role?.name,
       };
     }
 
