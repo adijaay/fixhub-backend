@@ -5,6 +5,7 @@ import { LogService, UploadService } from 'src/utils';
 import { ProjectsController } from './projects.controller';
 import { ProjectsService } from './projects.service';
 import { UsersModule } from './users/projectusers.module';
+import { RolesModule } from './roles/roles.module';
 
 @Module({
   controllers: [ProjectsController],
@@ -15,6 +16,6 @@ import { UsersModule } from './users/projectusers.module';
     LogService,
     UploadService,
   ],
-  imports: [UsersModule],
+  imports: [UsersModule, RolesModule],
 })
 export class ProjectsModule {}
