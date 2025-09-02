@@ -1,7 +1,7 @@
 export const ModulesConstant = [
   // 'dashboard',
   'announcement',
-  // 'assets',
+  'assets',
   'computers',
   'documents',
   'licenses',
@@ -38,7 +38,7 @@ export const ModuleConstantKey = {
   dashboard_asset: 'dashboard_asset',
   dashboard_project: 'dashboard_project',
   announcement: 'announcement',
-  // assets: 'assets',
+  assets: 'assets',
   computers: 'computers',
   documents: 'documents',
   licenses: 'licenses',
