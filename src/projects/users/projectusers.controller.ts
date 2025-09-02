@@ -53,6 +53,32 @@ export class UsersController {
   }
 
   @UseGuards(JwtAuthGuard)
+  @Post('store-many')
+  @Permission('projects', 'c')
+  async createMany(@Body() data: ProjectUsersDTO[], @Request() req) {
+    try {
+      const currentUserId = req.user.user_id;
+
+      const log = {
+        item_type: Table.projectUser,
+        userId: currentUserId,
+      };
+
+      // Panggil service baru yang handle banyak data sekaligus
+      const results = await this.usersProjectService.createMany(data, log);
+
+      return {
+        statusCode: 201,
+        message: 'Project Users created successfully',
+        data: results,
+      };
+    } catch (error) {
+      return handleError(error, 'Error creating project users');
+    }
+  }
+
+
+  @UseGuards(JwtAuthGuard)
   @Get('show/:id')
   @Permission('projects', 'r')
   async show(@Param('id') id: number) {

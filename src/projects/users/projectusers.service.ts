@@ -21,14 +21,14 @@ export class UsersProjectService {
       where.userId = Number(data.userId);
     }
 
-    if (data.roleProjectId) {
-      where.roleProjectId = Number(data.roleProjectId);
+    if (data.role) {
+      where.role = Number(data.role);
     }
 
     const page = Number(data.page) || 1;
     const perPage = Number(data.per_page) || 10;
 
-    const sortBy = data.sortBy || 'roleProjectId';
+    const sortBy = data.sortBy || 'role';
     const order = data.order === 'asc' ? 'asc' : 'desc';
 
     const skip = (page - 1) * perPage;
@@ -165,4 +165,41 @@ export class UsersProjectService {
     }
     return result;
   }
+
+  async createMany(data: ProjectUsersDTO[], logs?: any) {
+    const prisma = this.prisma;
+    const results = [];
+
+    await prisma.$transaction(async (tx) => {
+      for (const entry of data) {
+        // validasi project
+        const project = await tx.project.findUnique({ where: { id: entry.projectId } });
+        if (!project) throw new NotFoundException('Project not found');
+
+        // validasi user
+        const user = await tx.user.findUnique({ where: { id: entry.userId } });
+        if (!user) throw new NotFoundException('User not found');
+
+        // validasi role sebaiknya sudah dilakukan dengan class-validator sebelum masuk service
+
+        // buat record projectUser
+        const result = await tx.projectUser.create({ data: entry });
+
+        // log jika ada
+        if (logs) {
+          await this.logService.createLog(
+            logs.item_type,
+            result,
+            logs.userId,
+            tx,
+          );
+        }
+
+        results.push(result);
+      }
+    });
+
+    return results;
+  }
+
 }
