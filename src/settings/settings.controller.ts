@@ -22,7 +22,7 @@ import { SettingConstantKey } from 'src/constants/settings.constant';
 
 @Controller('settings')
 export class SettingsController {
-  constructor(private readonly settingsService: SettingsService) {}
+  constructor(private readonly settingsService: SettingsService) { }
 
   @UseGuards(JwtAuthGuard)
   @HttpCode(200)
@@ -84,10 +84,17 @@ export class SettingsController {
         );
       }
 
-      const keyExist = await this.settingsService.findUniqueKey(data.key);
-      console.log('keyExist: ', keyExist);
-      if (keyExist) {
-        throw new BadRequestException('Key already exist');
+      // const keyExist = await this.settingsService.findUniqueKey(data.key);
+      // console.log('keyExist: ', keyExist);
+      // if (keyExist) {
+      //   throw new BadRequestException('Key already exist');
+      // }
+
+      if (data.key !== SettingConstantKey.picReminderAsset) {
+        const keyExist = await this.settingsService.findUniqueKey(data.key);
+        if (keyExist) {
+          throw new BadRequestException('Key already exist');
+        }
       }
       const log = {
         item_type: Table.setting,

@@ -14,7 +14,7 @@ export class DetailsController {
   @UseGuards(JwtAuthGuard)
   @HttpCode(200)
   @Post()
-  @Permission(ModuleConstantKey.user_details, 'r')
+  @Permission(ModuleConstantKey.users, 'r')
   async findAll(@Body() data?: any) {
     try {
       const result = await this.detailsService.findAll(data);
@@ -32,7 +32,7 @@ export class DetailsController {
   @UseGuards(JwtAuthGuard)
   @Post('store')
   @HttpCode(201)
-  @Permission(ModuleConstantKey.user_details, 'c')
+  @Permission(ModuleConstantKey.users, 'c')
   async create(@Body() data: CreateUserDetailsDto, @Request() req) {
     const currentUserId = req.user.user_id;
 
@@ -56,7 +56,7 @@ export class DetailsController {
 
   @UseGuards(JwtAuthGuard)
   @Delete()
-  @Permission(ModuleConstantKey.user_details, 'd')
+  @Permission(ModuleConstantKey.users, 'd')
   async remove(@Query('id') id: number, @Request() req: any) {
     try {
       id = Number(id);
@@ -88,7 +88,7 @@ export class DetailsController {
 
   @UseGuards(JwtAuthGuard)
   @Get('show/:id')
-  @Permission(ModuleConstantKey.user_details, 'r')
+  @Permission(ModuleConstantKey.users, 'r')
   async findOne(@Param('id') id: number) {
     try {
       const data = await this.detailsService.findOne(Number(id));
@@ -109,7 +109,7 @@ export class DetailsController {
 
   @UseGuards(JwtAuthGuard)
   @Put()
-  @Permission(ModuleConstantKey.user_details, 'u')
+  @Permission(ModuleConstantKey.users, 'u')
   async update(
     @Query('id') id: number,
     @Body() data: CreateUserDetailsDto,
