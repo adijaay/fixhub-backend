@@ -245,57 +245,74 @@ export class EmailService {
 
     const htmlWithBody = this.generateEmailHtmlTemplate(bodyContent);
 
-    const to = await this.prisma.settings.findUnique({
-      where: {
-        key: SettingConstantKey.picReminderAsset,
-      },
+    const recipients = await this.prisma.settings.findMany({
+      where: { key: SettingConstantKey.picReminderAsset },
     });
 
-    const emailSender = to?.value || 'guntur.pramudya@inadigital.co.id';
-    const mailOptions = {
-      from,
-      to: emailSender,
-      subject,
-      text: bodyContent,
-      html: htmlWithBody,
-    };
+    const emailSenders =
+      recipients.length > 0
+        ? recipients.map((r) => r.value)
+        : ['guntur.pramudya@inadigital.co.id'];
 
-    let emailRecord;
+    let emailRecords: any[] = [];
 
     try {
-      emailRecord = await this.prisma.emailNotification.create({
-        data: {
-          recipientEmail: emailSender,
-          subject,
-          body: bodyContent,
-          status: 'PENDING',
-        },
+      // simpan log ke DB
+      emailRecords = await Promise.all(
+        emailSenders.map((recipient) =>
+          this.prisma.emailNotification.create({
+            data: {
+              recipientEmail: recipient,
+              subject,
+              body: bodyContent,
+              status: 'PENDING',
+            },
+          })
+        )
+      );
+
+      // kirim email ke semua penerima
+      const info = await this.transporter.sendMail({
+        from,
+        to: emailSenders, // bisa array
+        subject,
+        text: bodyContent,
+        html: htmlWithBody,
       });
 
-      const info = await this.transporter.sendMail(mailOptions);
       if (info) {
-        await this.prisma.emailNotification.update({
-          where: { id: emailRecord.id },
-          data: {
-            status: 'SENT',
-            sentAt: new Date(),
-          },
-        });
+        await Promise.all(
+          emailRecords.map((record) =>
+            this.prisma.emailNotification.update({
+              where: { id: record.id },
+              data: {
+                status: 'SENT',
+                sentAt: new Date(),
+              },
+            })
+          )
+        );
 
-        logger.info(`Sent email to ${to} with subject "${subject}"`);
+        logger.info(`Sent email to ${emailSenders.join(', ')} with subject "${subject}"`);
       }
+
       return info;
     } catch (error) {
-      if (emailRecord) {
-        await this.prisma.emailNotification.update({
-          where: { id: emailRecord.id },
-          data: {
-            status: 'FAILED',
-            errorMessage: error.message,
-          },
-        });
+      if (emailRecords.length > 0) {
+        await Promise.all(
+          emailRecords.map((record) =>
+            this.prisma.emailNotification.update({
+              where: { id: record.id },
+              data: {
+                status: 'FAILED',
+                errorMessage: error.message,
+              },
+            })
+          )
+        );
       }
-      logger.error(`Failed to send email to ${to}. Error: ${error.message}`);
+
+      logger.error(`Failed to send email to ${emailSenders.join(', ')}. Error: ${error.message}`);
       logger.error(error);
     }
   }

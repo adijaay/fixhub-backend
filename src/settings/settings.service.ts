@@ -18,7 +18,7 @@ export class SettingsService {
   }
 
   async findUniqueKey(key: string) {
-    return this.prisma.settings.findUnique({
+    return this.prisma.settings.findMany({
       where: {
         key: key,
       },

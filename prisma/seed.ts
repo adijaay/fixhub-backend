@@ -119,25 +119,25 @@ async function main() {
 
   console.log('Seeding permissions roles completed!');
   console.log('\n');
-  console.log('Seeding settings start');
+  // console.log('Seeding settings start');
 
-  const settingsData = [
-    {
-      key: 'pic_reminder_asset',
-      value: 'guntursatya812@gmail.com',
-    },
-  ];
+  // const settingsData = [
+  //   {
+  //     key: 'pic_reminder_asset',
+  //     value: 'guntursatya812@gmail.com',
+  //   },
+  // ];
 
-  for (const setting of settingsData) {
-    console.log('Seeding setting ' + setting.key);
-    await prisma.settings.upsert({
-      where: { key: setting.key },
-      create: setting,
-      update: setting,
-    });
-  }
+  // for (const setting of settingsData) {
+  //   console.log('Seeding setting ' + setting.key);
+  //   await prisma.settings.upsert({
+  //     where: { key: setting.key },
+  //     create: setting,
+  //     update: setting,
+  //   });
+  // }
 
-  console.log('Seeding settings completed!');
+  // console.log('Seeding settings completed!');
 
   console.log('Checking if superadmin user exists...');
   const superAdminRole = await prisma.role.findUnique({
@@ -192,7 +192,8 @@ async function main() {
 
   console.log('Seeding item statuses for licenses, computers, and projects...');
   const statuses = ['Active', 'Inactive'];
-  const statusTypes = ['licenses_status', 'computer_status', 'project_status'];
+  // const statusTypes = ['licenses_status', 'computer_status', 'project_status'];
+  const statusTypes = ['licenses_status', 'computer_status'];
 
   await Promise.all(
     statusTypes.flatMap((statusType) =>
