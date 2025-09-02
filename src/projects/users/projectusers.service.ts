@@ -46,6 +46,9 @@ export class UsersProjectService {
       orderBy: {
         [sortBy]: order,
       },
+      include:{
+        project: true,
+      }
     });
 
     return {
