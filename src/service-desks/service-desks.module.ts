@@ -1,5 +1,4 @@
 import { Module } from '@nestjs/common';
-import { PrismaService } from 'src/prisma';
 import { UsersService } from 'src/users/users.service';
 import { EmailService, LogService, UploadService } from 'src/utils';
 import { ServiceCommentsModule } from './service-comments/service-comments.module';
@@ -11,7 +10,6 @@ import { ServiceHistoryModule } from './service-history/service-history.module';
   controllers: [ServiceDesksController],
   providers: [
     ServiceDesksService,
-    PrismaService,
     LogService,
     UsersService,
     UploadService,
