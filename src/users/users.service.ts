@@ -287,7 +287,7 @@ export class UsersService {
     image?: Express.Multer.File,
     logs?: any,
   ) {
-    console.log('data: ', data);
+    // console.log('data: ', data);
     let imageUrl: string | null = null;
 
     if (image) imageUrl = this.uploadService.getImgUrl(image);

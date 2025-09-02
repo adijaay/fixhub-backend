@@ -18,7 +18,7 @@ export class AtsService {
     private prisma: PrismaService,
     private logService: LogService,
     private uploadService: UploadService,
-  ) {}
+  ) { }
 
   async findAll(data?: any) {
     const where: any = {};
@@ -491,69 +491,17 @@ export class AtsService {
         },
       });
 
-      if (!documents || documents.length === 0) {
-        const relatedDocs = await tx.aTS_DocsRelated.findMany({
-          where: {
-            atsId: result.id,
-          },
-          include: {
-            document: true,
-          },
-        });
-
-        for (const doc of relatedDocs) {
-          const filePath = path.join(
-            process.cwd(),
-            'public',
-            'assets',
-            'documents',
-            doc.document.filepath,
-          );
-
-          try {
-            await fs.unlink(filePath);
-          } catch (err) {
-            logger.error(err);
-          }
-        }
-
+      if (data.deletedDocIds?.length) {
         await tx.aTS_DocsRelated.deleteMany({
           where: {
-            atsId: result.id,
+            id: { in: data.deletedDocIds },
+            atsId: id,
           },
         });
-      } else {
-        const relatedDocs = await tx.aTS_DocsRelated.findMany({
-          where: {
-            atsId: result.id,
-          },
-          include: {
-            document: true,
-          },
-        });
+      }
 
-        for (const doc of relatedDocs) {
-          const filePath = path.join(
-            process.cwd(),
-            'public',
-            'assets',
-            'documents',
-            doc.document.filepath,
-          );
-
-          try {
-            await fs.unlink(filePath);
-          } catch (err) {
-            logger.error(err);
-          }
-        }
-
-        await tx.aTS_DocsRelated.deleteMany({
-          where: {
-            atsId: result.id,
-          },
-        });
-
+      // Tambah dokumen baru
+      if (documents && documents.length > 0) {
         await this.handleDocuments(
           documents,
           result.id,

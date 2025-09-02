@@ -15,7 +15,7 @@ export class AnnouncementService {
     private readonly documentsService: DocumentsService,
     private logService: LogService,
     private uploadService: UploadService,
-  ) {}
+  ) { }
 
   async create(data: any, documents?: Express.Multer.File[], logs?: any) {
     const prisma = this.prisma;
@@ -386,69 +386,17 @@ export class AnnouncementService {
         },
       });
 
-      if (!documents || documents.length === 0) {
-        const relatedDocs = await tx.announcement_DocsRelated.findMany({
-          where: {
-            announcement_id: updatedAnnouncement.id,
-          },
-          include: {
-            detail: true,
-          },
-        });
-
-        for (const doc of relatedDocs) {
-          const filePath = path.join(
-            process.cwd(),
-            'public',
-            'assets',
-            'documents',
-            doc.detail.filepath,
-          );
-
-          try {
-            await fs.unlink(filePath);
-          } catch (err) {
-            logger.error(err);
-          }
-        }
-
+      if (data.deletedDocIds?.length) {
         await tx.announcement_DocsRelated.deleteMany({
           where: {
-            announcement_id: updatedAnnouncement.id,
+            id: { in: data.deletedDocIds },
+            announcement_id: id,
           },
         });
-      } else {
-        const relatedDocs = await tx.announcement_DocsRelated.findMany({
-          where: {
-            announcement_id: updatedAnnouncement.id,
-          },
-          include: {
-            detail: true,
-          },
-        });
+      }
 
-        for (const doc of relatedDocs) {
-          const filePath = path.join(
-            process.cwd(),
-            'public',
-            'assets',
-            'documents',
-            doc.detail.filepath,
-          );
-
-          try {
-            await fs.unlink(filePath);
-          } catch (err) {
-            logger.error(err);
-          }
-        }
-
-        await tx.announcement_DocsRelated.deleteMany({
-          where: {
-            announcement_id: updatedAnnouncement.id,
-          },
-        });
-
+      // Tambah dokumen baru
+      if (documents && documents.length > 0) {
         await this.handleDocuments(
           documents,
           updatedAnnouncement.id,

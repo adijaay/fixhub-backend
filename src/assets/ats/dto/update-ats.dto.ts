@@ -1,5 +1,6 @@
-import { Transform } from 'class-transformer';
+import { Transform, Type } from 'class-transformer';
 import {
+  IsArray,
   IsBoolean,
   IsDateString,
   IsNumber,
@@ -78,4 +79,19 @@ export class UpdateATSDTO {
 
   @IsOptional()
   rab_content: string;
+
+  @IsOptional()
+  @Transform(({ value }) => {
+    if (typeof value === 'string') {
+      try {
+        return JSON.parse(value);
+      } catch {
+        return []; 
+      }
+    }
+    return value;
+  })
+  @IsArray()
+  @IsNumber({}, { each: true })
+  deletedDocIds?: number[];
 }

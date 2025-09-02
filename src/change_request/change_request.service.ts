@@ -214,69 +214,17 @@ export class ChangeRequestService {
           },
         });
 
-        if (!documents || documents.length === 0) {
-          const relatedDocs = await tx.cRMS_DocsRelated.findMany({
-            where: {
-              changeRequestId: result.id,
-            },
-            include: {
-              document: true,
-            },
-          });
-
-          for (const doc of relatedDocs) {
-            const filePath = path.join(
-              process.cwd(),
-              'public',
-              'assets',
-              'documents',
-              doc.document.filepath,
-            );
-
-            try {
-              await fs.unlink(filePath);
-            } catch (err) {
-              logger.error(err);
-            }
-          }
-
+        if (data.deletedDocIds?.length) {
           await tx.cRMS_DocsRelated.deleteMany({
             where: {
-              changeRequestId: result.id,
+              id: { in: data.deletedDocIds },
+              changeRequestId: id,
             },
           });
-        } else {
-          const relatedDocs = await tx.cRMS_DocsRelated.findMany({
-            where: {
-              changeRequestId: result.id,
-            },
-            include: {
-              document: true,
-            },
-          });
+        }
 
-          for (const doc of relatedDocs) {
-            const filePath = path.join(
-              process.cwd(),
-              'public',
-              'assets',
-              'documents',
-              doc.document.filepath,
-            );
-
-            try {
-              await fs.unlink(filePath);
-            } catch (err) {
-              logger.error(err);
-            }
-          }
-
-          await tx.cRMS_DocsRelated.deleteMany({
-            where: {
-              changeRequestId: result.id,
-            },
-          });
-
+        // Tambah dokumen baru
+        if (documents && documents.length > 0) {
           await this.handleDocuments(
             documents,
             result.id,
