@@ -17,7 +17,7 @@ export class UsersService {
 
     where.deleted_at = null;
     where.isActive = data?.isActive ?? true;
-    
+
     if (data.deleted === true || data.deleted === 'true') {
       where.deleted_at = { not: null };
     }
@@ -535,6 +535,36 @@ export class UsersService {
           id,
           logs.item_type,
           logs.old_value,
+          logs.userId,
+          tx,
+        );
+      }
+
+      return user;
+    });
+
+    return transaction;
+  }
+
+  async reactivate(id: number, logs?: any) {
+    const prisma = this.prisma;
+
+    const transaction = await prisma.$transaction(async (tx) => {
+      const user = await tx.user.update({
+        where: {
+          id: id,
+        },
+        data: {
+          deleted_at: null,
+        },
+      });
+
+      const { password, ...rest } = user;
+      
+      if (logs) {
+        await this.logService.createLog(
+          logs.item_type,
+          rest,
           logs.userId,
           tx,
         );
