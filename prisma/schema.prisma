@@ -213,8 +213,6 @@ model ProjectUser {
   project       Project      @relation(fields: [projectId], references: [id], onDelete: Cascade)
   user          User         @relation(fields: [userId], references: [id], onDelete: Cascade)
   // role    RoleProject @relation(fields: [roleProjectId], references: [id], onDelete: Cascade)
-  // RoleProject   RoleProject? @relation(fields: [roleProjectId], references: [id])
-  // roleProjectId Int?
 
   @@unique([projectId, userId])
   @@map("project_users")
