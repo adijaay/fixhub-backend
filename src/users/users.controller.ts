@@ -32,7 +32,7 @@ import { UsersService } from './users.service';
 
 @Controller('users')
 export class UsersController {
-  constructor(private readonly usersService: UsersService) {}
+  constructor(private readonly usersService: UsersService) { }
 
   @UseGuards(JwtAuthGuard)
   @HttpCode(200)
@@ -249,12 +249,14 @@ export class UsersController {
           message: 'User not found',
         };
       }
+
+      const { password: _, ...restUser } = user;
       const currentUserId = req.user.user_id;
 
       const log = {
         item_id: userId,
         item_type: Table.user,
-        old_value: user,
+        old_value: restUser,
         userId: currentUserId,
       };
 
@@ -266,7 +268,7 @@ export class UsersController {
       );
 
       // eslint-disable-next-line @typescript-eslint/no-unused-vars
-      const { password, ...rest } = updatedUser;
+      const { password: __, ...rest } = updatedUser;
 
       return {
         statusCode: 200,
