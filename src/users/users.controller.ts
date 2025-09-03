@@ -32,7 +32,7 @@ import { UsersService } from './users.service';
 
 @Controller('users')
 export class UsersController {
-  constructor(private readonly usersService: UsersService) {}
+  constructor(private readonly usersService: UsersService) { }
 
   @UseGuards(JwtAuthGuard)
   @HttpCode(200)
@@ -123,10 +123,13 @@ export class UsersController {
         };
       }
 
+      // eslint-disable-next-line @typescript-eslint/no-unused-vars
+      const { password, ...rest } = user;
+
       return {
         statusCode: 200,
         message: 'User fetched successfully',
-        data: user,
+        data: rest,
       };
     } catch (error) {
       handleError(error, 'Error fetching user');
@@ -147,10 +150,12 @@ export class UsersController {
       }
       user.image = await this.usersService.getImgUrl(user.image);
 
+      // eslint-disable-next-line @typescript-eslint/no-unused-vars
+      const { password, ...rest } = user;
       return {
         statusCode: 200,
         message: 'User fetched successfully',
-        data: user,
+        data: rest,
       };
     } catch (error) {
       handleError(error, 'Error fetching user');
@@ -190,10 +195,12 @@ export class UsersController {
       }
       const currentUserId = req.user.user_id;
 
+      const { password: _, ...restUser } = user;
+
       const log = {
         item_id: userId,
         item_type: Table.user,
-        old_value: user,
+        old_value: restUser,
         userId: currentUserId,
       };
 
@@ -204,10 +211,13 @@ export class UsersController {
         log,
       );
 
+      // eslint-disable-next-line @typescript-eslint/no-unused-vars
+      const { password: __, ...rest } = updatedUser;
+
       return {
         statusCode: 200,
         message: 'User updated successfully',
-        data: updatedUser,
+        data: rest,
       };
     } catch (error) {
       return handleError(error, 'Error updating user');
@@ -241,12 +251,14 @@ export class UsersController {
           message: 'User not found',
         };
       }
+
+      const { password: _, ...restUser } = user;
       const currentUserId = req.user.user_id;
 
       const log = {
         item_id: userId,
         item_type: Table.user,
-        old_value: user,
+        old_value: restUser,
         userId: currentUserId,
       };
 
@@ -257,10 +269,13 @@ export class UsersController {
         log,
       );
 
+      // eslint-disable-next-line @typescript-eslint/no-unused-vars
+      const { password: __, ...rest } = updatedUser;
+
       return {
         statusCode: 200,
         message: 'Updated successfully',
-        data: updatedUser,
+        data: rest,
       };
     } catch (error) {
       handleError(error, 'Error updating user');

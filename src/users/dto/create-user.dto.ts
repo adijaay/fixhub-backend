@@ -2,12 +2,14 @@ import { Transform, Type } from 'class-transformer';
 import {
   IsBoolean,
   IsEmail,
+  IsEnum,
   IsNotEmpty,
   IsNumber,
   IsOptional,
   IsString,
   Matches,
 } from 'class-validator';
+import { Levels } from './update-user.dto';
 
 export class CreateUserDto {
   @IsString()
@@ -70,5 +72,6 @@ export class CreateUserDto {
 
   @IsOptional()
   @IsString()
+  @IsEnum(Levels, { message: 'levels must be one of the following: Junior, Junior-MiddleExp, Junior-SeniorExp, Middle, Middle-JuniorExp, Middle-SeniorExp, Senior, Senior-JuniorExp, Senior-MiddleExp' })
   levels?: string;
 }

@@ -20,6 +20,7 @@ export enum PhaseProject {
   SOLUTIONDESIGNGA = 'Solution_Design_(Presales)_GA',
   PoC = 'PoC',
   SSD = 'Solution_Service_Delivery',
+  DELIVERY = 'Delivery',
   OAM = 'Operational_Maintenance',
   STG = 'Development_from_Scratch_(including_STG)',
 }

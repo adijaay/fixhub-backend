@@ -1,5 +1,17 @@
 import { Transform, Type } from 'class-transformer';
-import { IsBoolean, IsEmail, IsNumber, IsOptional, IsString, Matches } from 'class-validator';
+import { IsBoolean, IsEmail, IsEnum, IsNumber, IsOptional, IsString, Matches } from 'class-validator';
+
+export enum Levels {
+  Junior = 'Junior',
+  JuniorMiddle = 'Junior-MiddleExp',
+  JuniorSenior = 'Junior-SeniorExp',
+  Middle = 'Middle',
+  MiddleJunior = 'Middle-JuniorExp',
+  MiddleSenior = 'Middle-SeniorExp',
+  Senior = 'Senior',
+  SeniorMiddle = 'Senior-MiddleExp',
+  SeniorJunior = 'Senior-JuniorExp',
+}
 
 export class UpdateUserDto {
   @IsString()
@@ -67,5 +79,6 @@ export class UpdateUserDto {
 
   @IsOptional()
   @IsString()
+  @IsEnum(Levels, { message: 'levels must be one of the following: Junior, Junior-MiddleExp, Junior-SeniorExp, Middle, Middle-JuniorExp, Middle-SeniorExp, Senior, Senior-JuniorExp, Senior-MiddleExp' })
   levels?: string;
 }

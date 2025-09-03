@@ -195,17 +195,17 @@ export class UsersService {
           },
         });
 
+        // eslint-disable-next-line @typescript-eslint/no-unused-vars
+        const { password, ...result } = user;
+
         if (logs) {
           await this.logService.createLog(
             logs.item_type,
-            user,
+            result,
             logs.userId,
             tx,
           );
         }
-
-        // eslint-disable-next-line @typescript-eslint/no-unused-vars
-        const { password, ...result } = user;
 
         return result;
       });
@@ -235,7 +235,7 @@ export class UsersService {
     if (user) {
       return {
         ...user,
-        roleName: user.Role?.name,
+        // roleName: user.Role?.name,
       };
     }
 
@@ -295,9 +295,9 @@ export class UsersService {
     let hashedPassword = null;
     if (data.password) hashedPassword = await bcrypt.hash(data.password, 10);
 
-    if (id && 'role' in data) {
-      // delete data.role;
-    }
+    // if (id && 'role' in data) {
+    // delete data.role;
+    // }
 
     let roleToAssign = null;
     if (data.role) {
@@ -385,12 +385,15 @@ export class UsersService {
         data: updatedData,
       });
 
+      // eslint-disable-next-line @typescript-eslint/no-unused-vars
+      const { password, ...user } = result;
+
       if (logs) {
         await this.logService.updateLog(
           logs.item_id,
           logs.item_type,
           logs.old_value,
-          result,
+          user,
           logs.userId,
           tx,
         );
@@ -479,12 +482,15 @@ export class UsersService {
         data: updatedData,
       });
 
+      // eslint-disable-next-line @typescript-eslint/no-unused-vars
+      const { password, ...user } = result;
+
       if (logs) {
         await this.logService.updateLog(
           logs.item_id,
           logs.item_type,
           logs.old_value,
-          result,
+          user,
           logs.userId,
           tx,
         );
