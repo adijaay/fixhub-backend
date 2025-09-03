@@ -388,6 +388,10 @@ export class UsersController {
         throw new NotFoundException('User #' + id + ' not found');
       }
 
+      if (user.deleted_at === null) {
+        throw new BadRequestException('User is already active');
+      }
+
       const currentUserId = req.user.user_id;
 
       const log = {
