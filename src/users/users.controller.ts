@@ -303,7 +303,7 @@ export class UsersController {
       const { password, ...rest } = user;
 
       const log = {
-        old_value: user,
+        old_value: rest,
         item_type: Table.user,
         userId: currentUserId,
       };
