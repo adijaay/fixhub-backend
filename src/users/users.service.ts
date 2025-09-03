@@ -69,6 +69,9 @@ export class UsersService {
     const page = Number(data.page) || 1;
     const perPage = Number(data.per_page) || 10;
 
+    const sortBy = data.sortBy || 'id';
+    const order = data.order === 'desc' ? 'desc' : 'asc';
+
     const skip = (page - 1) * perPage;
 
     const totalItems = await this.prisma.user.count({
@@ -91,6 +94,9 @@ export class UsersService {
       },
       skip: skip,
       take: perPage,
+      orderBy: {
+        [sortBy]: order,
+      },
     });
 
     // eslint-disable-next-line @typescript-eslint/no-unused-vars
@@ -560,7 +566,7 @@ export class UsersService {
       });
 
       const { password, ...rest } = user;
-      
+
       if (logs) {
         await this.logService.createLog(
           logs.item_type,
