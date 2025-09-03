@@ -195,10 +195,12 @@ export class UsersController {
       }
       const currentUserId = req.user.user_id;
 
+      const { password: _, ...restUser } = user;
+
       const log = {
         item_id: userId,
         item_type: Table.user,
-        old_value: user,
+        old_value: restUser,
         userId: currentUserId,
       };
 
@@ -210,7 +212,7 @@ export class UsersController {
       );
 
       // eslint-disable-next-line @typescript-eslint/no-unused-vars
-      const { password, ...rest } = updatedUser;
+      const { password: __, ...rest } = updatedUser;
 
       return {
         statusCode: 200,
