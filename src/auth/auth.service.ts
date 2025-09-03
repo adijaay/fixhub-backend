@@ -26,6 +26,14 @@ export class AuthService {
       throw new UnauthorizedException('Invalid password');
     }
 
+    if (user.deleted_at) {
+      throw new UnauthorizedException('User has been deleted');
+    }
+
+    if (user.isActive === false) {
+      throw new UnauthorizedException('User is not active');
+    }
+    
     // eslint-disable-next-line @typescript-eslint/no-unused-vars
     const { password, ...result } = user;
 
