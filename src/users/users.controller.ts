@@ -373,4 +373,44 @@ export class UsersController {
     const fileStream = createReadStream(filePath);
     return fileStream.pipe(res);
   }
+
+  @UseGuards(JwtAuthGuard)
+  @Put('/reactivate')
+  async reactivate(@Query('id') id: number, @Request() req: any) {
+    try {
+      if (!id) {
+        throw new BadRequestException('id is required');
+      }
+      const userId = Number(id);
+      const user = await this.usersService.findOne(userId);
+
+      if (!user) {
+        throw new NotFoundException('User #' + id + ' not found');
+      }
+
+      if (user.deleted_at === null) {
+        throw new BadRequestException('User is already active');
+      }
+
+      const currentUserId = req.user.user_id;
+
+      const log = {
+        item_type: Table.user,
+        userId: currentUserId,
+      };
+
+      const result = await this.usersService.reactivate(userId, log);
+
+      // eslint-disable-next-line @typescript-eslint/no-unused-vars
+      const { password, ...rest } = result;
+
+      return {
+        statusCode: 200,
+        message: 'User reactivated successfully',
+        data: rest,
+      };
+    } catch (error) {
+      handleError(error, 'Error reactivating user');
+    }
+  }
 }
