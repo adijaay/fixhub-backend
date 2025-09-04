@@ -26,7 +26,7 @@ import { UploadConstantKey } from 'src/constants/upload.constant';
 
 @Controller('announcement')
 export class AnnouncementController {
-  constructor(private readonly announcementService: AnnouncementService) {}
+  constructor(private readonly announcementService: AnnouncementService) { }
 
   @HttpCode(200)
   @Post()
@@ -48,6 +48,7 @@ export class AnnouncementController {
   @UseInterceptors(
     FilesInterceptor('documents', 10, {
       storage: multerConfig.documentFile,
+      fileFilter: multerConfig.documentFilter,
       limits: { fileSize: UploadConstantKey.fileSizeDocument },
     }),
   )
@@ -153,6 +154,7 @@ export class AnnouncementController {
   @UseInterceptors(
     FilesInterceptor('documents', 10, {
       storage: multerConfig.documentFile,
+      fileFilter: multerConfig.documentFilter,
       limits: { fileSize: UploadConstantKey.fileSizeDocument },
     }),
   )

@@ -18,10 +18,11 @@ import { Table } from 'src/constants';
 import { handleError } from 'src/utils';
 import { ChangeCommentService } from './change-comment.service';
 import { CreateChangeComment } from './dto/create-comment.dto';
+import { UploadConstantKey } from 'src/constants/upload.constant';
 
 @Controller('changes/change-comment')
 export class ChangeCommentController {
-  constructor(private readonly changeCommentService: ChangeCommentService) {}
+  constructor(private readonly changeCommentService: ChangeCommentService) { }
 
   @UseGuards(JwtAuthGuard)
   @HttpCode(200)
@@ -46,7 +47,11 @@ export class ChangeCommentController {
 
   @UseGuards(JwtAuthGuard)
   @UseInterceptors(
-    FileInterceptor('file', { storage: multerConfig.ticketFile }),
+    FileInterceptor('file', {
+      storage: multerConfig.ticketFile,
+      fileFilter: multerConfig.documentFilter,
+      limits: { fileSize: UploadConstantKey.fileSizeDocument },
+    }),
   )
   @Post('store')
   async store(

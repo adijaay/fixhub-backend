@@ -19,13 +19,14 @@ import { CreateUserDto } from 'src/users/dto';
 import { UsersService } from 'src/users/users.service';
 import { LoginDto } from './dto/login.dto';
 import { Request } from 'express';
+import { UploadConstantKey } from 'src/constants/upload.constant';
 
 @Controller('auth')
 export class AuthController {
   constructor(
     private authService: AuthService,
     private readonly usersService: UsersService,
-  ) {}
+  ) { }
 
   @Get()
   getHello() {
@@ -48,7 +49,13 @@ export class AuthController {
   }
 
   @Post('register')
-  @UseInterceptors(FileInterceptor('image', { storage: multerConfig.img }))
+  @UseInterceptors(
+    FileInterceptor('image', {
+      storage: multerConfig.img,
+      fileFilter: multerConfig.imageFilter,
+      limits: { fileSize: UploadConstantKey.fileSizeImage },
+    }),
+  )
   async store(
     @Body(new ValidationPipe()) data: CreateUserDto,
     @UploadedFile() image: Express.Multer.File,

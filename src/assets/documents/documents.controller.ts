@@ -40,7 +40,7 @@ export class DocumentsController {
   constructor(
     private readonly documentsService: DocumentsService,
     private readonly associatedItemsService: AssociatedItemsService,
-  ) {}
+  ) { }
 
   @UseGuards(JwtAuthGuard)
   @HttpCode(200)
@@ -65,6 +65,7 @@ export class DocumentsController {
   @UseInterceptors(
     FileInterceptor('document', {
       storage: multerConfig.documentFile,
+      fileFilter: multerConfig.documentFilter,
       limits: { fileSize: UploadConstantKey.fileSizeDocument },
     }),
   )
@@ -111,15 +112,18 @@ export class DocumentsController {
     // const associatedItem = await this.documentsService.findAssociatedItems(id);
     // const relatedDocument = await this.documentsService.findRelatedDocument(id);
 
+    if (!document) {
+      throw new NotFoundException(`Document with ID ${id} not found`);
+    }
+    const docRelated = await this.documentsService.findDocumentRelated(id);
     const result = {
       document,
       // associatedItem,
       // relatedDocument,
+      linkedItems: docRelated,
     };
 
-    if (!document) {
-      throw new NotFoundException(`Document with ID ${id} not found`);
-    }
+
     return {
       statusCode: 200,
       message: 'Document fetched successfully',
@@ -132,6 +136,7 @@ export class DocumentsController {
   @UseInterceptors(
     FileInterceptor('document', {
       storage: multerConfig.documentFile,
+      fileFilter: multerConfig.documentFilter,
       limits: { fileSize: UploadConstantKey.fileSizeDocument },
     }),
   )

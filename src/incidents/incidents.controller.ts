@@ -26,6 +26,7 @@ import { IncidentsService } from './incidents.service';
 import { Permission } from 'src/utils/permissions';
 import { PrismaService } from 'src/prisma';
 import { ModuleConstantKey } from 'src/constants/modules.constant';
+import { UploadConstantKey } from 'src/constants/upload.constant';
 
 @Controller('incidents')
 export class IncidentsController {
@@ -33,7 +34,7 @@ export class IncidentsController {
     private readonly prisma: PrismaService,
     private readonly incidentsService: IncidentsService,
     private readonly usersService: UsersService,
-  ) {}
+  ) { }
 
   @UseGuards(JwtAuthGuard)
   @HttpCode(200)
@@ -78,7 +79,11 @@ export class IncidentsController {
   @UseGuards(JwtAuthGuard)
   @Post('store')
   @UseInterceptors(
-    FilesInterceptor('attachments', 10, { storage: multerConfig.ticketFile }),
+    FilesInterceptor('attachments', 10, {
+      storage: multerConfig.ticketFile,
+      fileFilter: multerConfig.documentFilter,
+      limits: { fileSize: UploadConstantKey.fileSizeDocument },
+    }),
   )
   @Permission(ModuleConstantKey.incident, 'c')
   async create(

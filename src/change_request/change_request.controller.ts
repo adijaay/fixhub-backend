@@ -82,6 +82,7 @@ export class ChangeRequestController {
   @UseInterceptors(
     FilesInterceptor('documents', 10, {
       storage: multerConfig.documentFile,
+      fileFilter: multerConfig.documentFilter,
       limits: { fileSize: UploadConstantKey.crmsFileSizeDocument },
     }),
   )
@@ -115,6 +116,7 @@ export class ChangeRequestController {
   @UseInterceptors(
     FilesInterceptor('documents', 10, {
       storage: multerConfig.documentFile,
+      fileFilter: multerConfig.documentFilter,
       limits: { fileSize: UploadConstantKey.crmsFileSizeDocument },
     }),
   )

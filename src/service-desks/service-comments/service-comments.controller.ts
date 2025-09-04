@@ -17,11 +17,12 @@ import { JwtAuthGuard } from 'src/auth/jwt-auth.guard';
 import { Table } from 'src/constants';
 import { handleError } from 'src/utils';
 import { ServiceCommentsService } from './service-comments.service';
+import { UploadConstantKey } from 'src/constants/upload.constant';
 @Controller('service-desks/service-comments')
 export class ServiceCommentsController {
   constructor(
     private readonly serviceCommentsService: ServiceCommentsService,
-  ) {}
+  ) { }
 
   @UseGuards(JwtAuthGuard)
   @HttpCode(200)
@@ -46,7 +47,11 @@ export class ServiceCommentsController {
 
   @UseGuards(JwtAuthGuard)
   @UseInterceptors(
-    FileInterceptor('file', { storage: multerConfig.ticketFile }),
+    FileInterceptor('file', {
+      storage: multerConfig.ticketFile,
+      fileFilter: multerConfig.documentFilter,
+      limits: { fileSize: UploadConstantKey.fileSizeDocument },
+    }),
   )
   @Post('store')
   async store(

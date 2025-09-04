@@ -29,7 +29,7 @@ import { UploadConstantKey } from 'src/constants/upload.constant';
 
 @Controller('assets/ats')
 export class AtsController {
-  constructor(private readonly atsService: AtsService) {}
+  constructor(private readonly atsService: AtsService) { }
 
   // @Get('test')
   // async testt() {
@@ -86,6 +86,7 @@ export class AtsController {
   @UseInterceptors(
     FilesInterceptor('documents', 10, {
       storage: multerConfig.documentFile,
+      fileFilter: multerConfig.documentFilter,
       limits: { fileSize: UploadConstantKey.fileSizeDocument },
     }),
   )
@@ -156,6 +157,7 @@ export class AtsController {
   @UseInterceptors(
     FilesInterceptor('documents', 10, {
       storage: multerConfig.documentFile,
+      fileFilter: multerConfig.documentFilter,
       limits: { fileSize: UploadConstantKey.fileSizeDocument },
     }),
   )

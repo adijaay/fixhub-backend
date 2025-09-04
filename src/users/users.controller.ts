@@ -29,6 +29,7 @@ import { Permission } from 'src/utils/permissions';
 import { UpdateUserDto } from './dto';
 import { CreateUserDto } from './dto/create-user.dto';
 import { UsersService } from './users.service';
+import { UploadConstantKey } from 'src/constants/upload.constant';
 
 @Controller('users')
 export class UsersController {
@@ -74,6 +75,7 @@ export class UsersController {
     FileInterceptor('image', {
       storage: multerConfig.img,
       fileFilter: multerConfig.imageFilter,
+      limits: { fileSize: UploadConstantKey.fileSizeImage },
     }),
   )
   @Permission('users', 'c')
@@ -226,7 +228,13 @@ export class UsersController {
 
   @UseGuards(JwtAuthGuard)
   @Put('/myprofile')
-  @UseInterceptors(FileInterceptor('image', { storage: multerConfig.img }))
+  @UseInterceptors(
+    FileInterceptor('image', {
+      storage: multerConfig.img,
+      fileFilter: multerConfig.imageFilter,
+      limits: { fileSize: UploadConstantKey.fileSizeImage },
+    }),
+  )
   async updateMyProfile(
     @Body() data: UpdateUserDto,
     @UploadedFile() image: Express.Multer.File,

@@ -81,6 +81,7 @@ export class StandardPolicyController {
   @UseInterceptors(
     FilesInterceptor('documents', 10, {
       storage: multerConfig.documentFile,
+      fileFilter: multerConfig.documentFilter,
       limits: { fileSize: UploadConstantKey.fileSizeDocument },
     }),
   )
@@ -160,6 +161,7 @@ export class StandardPolicyController {
   @UseInterceptors(
     FilesInterceptor('documents', 10, {
       storage: multerConfig.documentFile,
+      fileFilter: multerConfig.documentFilter,
       limits: { fileSize: UploadConstantKey.fileSizeDocument },
     }),
   )

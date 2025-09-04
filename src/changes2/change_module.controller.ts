@@ -26,6 +26,7 @@ import { multerConfig } from 'multer.config';
 import { Permission } from 'src/utils/permissions';
 import { PrismaService } from 'src/prisma';
 import { ModuleConstantKey } from 'src/constants/modules.constant';
+import { UploadConstantKey } from 'src/constants/upload.constant';
 
 @Controller('changes2')
 export class ChangeModuleController {
@@ -33,7 +34,7 @@ export class ChangeModuleController {
     private readonly changeModuleService: ChangeModuleService,
     private readonly usersService: UsersService,
     private readonly prisma: PrismaService,
-  ) {}
+  ) { }
 
   @UseGuards(JwtAuthGuard)
   @HttpCode(200)
@@ -78,7 +79,11 @@ export class ChangeModuleController {
   @UseGuards(JwtAuthGuard)
   @Post('store')
   @UseInterceptors(
-    FilesInterceptor('attachments', 10, { storage: multerConfig.ticketFile }),
+    FilesInterceptor('attachments', 10, {
+      storage: multerConfig.documentFile,
+      fileFilter: multerConfig.documentFilter,
+      limits: { fileSize: UploadConstantKey.fileSizeDocument },
+    }),
   )
   @Permission('changes', 'c')
   async create(
