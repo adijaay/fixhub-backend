@@ -608,7 +608,7 @@ model Announcement_DocsRelated {
   document_id     Int
   announcement_id Int
 
-  announcementId Announcement @relation(fields: [announcement_id], references: [id], onDelete: Cascade)
+  announcement Announcement @relation(fields: [announcement_id], references: [id], onDelete: Cascade)
   detail         Documents    @relation(fields: [document_id], references: [id], onDelete: Cascade)
 
   @@map("announcement_docs_related")
