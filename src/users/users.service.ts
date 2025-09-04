@@ -414,6 +414,7 @@ export class UsersService {
     });
     return transaction;
   }
+  
   async updateMyProfile(
     id: number,
     data: UpdateUserDto,

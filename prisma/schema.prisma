@@ -42,7 +42,7 @@ model User {
   department_id Int?
   image         String?
   isActive      Boolean   @default(false)
-  availbility   Int?
+  availability  Int?
   levels        String?
   created_at    DateTime  @default(now())
   updated_at    DateTime? @updatedAt
@@ -609,7 +609,7 @@ model Announcement_DocsRelated {
   announcement_id Int
 
   announcement Announcement @relation(fields: [announcement_id], references: [id], onDelete: Cascade)
-  detail         Documents    @relation(fields: [document_id], references: [id], onDelete: Cascade)
+  detail       Documents    @relation(fields: [document_id], references: [id], onDelete: Cascade)
 
   @@map("announcement_docs_related")
 }

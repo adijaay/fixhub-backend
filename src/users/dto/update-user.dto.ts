@@ -74,8 +74,8 @@ export class UpdateUserDto {
 
   @IsOptional()
   @Type(() => Number)
-  @IsNumber({}, { message: 'availbility must be a valid number' })
-  availbility?: number;
+  @IsNumber({}, { message: 'availability must be a valid number' })
+  availability?: number;
 
   @IsOptional()
   @IsString()
