@@ -7,7 +7,9 @@ import { Prisma } from '@prisma/client';
 import * as sanitizeHtml from 'sanitize-html';
 import { Table, TableAsset } from 'src/constants';
 import { PrismaService } from 'src/prisma';
-import { LogService, UploadService } from 'src/utils';
+import { logger, LogService, UploadService } from 'src/utils';
+import * as fs from 'fs/promises';
+import * as path from 'path';
 
 @Injectable()
 export class KnowledgeBasesService {
@@ -262,20 +264,39 @@ export class KnowledgeBasesService {
         where: {
           knowledgeBaseId: id,
         },
+        include: {
+          document: true,
+        }
       });
 
       for (const docs_related of docs_relateds) {
+        const filePath = path.join(
+          process.cwd(),
+          'public',
+          'assets',
+          'documents',
+          docs_related.document.filepath,
+        );
+
+        try {
+          await fs.unlink(filePath);
+        } catch (err) {
+          logger.error(err);
+        }
+
         const doc = await tx.documents.delete({
           where: {
             id: docs_related.documentsId,
           },
         });
 
-        await tx.asset.delete({
-          where: {
-            id: doc.assetId,
-          },
-        });
+        if (doc.assetId) {
+          await tx.asset.delete({
+            where: {
+              id: doc.assetId,
+            },
+          });
+        }
       }
 
       const result = await tx.knowledgeBase.delete({
