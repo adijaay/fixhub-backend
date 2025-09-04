@@ -220,6 +220,7 @@ export class DocumentsController {
     }
   }
 
+  @UseGuards(JwtAuthGuard)
   @Get('/view/:filepath')
   async getDocument(@Param('filepath') filepath: string, @Res() res: Response) {
     if (!filepath) {
@@ -333,11 +334,11 @@ export class DocumentsController {
     }
   }
 
-  @Get('test')
-  @Header('Content-Type', 'application/json')
-  @Header('Content-Disposition', 'attachment; filename="package.json"')
-  getFileUsingStaticValues(): StreamableFile {
-    const file = createReadStream(join(process.cwd(), 'package.json'));
-    return new StreamableFile(file);
-  }
+  // @Get('test')
+  // @Header('Content-Type', 'application/json')
+  // @Header('Content-Disposition', 'attachment; filename="package.json"')
+  // getFileUsingStaticValues(): StreamableFile {
+  //   const file = createReadStream(join(process.cwd(), 'package.json'));
+  //   return new StreamableFile(file);
+  // }
 }
