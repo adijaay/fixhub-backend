@@ -203,6 +203,8 @@ export class UsersService {
             phone: data.phone || null,
             positionId: data.positionId || null,
             levels: data.levels || null,
+            isActive: data.isActive || false,
+            availability: data.availability || null,
           },
         });
 
@@ -384,6 +386,9 @@ export class UsersService {
       // department_id: deptToAssign?.id || null,
       phone: data.phone || null,
       positionId: data.positionId || null,
+      levels: data.levels || null,
+      isActive: data.isActive || false,
+      availability: data.availability || null,
     };
 
     const prisma = this.prisma;
@@ -414,7 +419,7 @@ export class UsersService {
     });
     return transaction;
   }
-  
+
   async updateMyProfile(
     id: number,
     data: UpdateUserDto,
