@@ -17,7 +17,7 @@ export class DocumentsService {
     private prisma: PrismaService,
     private uploadService: UploadService,
     private logService: LogService,
-  ) {}
+  ) { }
 
   async create(
     data?: CreateDocumentDto,
@@ -148,7 +148,7 @@ export class DocumentsService {
       throw new BadRequestException('ID is required');
     }
 
-    return this.prisma.documents.findUnique({
+    const result = await this.prisma.documents.findUnique({
       where: {
         id: id,
       },
@@ -166,6 +166,65 @@ export class DocumentsService {
         },
       },
     });
+
+    return result;
+  }
+
+  async findDocumentRelated(id: number) {
+    const atsRelated = await this.prisma.aTS_DocsRelated.findMany({
+      where: {
+        docId: id,
+      },
+      include: {
+        ats: true,
+      }
+    });
+
+    const knowledgeBaseRelated = await this.prisma.knowledge_DocsRelated.findMany({
+      where: {
+        documentsId: id,
+      },
+      include: {
+        knowledge_base: true,
+      }
+    });
+
+    const standardPolicyRelated = await this.prisma.standar_Policy_DocsRelated.findMany({
+      where: {
+        documentsId: id,
+      },
+      include: {
+        standards_policy: true,
+      }
+    });
+
+    const crmsPolicyRelated = await this.prisma.cRMS_DocsRelated.findMany({
+      where: {
+        documentId: id,
+      },
+      include: {
+        changeRequest: true,
+      }
+    });
+
+    const announcementRelated = await this.prisma.announcement_DocsRelated.findMany({
+      where: {
+        document_id: id,
+      },
+      include: {
+        detail: true,
+      }
+    });
+
+    const result = {
+      ats: atsRelated,
+      knowledgeBase: knowledgeBaseRelated,
+      standardPolicy: standardPolicyRelated,
+      crmsPolicy: crmsPolicyRelated,
+      announcement: announcementRelated,
+    }
+
+    return result;
   }
 
   async remove(id: number, logs?: any) {

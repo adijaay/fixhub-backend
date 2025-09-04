@@ -210,8 +210,8 @@ model ProjectUser {
   role      String
   // roleProjectId Int
 
-  project       Project      @relation(fields: [projectId], references: [id], onDelete: Cascade)
-  user          User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+  project Project @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  user    User    @relation(fields: [userId], references: [id], onDelete: Cascade)
   // role    RoleProject @relation(fields: [roleProjectId], references: [id], onDelete: Cascade)
 
   @@unique([projectId, userId])
@@ -812,8 +812,8 @@ model Standar_Policy_DocsRelated {
   standardsPoliciesId Int
   created_at          DateTime @default(now())
 
-  document       Documents       @relation(fields: [documentsId], references: [id], onDelete: Cascade)
-  knowledge_base Standard_Policy @relation(fields: [standardsPoliciesId], references: [id], onDelete: Cascade)
+  document         Documents       @relation(fields: [documentsId], references: [id], onDelete: Cascade)
+  standards_policy Standard_Policy @relation(fields: [standardsPoliciesId], references: [id], onDelete: Cascade)
 
   @@map("standards_policies_docs_related")
 }
