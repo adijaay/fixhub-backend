@@ -568,6 +568,8 @@ export class UsersService {
         },
         data: {
           deleted_at: null,
+          lockedUntil: null,
+          failedAttempts: 0,
         },
       });
 
