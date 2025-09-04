@@ -126,7 +126,7 @@ export class UsersController {
       }
 
       // eslint-disable-next-line @typescript-eslint/no-unused-vars
-      const { password, ...rest } = user;
+      const { password, role, positionId, department_id, ...rest } = user;
 
       return {
         statusCode: 200,
@@ -153,7 +153,8 @@ export class UsersController {
       user.image = await this.usersService.getImgUrl(user.image);
 
       // eslint-disable-next-line @typescript-eslint/no-unused-vars
-      const { password, ...rest } = user;
+      const { password, role, positionId, department_id, ...rest } = user;
+
       return {
         statusCode: 200,
         message: 'User fetched successfully',
@@ -260,7 +261,7 @@ export class UsersController {
         };
       }
 
-      const { password: _, ...restUser } = user;
+      const { password: _, role, ...restUser } = user;
       const currentUserId = req.user.user_id;
 
       const log = {

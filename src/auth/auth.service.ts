@@ -19,11 +19,11 @@ export class AuthService {
     const user = await this.usersService.findEmail(data.email);
 
     if (!user) {
-      throw new UnauthorizedException('User Email not found');
+      throw new UnauthorizedException('Email/Password is incorrect');
     }
 
     if (!(await bcrypt.compare(data.password, user.password))) {
-      throw new UnauthorizedException('Invalid password');
+      throw new UnauthorizedException('Email/Password is incorrect');
     }
 
     if (user.deleted_at) {
