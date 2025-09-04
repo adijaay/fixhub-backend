@@ -350,11 +350,13 @@ export class StandardPolicyService {
           },
         });
 
-        await tx.asset.delete({
-          where: {
-            id: doc.assetId,
-          },
-        });
+        if (doc.assetId) {
+          await tx.asset.delete({
+            where: {
+              id: doc.assetId,
+            },
+          });
+        }
       }
 
       const result = await tx.standard_Policy.delete({
