@@ -65,6 +65,7 @@ export class DocumentsController {
   @UseInterceptors(
     FileInterceptor('document', {
       storage: multerConfig.documentFile,
+      fileFilter: multerConfig.documentFilter,
       limits: { fileSize: UploadConstantKey.fileSizeDocument },
     }),
   )
@@ -135,6 +136,7 @@ export class DocumentsController {
   @UseInterceptors(
     FileInterceptor('document', {
       storage: multerConfig.documentFile,
+      fileFilter: multerConfig.documentFilter,
       limits: { fileSize: UploadConstantKey.fileSizeDocument },
     }),
   )
