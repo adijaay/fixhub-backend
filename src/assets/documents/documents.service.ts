@@ -176,7 +176,7 @@ export class DocumentsService {
         docId: id,
       },
       include: {
-        ats: true,
+        ats: { select: { id: true, name: true } },
       }
     });
 
@@ -185,7 +185,7 @@ export class DocumentsService {
         documentsId: id,
       },
       include: {
-        knowledge_base: true,
+        knowledge_base: { select: { id: true, title: true } },
       }
     });
 
@@ -194,7 +194,7 @@ export class DocumentsService {
         documentsId: id,
       },
       include: {
-        standards_policy: true,
+        standards_policy: { select: { id: true, title: true } },
       }
     });
 
@@ -203,7 +203,7 @@ export class DocumentsService {
         documentId: id,
       },
       include: {
-        changeRequest: true,
+        changeRequest: { select: { id: true, title: true } },
       }
     });
 
@@ -212,7 +212,7 @@ export class DocumentsService {
         document_id: id,
       },
       include: {
-        detail: true,
+        announcement: { select: { id: true, title: true } },
       }
     });
 
