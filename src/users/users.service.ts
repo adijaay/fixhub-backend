@@ -573,6 +573,12 @@ export class UsersService {
         },
       });
 
+      await tx.loginAttempts.deleteMany({
+        where: {
+          userId: id,
+        },
+      });
+
       const { password, ...rest } = user;
 
       if (logs) {
