@@ -8,6 +8,7 @@ import { UsersService } from 'src/users/users.service';
 import { LoginDto } from './dto/login.dto';
 import { RateLimiterService } from 'src/utils/rate-limit-auth/rate-limiter.service';
 import { UserRateLimiterService } from 'src/utils/rate-limit-auth/user-rate-limiter.service';
+import { logger } from 'src/utils';
 
 @Injectable()
 export class AuthService {
@@ -48,16 +49,16 @@ export class AuthService {
         if (result.score >= minimumScore) {
           return true;
         } else {
-          console.warn('reCAPTCHA score too low:', result.score);
+          logger.warn(`reCAPTCHA score too low: ${result.score}`);
           return false;
         }
       }
 
-      console.error('reCAPTCHA verification failed:', result['error-codes']);
+      logger.warn('reCAPTCHA verification failed');
       return false;
 
     } catch (error) {
-      console.error('Error verifying reCAPTCHA:', error);
+      logger.error('Error verifying reCAPTCHA', error);
       return false;
     }
   }
@@ -76,7 +77,7 @@ export class AuthService {
       if (!isRecaptchaValid) {
         throw new UnauthorizedException('Invalid reCAPTCHA verification');
       }
-      
+
       // if (data.secret !== secretKey || !data.secret) {
       //   await this.logFailedAttempt(userIp, data.email, null, userAgent, 'Invalid secret key');
       //   throw new UnauthorizedException('Invalid secret key');
