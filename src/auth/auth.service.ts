@@ -19,16 +19,68 @@ export class AuthService {
     private userRateLimiterService: UserRateLimiterService,
   ) { }
 
+  private async verifyRecaptcha(token: string, secretKey: string): Promise<boolean> {
+    const verifyUrl = 'https://www.google.com/recaptcha/api/siteverify';
+    const minimumScore = 0.5; // Untuk reCAPTCHA v3
+
+    try {
+      const params = new URLSearchParams();
+      params.append('secret', secretKey);
+      params.append('response', token);
+
+      const response = await fetch(verifyUrl, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/x-www-form-urlencoded',
+        },
+        body: params.toString()
+      });
+
+      const result = await response.json();
+
+      // Untuk reCAPTCHA v2
+      if (result.success) {
+        return true;
+      }
+
+      // Untuk reCAPTCHA v3 - periksa score juga
+      if (result.success && result.score !== undefined) {
+        if (result.score >= minimumScore) {
+          return true;
+        } else {
+          console.warn('reCAPTCHA score too low:', result.score);
+          return false;
+        }
+      }
+
+      console.error('reCAPTCHA verification failed:', result['error-codes']);
+      return false;
+
+    } catch (error) {
+      console.error('Error verifying reCAPTCHA:', error);
+      return false;
+    }
+  }
+
   async signIn(data: LoginDto, @Req() req?: Request): Promise<any> {
     const userIp = (req.headers['x-forwarded-for'] as string) || req.socket.remoteAddress || 'unknown';
     const userAgent = req.headers['user-agent'] as string || '';
 
     try {
+      const { recaptchaToken } = data;
+
       const secretKey = process.env.SECRET_KEY_RECAPTCHA || '';
-      if (data.secret !== secretKey || !data.secret) {
-        await this.logFailedAttempt(userIp, data.email, null, userAgent, 'Invalid secret key');
-        throw new UnauthorizedException('Invalid secret key');
+
+      const isRecaptchaValid = await this.verifyRecaptcha(recaptchaToken, secretKey);
+
+      if (!isRecaptchaValid) {
+        throw new UnauthorizedException('Invalid reCAPTCHA verification');
       }
+      
+      // if (data.secret !== secretKey || !data.secret) {
+      //   await this.logFailedAttempt(userIp, data.email, null, userAgent, 'Invalid secret key');
+      //   throw new UnauthorizedException('Invalid secret key');
+      // }
 
       // ===== 1. RATE LIMITING CHECKS =====
 
