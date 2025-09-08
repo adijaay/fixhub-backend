@@ -8,6 +8,7 @@ import { UsersService } from 'src/users/users.service';
 import { LoginDto } from './dto/login.dto';
 import { RateLimiterService } from 'src/utils/rate-limit-auth/rate-limiter.service';
 import { UserRateLimiterService } from 'src/utils/rate-limit-auth/user-rate-limiter.service';
+import { logger } from 'src/utils';
 
 @Injectable()
 export class AuthService {
@@ -19,11 +20,72 @@ export class AuthService {
     private userRateLimiterService: UserRateLimiterService,
   ) { }
 
+  private async verifyRecaptcha(token: string, secretKey: string): Promise<boolean> {
+    const verifyUrl = 'https://www.google.com/recaptcha/api/siteverify';
+    const minimumScore = 0.5; // Untuk reCAPTCHA v3
+
+    try {
+      const params = new URLSearchParams();
+      params.append('secret', secretKey);
+      params.append('response', token);
+
+      const response = await fetch(verifyUrl, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/x-www-form-urlencoded',
+        },
+        body: params.toString()
+      });
+
+      const result = await response.json();
+
+      // Untuk reCAPTCHA v2
+      if (result.success) {
+        return true;
+      }
+
+      // Untuk reCAPTCHA v3 - periksa score juga
+      if (result.success && result.score !== undefined) {
+        if (result.score >= minimumScore) {
+          return true;
+        } else {
+          logger.warn(`reCAPTCHA score too low: ${result.score}`);
+          return false;
+        }
+      }
+
+      logger.warn(`reCAPTCHA response: ${JSON.stringify(result)}`);
+      return false;
+
+    } catch (error) {
+      logger.error('Error verifying reCAPTCHA', error);
+      return false;
+    }
+  }
+
   async signIn(data: LoginDto, @Req() req?: Request): Promise<any> {
     const userIp = (req.headers['x-forwarded-for'] as string) || req.socket.remoteAddress || 'unknown';
     const userAgent = req.headers['user-agent'] as string || '';
 
     try {
+      const { recaptchaToken } = data;
+
+      const secretKey = process.env.SECRET_KEY_RECAPTCHA || '';
+      if (!secretKey) {
+        throw new Error('reCAPTCHA secret key is not configured');
+      }
+
+      const isRecaptchaValid = await this.verifyRecaptcha(recaptchaToken, secretKey);
+
+      if (!isRecaptchaValid) {
+        throw new UnauthorizedException('Invalid reCAPTCHA verification');
+      }
+
+      // if (data.secret !== secretKey || !data.secret) {
+      //   await this.logFailedAttempt(userIp, data.email, null, userAgent, 'Invalid secret key');
+      //   throw new UnauthorizedException('Invalid secret key');
+      // }
+
       // ===== 1. RATE LIMITING CHECKS =====
 
       // Check IP-based rate limiting
@@ -41,7 +103,6 @@ export class AuthService {
       }
 
       // ===== 3. USER ACCOUNT RATE LIMITING =====
-
       // Check if user account is locked
       const userLocked = await this.userRateLimiterService.isUserLocked(data.email);
       if (userLocked.locked) {
