@@ -386,6 +386,7 @@ export class UsersController {
 
   @UseGuards(JwtAuthGuard)
   @Put('/reactivate')
+  @Permission('users', 'u')
   async reactivate(@Query('id') id: number, @Request() req: any) {
     try {
       if (!id) {
