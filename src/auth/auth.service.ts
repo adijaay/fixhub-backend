@@ -24,6 +24,12 @@ export class AuthService {
     const userAgent = req.headers['user-agent'] as string || '';
 
     try {
+      const secretKey = process.env.SECRET_KEY_RECAPTCHA || '';
+      if (data.secret !== secretKey || !data.secret) {
+        await this.logFailedAttempt(userIp, data.email, null, userAgent, 'Invalid secret key');
+        throw new UnauthorizedException('Invalid secret key');
+      }
+
       // ===== 1. RATE LIMITING CHECKS =====
 
       // Check IP-based rate limiting
@@ -41,7 +47,6 @@ export class AuthService {
       }
 
       // ===== 3. USER ACCOUNT RATE LIMITING =====
-
       // Check if user account is locked
       const userLocked = await this.userRateLimiterService.isUserLocked(data.email);
       if (userLocked.locked) {

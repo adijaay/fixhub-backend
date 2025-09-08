@@ -7,4 +7,7 @@ export class LoginDto {
 
   @IsNotEmpty()
   password: string;
+
+  @IsNotEmpty()
+  secret?: string;
 }
