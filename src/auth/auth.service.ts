@@ -54,7 +54,7 @@ export class AuthService {
         }
       }
 
-      logger.warn('reCAPTCHA verification failed');
+      logger.warn(`reCAPTCHA response: ${JSON.stringify(result)}`);
       return false;
 
     } catch (error) {
