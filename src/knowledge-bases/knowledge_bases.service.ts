@@ -56,7 +56,18 @@ export class KnowledgeBasesService {
       },
       include: {
         category: true,
-        author: true,
+        author: {
+          select:
+          {
+            id: true,
+            name: true,
+            email: true,
+            Role: true,
+            image: true,
+            department_id: true,
+            Position: true,
+          }
+        },
         knowledge_docsrelated: true,
       },
     });

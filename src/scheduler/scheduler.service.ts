@@ -1,5 +1,5 @@
 import { Injectable, Logger } from '@nestjs/common';
-import { Cron } from '@nestjs/schedule';
+import { Cron, CronExpression } from '@nestjs/schedule';
 import { format as dateFormat } from 'date-fns';
 import * as fs from 'fs';
 import * as path from 'path';
@@ -299,4 +299,20 @@ export class SchedulerService {
       loggerRotate.error({ message: `Old logs purge failed: ${(err as Error).message}` });
     }
   }
+
+  // Jalankan setiap hari jam 2 pagi
+  @Cron(CronExpression.EVERY_DAY_AT_2AM)
+  async cleanupOldData() {
+    loggerRotate.info('Starting rate limit cleanup...');
+    // Cleanup old login attempts (older than 30 days)
+    const cleanedAttempts = await this.prisma.cleanupOldLoginAttempts(30);
+    
+    // Unlock expired users
+    const unlockedUsers = await this.prisma.unlockExpiredUsers();
+    
+    // console.log(`Cleaned up ${cleanedAttempts} old login attempts and unlocked ${unlockedUsers} users`);
+    // loggerRotate.info('Rate limit cleanup completed.');
+    loggerRotate.info(`Cleaned up ${cleanedAttempts} old login attempts and unlocked ${unlockedUsers} users`);
+  }
+
 }

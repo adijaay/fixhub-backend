@@ -30,6 +30,29 @@ model Settings {
   @@map("settings")
 }
 
+model LoginAttempts {
+  id           Int      @id @default(autoincrement())
+  ip           String?  @db.VarChar(45)
+  email        String?  @db.VarChar(255)
+  userId       Int?
+  deviceId     String?  @db.VarChar(500)
+  attemptedAt  DateTime @default(now())
+  success      Boolean  @default(false)
+  errorMessage String?  @db.Text
+  userAgent    String?  @db.Text
+
+  // Relations
+  user User? @relation(fields: [userId], references: [id])
+
+  // Indexes untuk performa query yang lebih baik
+  @@index([ip, attemptedAt], name: "idx_ip_time")
+  @@index([email, attemptedAt], name: "idx_email_time")
+  @@index([deviceId, attemptedAt], name: "idx_device_time")
+  @@index([userId, attemptedAt], name: "idx_user_time")
+  @@index([success, attemptedAt], name: "idx_success_time")
+  @@map("login_attempts")
+}
+
 model User {
   id            Int       @id @default(autoincrement())
   name          String
@@ -47,6 +70,10 @@ model User {
   created_at    DateTime  @default(now())
   updated_at    DateTime? @updatedAt
   deleted_at    DateTime?
+
+  lockedUntil     DateTime?
+  failedAttempts  Int       @default(0)
+  lastFailedLogin DateTime?
 
   department         MD_Owner?            @relation(fields: [department_id], references: [id])
   Approval           Approval[]
@@ -66,6 +93,7 @@ model User {
   Position           Position?            @relation(fields: [positionId], references: [id])
   User_Detail        Users_Detail[]
   ProjectUser        ProjectUser[]
+  LoginAttempts      LoginAttempts[]
 
   @@map("users")
 }
