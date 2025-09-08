@@ -71,6 +71,9 @@ export class AuthService {
       const { recaptchaToken } = data;
 
       const secretKey = process.env.SECRET_KEY_RECAPTCHA || '';
+      if (!secretKey) {
+        throw new Error('reCAPTCHA secret key is not configured');
+      }
 
       const isRecaptchaValid = await this.verifyRecaptcha(recaptchaToken, secretKey);
 
