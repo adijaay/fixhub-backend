@@ -31,6 +31,11 @@ export class UpdateComputerDto {
 
   @IsOptional()
   @Transform(({ value }) => (value ? parseFloat(value) : value))
+  @IsNumber({}, { message: 'location_id must be a valid number' })
+  location_id: number;
+
+  @IsOptional()
+  @Transform(({ value }) => (value ? parseFloat(value) : value))
   @IsNumber({}, { message: 'type_id must be a valid number' })
   type_id: number;
 

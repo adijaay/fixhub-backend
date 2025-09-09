@@ -242,6 +242,7 @@ export class UsersService {
           }
         },
         Position: true,
+        User_Detail: true,
       },
     });
 
