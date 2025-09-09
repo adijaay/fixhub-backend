@@ -6,6 +6,7 @@ import { ModuleConstantKey } from 'src/constants/modules.constant';
 import { handleError } from 'src/utils';
 import { CreateUserDetailsDto } from './dto/create-details.dto';
 import { Table } from 'src/constants';
+import { CreateUserDetailsBulkDto } from './dto/create-bulk-details.dto';
 
 @Controller('users/details')
 export class DetailsController {
@@ -51,6 +52,36 @@ export class DetailsController {
       };
     } catch (error) {
       handleError(error, 'Error creating user details');
+    }
+  }
+
+  @UseGuards(JwtAuthGuard)
+  @Post('store/bulk')
+  @HttpCode(201)
+  @Permission(ModuleConstantKey.users, 'c')
+  async createBulk(@Body() data: CreateUserDetailsBulkDto, @Request() req) {
+    const currentUserId = req.user.user_id;
+
+    const log = {
+      item_type: Table.userDetails,
+      userId: currentUserId,
+    };
+
+    try {
+      const result = await this.detailsService.createBulkParallel(data.details, log);
+
+      return {
+        statusCode: 201,
+        message: `${result.success} user details processed successfully. ${result.failed} failed.`,
+        data: {
+          success: result.success,
+          failed: result.failed,
+          results: result.results,
+          errors: result.errors
+        },
+      };
+    } catch (error) {
+      handleError(error, 'Error creating bulk user details');
     }
   }
 

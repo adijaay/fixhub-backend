@@ -84,7 +84,7 @@ export class DetailsService {
                     },
                     update: {
                         value: data.value,
-                        updatedAt: new Date(), 
+                        updatedAt: new Date(),
                     },
                     create: {
                         userId: data.userId,
@@ -113,6 +113,186 @@ export class DetailsService {
         });
 
         return transaction;
+    }
+
+    // async createBulk(dataArray: any[], logs?: any) {
+    //     const prisma = this.prisma;
+
+    //     let successCount = 0;
+    //     let failedCount = 0;
+    //     const results = [];
+    //     const errors = [];
+
+    //     const transaction = await prisma.$transaction(async (tx) => {
+    //         try {
+    //             // Validasi semua userId terlebih dahulu
+    //             const userIds = [...new Set(dataArray.map(data => data.userId))];
+    //             const existingUsers = await tx.user.findMany({
+    //                 where: {
+    //                     id: { in: userIds }
+    //                 },
+    //                 select: { id: true }
+    //             });
+
+    //             const existingUserIds = new Set(existingUsers.map(user => user.id));
+    //             const missingUserIds = userIds.filter(id => !existingUserIds.has(id));
+
+    //             if (missingUserIds.length > 0) {
+    //                 throw new BadRequestException(
+    //                     `Users not found: ${missingUserIds.join(', ')}`
+    //                 );
+    //             }
+
+    //             // Process setiap item
+    //             for (const [index, data] of dataArray.entries()) {
+    //                 try {
+    //                     const result = await tx.users_Detail.upsert({
+    //                         where: {
+    //                             userId_key: {
+    //                                 userId: data.userId,
+    //                                 key: data.key
+    //                             }
+    //                         },
+    //                         update: {
+    //                             value: data.value,
+    //                             updatedAt: new Date(),
+    //                         },
+    //                         create: {
+    //                             userId: data.userId,
+    //                             value: data.value,
+    //                             key: data.key,
+    //                         },
+    //                     });
+
+    //                     // Log individual success
+    //                     if (logs) {
+    //                         await this.logService.createLog(
+    //                             logs.item_type,
+    //                             { ...result, bulk_index: index },
+    //                             logs.userId,
+    //                             tx,
+    //                         );
+    //                     }
+
+    //                     results.push({
+    //                         index,
+    //                         success: true,
+    //                         data: result,
+    //                         userId: data.userId,
+    //                         key: data.key
+    //                     });
+
+    //                     successCount++;
+    //                 } catch (itemError) {
+    //                     console.error(`Error processing item ${index}:`, itemError);
+
+    //                     errors.push({
+    //                         index,
+    //                         userId: data.userId,
+    //                         key: data.key,
+    //                         error: itemError.message || 'Unknown error'
+    //                     });
+
+    //                     failedCount++;
+    //                 }
+    //             }
+
+    //             return {
+    //                 success: successCount,
+    //                 failed: failedCount,
+    //                 results,
+    //                 errors
+    //             };
+
+    //         } catch (error) {
+    //             handleError(error, 'Error in bulk user details operation');
+    //         }
+    //     });
+
+    //     return transaction;
+    // }
+
+    async createBulkParallel(dataArray: any[], logs?: any) {
+        const prisma = this.prisma;
+
+        // Validasi users terlebih dahulu
+        const userIds = [...new Set(dataArray.map(data => data.userId))];
+        const existingUsers = await prisma.user.findMany({
+            where: { id: { in: userIds } },
+            select: { id: true }
+        });
+
+        const existingUserIds = new Set(existingUsers.map(user => user.id));
+        const missingUserIds = userIds.filter(id => !existingUserIds.has(id));
+
+        if (missingUserIds.length > 0) {
+            throw new BadRequestException(
+                `Users not found: ${missingUserIds.join(', ')}`
+            );
+        }
+
+        // Process parallel dengan Promise.allSettled
+        const promises = dataArray.map(async (data, index) => {
+            return prisma.$transaction(async (tx) => {
+                const result = await tx.users_Detail.upsert({
+                    where: {
+                        userId_key: {
+                            userId: data.userId,
+                            key: data.key
+                        }
+                    },
+                    update: {
+                        value: data.value,
+                        updatedAt: new Date(),
+                    },
+                    create: {
+                        userId: data.userId,
+                        value: data.value,
+                        key: data.key,
+                    },
+                });
+
+                if (logs) {
+                    await this.logService.createLog(
+                        logs.item_type,
+                        { ...result, bulk_index: index },
+                        logs.userId,
+                        tx,
+                    );
+                }
+
+                return { index, success: true, data: result, userId: data.userId, key: data.key };
+            });
+        });
+
+        const settledResults = await Promise.allSettled(promises);
+
+        const results = [];
+        const errors = [];
+        let successCount = 0;
+        let failedCount = 0;
+
+        settledResults.forEach((settledResult, index) => {
+            if (settledResult.status === 'fulfilled') {
+                results.push(settledResult.value);
+                successCount++;
+            } else {
+                errors.push({
+                    index,
+                    userId: dataArray[index].userId,
+                    key: dataArray[index].key,
+                    error: settledResult.reason.message || 'Unknown error'
+                });
+                failedCount++;
+            }
+        });
+
+        return {
+            success: successCount,
+            failed: failedCount,
+            results,
+            errors
+        };
     }
 
     async findOne(id: number) {
