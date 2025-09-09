@@ -62,7 +62,7 @@ export class DetailsService {
 
     async create(data: any, logs?: any) {
         const prisma = this.prisma;
-        
+
         const user = await prisma.user.findUnique({
             where: {
                 id: data.userId,
@@ -75,8 +75,18 @@ export class DetailsService {
 
         const transaction = await prisma.$transaction(async (tx) => {
             try {
-                const result = await tx.users_Detail.create({
-                    data: {
+                const result = await tx.users_Detail.upsert({
+                    where: {
+                        userId_key: {
+                            userId: data.userId,
+                            key: data.key
+                        }
+                    },
+                    update: {
+                        value: data.value,
+                        updatedAt: new Date(), 
+                    },
+                    create: {
                         userId: data.userId,
                         value: data.value,
                         key: data.key,
