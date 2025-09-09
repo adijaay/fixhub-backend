@@ -329,6 +329,45 @@ export class DetailsService {
         return transaction;
     }
 
+    async bulkDelete(ids: number[], logs?: any[]) {
+        const prisma = this.prisma;
+
+        const transaction = await prisma.$transaction(async (tx) => {
+            const deleteResults = [];
+            const failedDeletes = [];
+
+            for (const id of ids) {
+                try {
+                    const result = await tx.users_Detail.delete({
+                        where: { id: id },
+                    });
+
+                    if (logs) {
+                        // Find log entry for this specific ID
+                        const logEntry = logs.find(log => log.id === id);
+                        if (logEntry) {
+                            await this.logService.deleteLog(
+                                id,
+                                logEntry.item_type,
+                                logEntry.old_value,
+                                logEntry.userId,
+                                tx,
+                            );
+                        }
+                    }
+
+                    deleteResults.push({ id, success: true, data: result });
+                } catch (error) {
+                    failedDeletes.push({ id, success: false, error: error.message });
+                }
+            }
+
+            return { successful: deleteResults, failed: failedDeletes };
+        });
+
+        return transaction;
+    }
+
     async update(id: number, data: any, logs?: any) {
         const prisma = this.prisma;
         const exist = await prisma.users_Detail.findFirst({
