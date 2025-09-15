@@ -471,7 +471,6 @@ export class UsersController {
   @Put('/change-password')
   async changePassword(@Body() body: ChangePasswordDto, @Request() req: any) {
     try {
-      console.log('body: ', body);
       const userId = Number(req.user.user_id);
       const { confirmPassword, newPassword, oldPassword } = body;
 
