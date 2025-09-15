@@ -597,6 +597,7 @@ export class UsersService {
           id: id,
         },
         data: {
+          isActive: true,
           deleted_at: null,
           lockedUntil: null,
           failedAttempts: 0,
