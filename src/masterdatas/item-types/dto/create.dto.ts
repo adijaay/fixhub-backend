@@ -9,4 +9,7 @@ export class CreateItemTypeDto {
 
   @IsNotEmpty()
   item_type: string;
+
+  @IsOptional()
+  description?: string;
 }

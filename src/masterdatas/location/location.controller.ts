@@ -124,7 +124,7 @@ export class LocationController {
   @Put()
   async update(
     @Query('id') id: number,
-    @Body() data: any,
+    @Body() data: CreateLocationDto,
     @Request() req: any,
   ) {
     try {

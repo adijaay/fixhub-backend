@@ -333,8 +333,6 @@ export class LicensesService {
           asset_child: asset.id,
         }));
 
-        console.log(assetMappings);
-
         await tx.mappingAssetsItems.createMany({
           data: assetMappings,
         });
