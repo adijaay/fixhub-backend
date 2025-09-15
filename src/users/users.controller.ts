@@ -386,9 +386,9 @@ export class UsersController {
   }
 
   @UseGuards(JwtAuthGuard)
-  @Put('/reactivate')
+  @Put('/reactivate-deleted')
   @Permission('users', 'u')
-  async reactivate(@Query('id') id: number, @Request() req: any) {
+  async reactivateDeleted(@Query('id') id: number, @Request() req: any) {
     try {
       if (!id) {
         throw new BadRequestException('id is required');
@@ -427,13 +427,54 @@ export class UsersController {
   }
 
   @UseGuards(JwtAuthGuard)
+  @Put('/reactivate-locked')
+  @Permission('users', 'u')
+  async reactivate(@Query('id') id: number, @Request() req: any) {
+    try {
+      if (!id) {
+        throw new BadRequestException('id is required');
+      }
+      const userId = Number(id);
+      const user = await this.usersService.findOne(userId);
+
+      if (!user) {
+        throw new NotFoundException('User #' + id + ' not found');
+      }
+
+      if (user.isActive === true) {
+        throw new BadRequestException('User is already active');
+      }
+
+      const currentUserId = req.user.user_id;
+
+      const log = {
+        item_type: Table.user,
+        userId: currentUserId,
+      };
+
+      const result = await this.usersService.reactivate(userId, log);
+
+      // eslint-disable-next-line @typescript-eslint/no-unused-vars
+      const { password, ...rest } = result;
+
+      return {
+        statusCode: 200,
+        message: 'User reactivated successfully',
+        data: rest,
+      };
+    } catch (error) {
+      handleError(error, 'Error reactivating user');
+    }
+  }
+
+  @UseGuards(JwtAuthGuard)
   @Put('/change-password')
-  async changePassword(@Body() body: ChangePasswordDto, @Request() req: any) { 
+  async changePassword(@Body() body: ChangePasswordDto, @Request() req: any) {
     try {
       console.log('body: ', body);
       const userId = Number(req.user.user_id);
       const { confirmPassword, newPassword, oldPassword } = body;
-      
+
       if (newPassword !== confirmPassword) {
         throw new BadRequestException('Passwords do not match');
       }
