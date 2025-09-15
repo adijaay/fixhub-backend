@@ -30,6 +30,7 @@ import { UpdateUserDto } from './dto';
 import { CreateUserDto } from './dto/create-user.dto';
 import { UsersService } from './users.service';
 import { UploadConstantKey } from 'src/constants/upload.constant';
+import { ChangePasswordDto } from './permissions-users/dto/change-password.dto';
 
 @Controller('users')
 export class UsersController {
@@ -422,6 +423,29 @@ export class UsersController {
       };
     } catch (error) {
       handleError(error, 'Error reactivating user');
+    }
+  }
+
+  @UseGuards(JwtAuthGuard)
+  @Put('/change-password')
+  async changePassword(@Body() body: ChangePasswordDto, @Request() req: any) { 
+    try {
+      console.log('body: ', body);
+      const userId = Number(req.user.user_id);
+      const { confirmPassword, newPassword, oldPassword } = body;
+      
+      if (newPassword !== confirmPassword) {
+        throw new BadRequestException('Passwords do not match');
+      }
+
+      await this.usersService.changePassword(userId, newPassword, oldPassword);
+
+      return {
+        statusCode: 200,
+        message: 'Password changed successfully',
+      };
+    } catch (error) {
+      handleError(error, 'Error changing password');
     }
   }
 }
