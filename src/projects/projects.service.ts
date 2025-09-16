@@ -5,6 +5,11 @@ import {
 } from '@nestjs/common';
 import { PrismaService } from 'src/prisma';
 import { LogService } from 'src/utils';
+import { PhaseProject } from './dto/project.dto';
+
+type DataPerson = {
+  projectId: number;
+}
 
 const accountWeights: Record<string, number> = {
   Enterprise: 0.3,
@@ -143,6 +148,17 @@ export class ProjectsService {
 
   async create(data: any, logs?: any) {
     const prisma = this.prisma;
+
+    const duplicateName = await prisma.project.findFirst({
+      where: {
+        name: data.name,
+      },
+      select: { id: true }
+    });
+
+    if (duplicateName) {
+      throw new BadRequestException(`Project name '${data.name}' already exists`);
+    }
 
     const transaction = await prisma.$transaction(async (tx) => {
       const assetsInput = data.items ? JSON.parse(data.items) : null;
@@ -397,6 +413,11 @@ export class ProjectsService {
             role: true,
           },
         },
+        ProjectProduct: {
+          include: {
+            product: true,
+          },
+        },
       },
     });
 
@@ -408,11 +429,28 @@ export class ProjectsService {
   }
 
   async update(id: number, data: any, logs?: any) {
-    const exist = await this.findOne(id);
+    const exist = await this.prisma.project.findUnique({
+      where: { id },
+    });
 
     if (!exist) {
       throw new NotFoundException('Project not found');
     }
+
+    if (data.name && data.name !== exist.name) {
+      const duplicateName = await this.prisma.project.findFirst({
+        where: {
+          name: data.name,
+          id: { not: id }
+        },
+        select: { id: true }
+      });
+
+      if (duplicateName) {
+        throw new BadRequestException(`Project name '${data.name}' already exists`);
+      }
+    }
+
     const prisma = this.prisma;
 
     let assetsInput = null;
@@ -428,7 +466,9 @@ export class ProjectsService {
     }
 
     const transaction = await prisma.$transaction(async (tx) => {
-      if (!data.load) {
+      if (data.load) {
+        data.load = data.load;
+      } else {
         const dataLoad: LoadProject = {
           value: exist.value,
           account_type: exist.account_type,
@@ -530,6 +570,8 @@ export class ProjectsService {
           });
         }
       }
+
+      const calcWeight = await this.calculateWeightPersonPerProject(id);
 
       if (logs) {
         await this.logService.updateLog(
@@ -653,6 +695,144 @@ export class ProjectsService {
       frequencyWeight: parseFloat(frequencyWeight.toFixed(2)),
       total: parseFloat(total.toFixed(2)),
       totalPerProject: parseFloat(totalPerProject.toFixed(2)),
+    };
+  }
+
+  async calculateWeightPersonPerProject(projectId: number) {
+    // Get project details
+    const project = await this.prisma.project.findUnique({
+      where: { id: Number(projectId) },
+      select: {
+        id: true,
+        type_output: true,
+        phase: true,
+        load: true,
+        ProjectUser: {
+          select: {
+            id: true,
+            userId: true,
+            role: true
+          }
+        },
+      },
+    });
+
+    if (!project) {
+      throw new NotFoundException('Project not found');
+    }
+
+    // Get project products to check for SmartCard
+    const projectProduct = await this.prisma.projectProduct.findMany({
+      where: { projectId: Number(projectId) },
+      select: {
+        productId: true,
+        product: {
+          select: {
+            name: true,
+          },
+        },
+      },
+    });
+
+    const projectLoad = project.load || 0;
+    const hasSmartCard = projectProduct.some(p =>
+      p.product?.name?.toLowerCase() === 'smartcard'
+    );
+
+    const roleWeights = {
+      'Program Manager Owner': 3.00,
+      'Program Manager Executor / Project Manager': 5.00,
+      'Project Manager (khusus SmartCard)': 4.00,
+      'Co-Project Manager (khusus Smartcard)': 2.00,
+      'Project Manager (khusus COTS)': 2.00,
+      'Co-Project Manager (khusus COTS)': 1.00,
+      'Co-Project Manager / Junior Project Manager': 3.00,
+      'Junior Technical Project Manager': 4.00,
+      'Technical Writer': 2.00,
+      'Supervisor': 2.00,
+      'PMO': 3.00,
+      'Engineer': 5.00,
+    };
+
+    const phaseBasedRoles = {
+      'Business Analyst': {
+        [PhaseProject.SOLUTIONDESIGNEA]: 5.00,
+        [PhaseProject.SOLUTIONDESIGNGA]: 5.00,
+        [PhaseProject.PoC]: 1.00,
+        [PhaseProject.DELIVERY]: 4.00,
+      },
+      'Solution Analyst': {
+        [PhaseProject.SOLUTIONDESIGNEA]: 5.00,
+        [PhaseProject.SOLUTIONDESIGNGA]: 5.00,
+        [PhaseProject.PoC]: 1.00,
+        [PhaseProject.DELIVERY]: 4.00,
+      }
+    };
+
+    // Calculate weight for each role
+    const calculateRoleWeight = (role: string): number => {
+      let weight = 0;
+
+      if (role === 'Project Manager') {
+        if (project.type_output === 'COTS') {
+          weight = roleWeights['Project Manager (khusus COTS)'] || 2.00;
+        } else if (hasSmartCard) {
+          weight = roleWeights['Project Manager (khusus SmartCard)'] || 4.00;
+        } else {
+          weight = 5.00; // Default Project Manager weight
+        }
+      }
+      else if (role === 'Co-Project Manager') {
+        if (project.type_output === 'COTS') {
+          weight = roleWeights['Co-Project Manager (khusus COTS)'] || 1.00;
+        } else if (hasSmartCard) {
+          weight = roleWeights['Co-Project Manager (khusus Smartcard)'] || 2.00;
+        } else {
+          weight = 3.00; // Default Co-Project Manager weight
+        }
+      }
+      else if (phaseBasedRoles[role]) {
+        const phaseWeights = phaseBasedRoles[role];
+        weight = phaseWeights[project.phase] || 0;
+      }
+      else {
+        weight = roleWeights[role] || 0;
+      }
+
+      return weight * projectLoad;
+    };
+
+    // Prepare bulk update data
+    const bulkUpdates = project.ProjectUser.map(projectUser => {
+      if (!projectUser.role) {
+        throw new BadRequestException(`Role not found for user ${projectUser.userId} in project ${projectId}`);
+      }
+
+      const calculatedWeight = calculateRoleWeight(projectUser.role);
+
+      return {
+        where: { id: projectUser.id },
+        data: { weight: calculatedWeight }
+      };
+    });
+
+    // Perform bulk update using transaction
+    const updateResults = await this.prisma.$transaction(
+      bulkUpdates.map(update =>
+        this.prisma.projectUser.update(update)
+      )
+    );
+
+    return {
+      message: 'Weight calculations updated successfully',
+      projectId: projectId,
+      updatedUsers: updateResults.length,
+      details: updateResults.map(result => ({
+        projectUserId: result.id,
+        userId: result.userId,
+        role: result.role,
+        weight: result.weight
+      }))
     };
   }
 }

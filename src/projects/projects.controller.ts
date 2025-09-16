@@ -164,4 +164,15 @@ export class ProjectsController {
       return handleError(error, 'Error updating project');
     }
   }
+
+   @Post('test-load')
+  async testLoad(@Body() data) {
+    const projectId = Number(data.projectId) || data.projectId;
+    
+    const weight = await this.projectsService.calculateWeightPersonPerProject(projectId);
+
+    return {
+      total: weight,
+    }
+  }
 }

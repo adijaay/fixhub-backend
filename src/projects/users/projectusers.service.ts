@@ -106,6 +106,13 @@ export class UsersProjectService {
         data,
       });
 
+      const availUser = await this.calculateTotalLoadUser(data.userId);
+
+      await tx.user.update({
+        where: { id: data.userId },
+        data: { availability: availUser },
+      });
+
       if (logs) {
         await this.logService.createLog(
           logs.item_type,
@@ -181,6 +188,13 @@ export class UsersProjectService {
       data,
     });
 
+    const availUser = await this.calculateTotalLoadUser(result.userId);
+
+    await prisma.user.update({
+      where: { id: result.userId },
+      data: { availability: availUser },
+    });
+
     if (logs) {
       await this.logService.updateLog(
         id,
@@ -226,6 +240,13 @@ export class UsersProjectService {
 
         // Buat record projectUser
         const result = await tx.projectUser.create({ data: entry });
+
+        // Update availability user
+        const availUser = await this.calculateTotalLoadUser(entry.userId);
+        await tx.user.update({
+          where: { id: entry.userId },
+          data: { availability: availUser },
+        });
 
         // Log jika ada (untuk setiap entry)
         if (logs) {
