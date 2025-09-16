@@ -17,6 +17,7 @@ export class SkillsController {
   @UseGuards(JwtAuthGuard)
   @HttpCode(200)
   @Post()
+  @Permission(ModuleConstantKey.categories, 'r')
   async findAll(@Body() data?: any) {
     try {
       const result = await this.skillsService.findAll(data);
@@ -33,7 +34,7 @@ export class SkillsController {
 
   @UseGuards(JwtAuthGuard)
   @Get('show/:id')
-  // @Permission(ModuleConstantKey.skills, 'r')
+  @Permission(ModuleConstantKey.skills, 'r')
   async findOne(@Param('id') id: number) {
     try {
       const data = await this.skillsService.findOne(Number(id));
