@@ -1,4 +1,4 @@
-import { IsOptional, IsString, IsDate, IsNumber, IsEnum } from 'class-validator';
+import { IsOptional, IsString, IsDate, IsNumber, IsEnum, IsArray } from 'class-validator';
 import { Type, Transform } from 'class-transformer';
 
 // ENUMS
@@ -89,4 +89,19 @@ export class ProjectDTO {
   @IsOptional()
   @IsEnum(FrequencyProject, { message: 'frequency must be lte10, gt10, gt16, gt24' })
   frequency?: FrequencyProject;
+
+  @IsOptional()
+  @Transform(({ value }) => {
+    if (typeof value === 'string') {
+      try {
+        return JSON.parse(value);
+      } catch {
+        return [];
+      }
+    }
+    return value;
+  })
+  @IsArray()
+  @IsNumber({}, { each: true })
+  products?: number[];
 }

@@ -2,6 +2,13 @@ import { Injectable, NotFoundException } from '@nestjs/common';
 import { PrismaService } from 'src/prisma';
 import { LogService } from 'src/utils';
 import { ProjectUsersDTO } from './dto/projectusers.dto';
+import { PhaseProject } from '../dto/project.dto';
+
+type DataPerson = {
+  projectId: number;
+  userId: number;
+  role: string;
+}
 
 @Injectable()
 export class UsersProjectService {
@@ -206,6 +213,87 @@ export class UsersProjectService {
     });
 
     return results;
+  }
+
+  async calculateWeightPerson(data: DataPerson) {
+    const { projectId, role } = data;
+
+    let weight = 0;
+
+    const project = await this.prisma.project.findUnique({
+      where: { id: Number(projectId) },
+      select: {
+        id: true,
+        type_output: true,
+        phase: true,
+      }
+    });
+
+    if (!project) {
+      throw new NotFoundException('Project not found');
+    }
+
+    const roleWeights = {
+      'Program Manager Owner': 3.00,
+      'Program Manager Executor / Project Manager': 5.00,
+      'Project Manager (khusus SmartCard)': 4.00,
+      'Co-Project Manager (khusus Smartcard)': 2.00,
+      'Project Manager (khusus COTS)': 2.00,
+      'Co-Project Manager (khusus COTS)': 1.00,
+      'Co-Project Manager / Junior Project Manager': 3.00,
+      'Junior Technical Project Manager': 4.00,
+      'Technical Writer': 2.00,
+      'Supervisor': 2.00,
+      'PMO': 3.00,
+      'Engineer': 5.00,
+    };
+
+    // Handle phase-dependent roles using the actual enum values
+    const phaseBasedRoles = {
+      'Business Analyst': {
+        [PhaseProject.SOLUTIONDESIGNEA]: 5.00,  // Solution Design (Presales) EA
+        [PhaseProject.SOLUTIONDESIGNGA]: 5.00,  // Solution Design (Presales) GA 
+        [PhaseProject.PoC]: 1.00,               // PoC
+        [PhaseProject.DELIVERY]: 4.00,          
+      },
+      'Solution Analyst': {
+        [PhaseProject.SOLUTIONDESIGNEA]: 5.00,
+        [PhaseProject.SOLUTIONDESIGNGA]: 5.00,
+        [PhaseProject.PoC]: 1.00,
+        [PhaseProject.DELIVERY]: 4.00,
+      }
+    };
+
+    // Check if it's a Project Manager role with specific project type
+    if (role === 'Project Manager') {
+      if (project.type_output === 'COTS') {
+        weight = roleWeights['Project Manager (khusus COTS)'] || 2.00;
+      } else if (project.type_output === 'SmartCard') {
+        weight = roleWeights['Project Manager (khusus SmartCard)'] || 4.00;
+      } else {
+        weight = 5.00; // Default Project Manager weight
+      }
+    }
+    else if (role === 'Co-Project Manager') {
+      if (project.type_output === 'COTS') {
+        weight = roleWeights['Co-Project Manager (khusus COTS)'] || 1.00;
+      } else if (project.type_output === 'SmartCard') {
+        weight = roleWeights['Co-Project Manager (khusus Smartcard)'] || 2.00;
+      } else {
+        weight = 3.00; // Default Co-Project Manager weight
+      }
+    }
+    // Check if it's a phase-dependent role
+    else if (phaseBasedRoles[role]) {
+      const phaseWeights = phaseBasedRoles[role];
+      weight = phaseWeights[project.phase] || 0;
+    }
+    // For other fixed roles
+    else {
+      weight = roleWeights[role] || 0;
+    }
+
+    return weight;
   }
 
 }

@@ -5,10 +5,11 @@ import { Permission } from 'src/utils/permissions';
 import { handleError } from 'src/utils';
 import { ProjectUsersDTO } from './dto/projectusers.dto';
 import { Table } from 'src/constants';
+import { PrismaService } from 'src/prisma';
 
 @Controller('projects/users')
 export class UsersController {
-  constructor(private readonly usersProjectService: UsersProjectService) { }
+  constructor(private readonly usersProjectService: UsersProjectService, private prisma: PrismaService) { }
 
   @UseGuards(JwtAuthGuard)
   @HttpCode(200)
@@ -76,7 +77,6 @@ export class UsersController {
       return handleError(error, 'Error creating project users');
     }
   }
-
 
   @UseGuards(JwtAuthGuard)
   @Get('show/:id')
@@ -168,6 +168,22 @@ export class UsersController {
       };
     } catch (error) {
       return handleError(error, 'Error updating project user');
+    }
+  }
+
+  @Post('test')
+  async test(@Body() data){
+    const weight =  await this.usersProjectService.calculateWeightPerson(data);
+
+    const project = await this.prisma.project.findUnique({
+      where: { id: Number(data.projectId) },
+
+    });
+
+    return {
+      data,
+      weight,
+      project
     }
   }
 }

@@ -94,7 +94,7 @@ export class ProjectsService {
     if (data.type_output) {
       where.type_output = data.type_output;
     }
-    
+
     if (data.startDate && data.endDate) {
       where.created_at = {
         gte: new Date(data.startDate),
@@ -148,6 +148,9 @@ export class ProjectsService {
       const assetsInput = data.items ? JSON.parse(data.items) : null;
       delete data.items;
 
+      const productsInput = data.products || null;
+      delete data.products;
+
       const result = await tx.project.create({
         data: {
           ...data,
@@ -180,6 +183,34 @@ export class ProjectsService {
         });
       }
 
+      // New products logic
+      if (productsInput && Array.isArray(productsInput) && productsInput.length > 0) {
+        const products = await tx.products.findMany({
+          where: { id: { in: productsInput.map((id: number) => Number(id)) } },
+          select: { id: true, name: true },
+        });
+
+        const foundProductIds = products.map((product) => product.id);
+        const missingProducts = productsInput.filter(
+          (id: number) => !foundProductIds.includes(id),
+        );
+
+        if (missingProducts.length > 0) {
+          throw new BadRequestException(
+            `Products not found: ${missingProducts.join(', ')}`,
+          );
+        }
+
+        const productMappings = products.map((product) => ({
+          projectId: result.id,
+          productId: product.id,
+        }));
+
+        await tx.projectProduct.createMany({
+          data: productMappings,
+        });
+      }
+
       if (logs) {
         await this.logService.createLog(
           logs.item_type,
@@ -187,15 +218,6 @@ export class ProjectsService {
           logs.userId,
           tx,
         );
-      }
-
-      const dataLoad: LoadProject = {
-        value: result.value,
-        account_type: result.account_type,
-        type_output: result.type_output,
-        phase: result.phase,
-        risk: result.risk,
-        frequency: result.frequency,
       }
 
       if (!data.load) {
@@ -230,6 +252,11 @@ export class ProjectsService {
                   Computers: true,
                 },
               },
+            },
+          },
+          ProjectProduct: {
+            include: {
+              product: true,
             },
           },
         },
@@ -394,6 +421,12 @@ export class ProjectsService {
       delete data.items;
     }
 
+    let productsInput = null;
+    if (data.products) {
+      productsInput = data.products;
+      delete data.products;
+    }
+
     const transaction = await prisma.$transaction(async (tx) => {
       if (!data.load) {
         const dataLoad: LoadProject = {
@@ -453,6 +486,51 @@ export class ProjectsService {
         }
       }
 
+      // Handle products update
+      if (productsInput !== null) {
+        if (Array.isArray(productsInput) && productsInput.length > 0) {
+          const products = await tx.products.findMany({
+            where: { id: { in: productsInput.map((id: number) => Number(id)) } },
+            select: { id: true, name: true },
+          });
+
+          const foundProductIds = products.map((product) => product.id);
+          const missingProducts = productsInput.filter(
+            (id: number) => !foundProductIds.includes(id),
+          );
+
+          if (missingProducts.length > 0) {
+            throw new BadRequestException(
+              `Products not found: ${missingProducts.join(', ')}`,
+            );
+          }
+
+          // Delete existing product relationships
+          await tx.projectProduct.deleteMany({
+            where: {
+              projectId: id,
+            },
+          });
+
+          // Create new product relationships
+          const productMappings = products.map((product) => ({
+            projectId: result.id,
+            productId: product.id,
+          }));
+
+          await tx.projectProduct.createMany({
+            data: productMappings,
+          });
+        } else {
+          // If productsInput is empty array, delete all existing relationships
+          await tx.projectProduct.deleteMany({
+            where: {
+              projectId: id,
+            },
+          });
+        }
+      }
+
       if (logs) {
         await this.logService.updateLog(
           logs.item_id,
@@ -472,6 +550,11 @@ export class ProjectsService {
           assets: {
             include: {
               asset: true,
+            },
+          },
+          ProjectProduct: {
+            include: {
+              product: true,
             },
           },
         },
