@@ -18,13 +18,16 @@ import { LocationService } from './location.service';
 import { handleError } from 'src/utils';
 import { Table } from 'src/constants';
 import { CreateLocationDto } from './dto/create-location.dto';
+import { Permission } from 'src/utils/permissions';
+import { ModuleConstantKey } from 'src/constants/modules.constant';
 
 @Controller('masterdatas/locations')
 export class LocationController {
-  constructor(private readonly locationService: LocationService) {}
+  constructor(private readonly locationService: LocationService) { }
 
   @UseGuards(JwtAuthGuard)
   @Post('store')
+  @Permission(ModuleConstantKey.locations, 'c')
   async create(@Body() data: CreateLocationDto, @Request() req) {
     const currentUserId = req.user.user_id;
 
@@ -49,6 +52,7 @@ export class LocationController {
   @UseGuards(JwtAuthGuard)
   @HttpCode(200)
   @Post()
+  @Permission(ModuleConstantKey.locations, 'r')
   async findAll(@Body() data?: any) {
     try {
       const result = await this.locationService.findAll(data);
@@ -65,6 +69,7 @@ export class LocationController {
 
   @UseGuards(JwtAuthGuard)
   @Delete()
+  @Permission(ModuleConstantKey.locations, 'd')
   async remove(@Query('id') id: number, @Request() req: any) {
     try {
       id = Number(id);
@@ -96,6 +101,7 @@ export class LocationController {
 
   @UseGuards(JwtAuthGuard)
   @Get('show/:id')
+  @Permission(ModuleConstantKey.locations, 'r')
   async show(@Param('id') id: number) {
     if (!id) {
       throw new BadRequestException('id is required');
@@ -122,6 +128,7 @@ export class LocationController {
 
   @UseGuards(JwtAuthGuard)
   @Put()
+  @Permission(ModuleConstantKey.locations, 'u')
   async update(
     @Query('id') id: number,
     @Body() data: CreateLocationDto,
