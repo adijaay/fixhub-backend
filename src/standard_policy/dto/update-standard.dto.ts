@@ -16,8 +16,8 @@ export class UpdateStandardDTO {
 
   @IsOptional()
   @Type(() => Number)
-  @IsNumber({}, { message: 'categoriesId must be a valid number' })
-  categoriesId: number;
+  @IsNumber({}, { message: 'category_id must be a valid number' })
+  category_id: number;
 
   @IsOptional()
   @Type(() => Number)
