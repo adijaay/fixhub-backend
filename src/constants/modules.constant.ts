@@ -30,6 +30,7 @@ export const ModulesConstant = [
   'position',
   'skills',
   'user_details',
+  'products',
 ];
 
 export const ModuleConstantKey = {
@@ -64,4 +65,5 @@ export const ModuleConstantKey = {
   position: 'position',
   skills: 'skills',
   user_details: 'user_details',
+  products: 'products',
 };
