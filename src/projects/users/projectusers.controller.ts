@@ -172,18 +172,30 @@ export class UsersController {
   }
 
   @Post('test')
-  async test(@Body() data){
-    const weight =  await this.usersProjectService.calculateWeightPerson(data);
+  async test(@Body() data) {
+    const weight = await this.usersProjectService.calculateWeightPerson(data);
 
     const project = await this.prisma.project.findUnique({
       where: { id: Number(data.projectId) },
-
     });
 
     return {
-      data,
       weight,
-      project
+      role: data.role,
+      type_output: project.type_output,
+      phase: project.phase,
+      load: project.load,
+    }
+  }
+
+  @Post('test-load')
+  async testLoad(@Body() data) {
+    const userId = Number(data.userId) || data.userId;
+    
+    const weight = await this.usersProjectService.calculateTotalLoadUser(userId);
+
+    return {
+      total: weight,
     }
   }
 }

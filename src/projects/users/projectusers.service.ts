@@ -93,17 +93,15 @@ export class UsersProjectService {
       throw new NotFoundException('User not found');
     }
 
-    // const roleProject = await prisma.roleProject.findUnique({
-    //     where: {
-    //         id: data.roleProjectId,
-    //     },
-    // })
-
-    // if (!roleProject) {
-    //     throw new NotFoundException('Role Project not found');
-    // }
-
     const transaction = await prisma.$transaction(async (tx) => {
+      const calcWeight = await this.calculateWeightPerson({
+        projectId: data.projectId,
+        userId: data.userId,
+        role: data.role,
+      });
+
+      data.weight = calcWeight;
+
       const result = await tx.projectUser.create({
         data,
       });
@@ -159,6 +157,23 @@ export class UsersProjectService {
 
   async update(id: number, data: ProjectUsersDTO, logs?: any) {
     const prisma = this.prisma;
+    const exist = await prisma.projectUser.findUnique({
+      where: {
+        id,
+      },
+    });
+    if (!exist) {
+      throw new NotFoundException('Project User not found');
+    }
+
+    const calcWeight = await this.calculateWeightPerson({
+      projectId: data.projectId ? data.projectId : exist.projectId,
+      userId: data.userId ? data.userId : exist.userId,
+      role: data.role ? data.role : exist.role,
+    });
+
+    data.weight = calcWeight;
+
     const result = await prisma.projectUser.update({
       where: {
         id,
@@ -185,20 +200,34 @@ export class UsersProjectService {
 
     await prisma.$transaction(async (tx) => {
       for (const entry of data) {
-        // validasi project
-        const project = await tx.project.findUnique({ where: { id: entry.projectId } });
-        if (!project) throw new NotFoundException('Project not found');
+        // Validasi project
+        const project = await tx.project.findUnique({
+          where: { id: entry.projectId }
+        });
+        if (!project) {
+          throw new NotFoundException(`Project with ID ${entry.projectId} not found`);
+        }
 
-        // validasi user
-        const user = await tx.user.findUnique({ where: { id: entry.userId } });
-        if (!user) throw new NotFoundException('User not found');
+        // Validasi user
+        const user = await tx.user.findUnique({
+          where: { id: entry.userId }
+        });
+        if (!user) {
+          throw new NotFoundException(`User with ID ${entry.userId} not found`);
+        }
 
-        // validasi role sebaiknya sudah dilakukan dengan class-validator sebelum masuk service
+        const calcWeight = await this.calculateWeightPerson({
+          projectId: entry.projectId,
+          userId: entry.userId,
+          role: entry.role,
+        });
 
-        // buat record projectUser
+        entry.weight = calcWeight;
+
+        // Buat record projectUser
         const result = await tx.projectUser.create({ data: entry });
 
-        // log jika ada
+        // Log jika ada (untuk setiap entry)
         if (logs) {
           await this.logService.createLog(
             logs.item_type,
@@ -226,12 +255,31 @@ export class UsersProjectService {
         id: true,
         type_output: true,
         phase: true,
-      }
+        load: true,
+      },
+    });
+
+    const projectProduct = await this.prisma.projectProduct.findMany({
+      where: { projectId: Number(projectId) },
+      select: {
+        productId: true,
+        product: {
+          select: {
+            name: true,
+          },
+        },
+      },
     });
 
     if (!project) {
       throw new NotFoundException('Project not found');
     }
+
+    const projectLoad = project.load || 0;
+
+    const hasSmartCard = projectProduct.some(p =>
+      p.product?.name?.toLowerCase() === 'smartcard'
+    );
 
     const roleWeights = {
       'Program Manager Owner': 3.00,
@@ -254,7 +302,7 @@ export class UsersProjectService {
         [PhaseProject.SOLUTIONDESIGNEA]: 5.00,  // Solution Design (Presales) EA
         [PhaseProject.SOLUTIONDESIGNGA]: 5.00,  // Solution Design (Presales) GA 
         [PhaseProject.PoC]: 1.00,               // PoC
-        [PhaseProject.DELIVERY]: 4.00,          
+        [PhaseProject.DELIVERY]: 4.00,
       },
       'Solution Analyst': {
         [PhaseProject.SOLUTIONDESIGNEA]: 5.00,
@@ -268,7 +316,7 @@ export class UsersProjectService {
     if (role === 'Project Manager') {
       if (project.type_output === 'COTS') {
         weight = roleWeights['Project Manager (khusus COTS)'] || 2.00;
-      } else if (project.type_output === 'SmartCard') {
+      } else if (hasSmartCard) {
         weight = roleWeights['Project Manager (khusus SmartCard)'] || 4.00;
       } else {
         weight = 5.00; // Default Project Manager weight
@@ -277,7 +325,7 @@ export class UsersProjectService {
     else if (role === 'Co-Project Manager') {
       if (project.type_output === 'COTS') {
         weight = roleWeights['Co-Project Manager (khusus COTS)'] || 1.00;
-      } else if (project.type_output === 'SmartCard') {
+      } else if (hasSmartCard) {
         weight = roleWeights['Co-Project Manager (khusus Smartcard)'] || 2.00;
       } else {
         weight = 3.00; // Default Co-Project Manager weight
@@ -293,7 +341,17 @@ export class UsersProjectService {
       weight = roleWeights[role] || 0;
     }
 
-    return weight;
+    return weight * projectLoad;
   }
 
+  async calculateTotalLoadUser(userId: number) {
+    const projectUsers = await this.prisma.projectUser.findMany({
+      where: { userId },
+      select: {
+        weight: true,
+      },
+    });
+
+    return projectUsers.reduce((total, user) => total + user.weight, 0);
+  }
 }
