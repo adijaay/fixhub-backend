@@ -73,4 +73,5 @@ export const ModuleConstantKey = {
   models: 'models',
   manufacturer: 'manufacturer',
   types: 'item_types',
+  categories: 'categories',
 };

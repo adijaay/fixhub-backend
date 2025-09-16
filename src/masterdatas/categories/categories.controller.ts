@@ -17,13 +17,16 @@ import { JwtAuthGuard } from 'src/auth/jwt-auth.guard';
 import { CategoriesConstant } from 'src/constants/masterdata.constant';
 import { handleError } from 'src/utils';
 import { CategoriesService } from './categories.service';
+import { Permission } from 'src/utils/permissions';
+import { ModuleConstantKey } from 'src/constants/modules.constant';
 
 @Controller('masterdatas/categories')
 export class CategoriesController {
-  constructor(private readonly categoriesService: CategoriesService) {}
+  constructor(private readonly categoriesService: CategoriesService) { }
 
   @UseGuards(JwtAuthGuard)
   @Post('store')
+  @Permission(ModuleConstantKey.categories, 'c')
   async create(@Body() data: any, @Request() req) {
     const currentUserId = req.user.user_id;
     if (!Object.values(CategoriesConstant).includes(data.item_category)) {
@@ -55,6 +58,7 @@ export class CategoriesController {
   @UseGuards(JwtAuthGuard)
   @HttpCode(200)
   @Post()
+  @Permission(ModuleConstantKey.categories, 'r')
   async findAll(@Body() data?: any) {
     try {
       if (data && data.item_category) {
@@ -81,6 +85,7 @@ export class CategoriesController {
 
   @UseGuards(JwtAuthGuard)
   @Delete()
+  @Permission(ModuleConstantKey.categories, 'd')
   async remove(@Query('id') id: number, @Request() req: any) {
     try {
       id = Number(id);
@@ -112,6 +117,7 @@ export class CategoriesController {
 
   @UseGuards(JwtAuthGuard)
   @Get('show/:id')
+  @Permission(ModuleConstantKey.categories, 'r')
   async show(@Param('id') id: number) {
     if (!id) {
       throw new BadRequestException('id is required');
@@ -138,6 +144,7 @@ export class CategoriesController {
 
   @UseGuards(JwtAuthGuard)
   @Put()
+  @Permission(ModuleConstantKey.categories, 'u')
   async update(
     @Query('id') id: number,
     @Body() data: any,
