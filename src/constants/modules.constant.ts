@@ -71,4 +71,5 @@ export const ModuleConstantKey = {
   locations: 'locations',
   status: 'status',
   models: 'models',
+  manufacturer: 'manufacturer',
 };
