@@ -18,13 +18,16 @@ import { ItemStatusConstant } from 'src/constants/masterdata.constant';
 import { handleError } from 'src/utils';
 import { StatusItemsService } from './status-items.service';
 import { CreateStatusItemDto } from './dto/create-status-item.dto';
+import { ModuleConstantKey } from 'src/constants/modules.constant';
+import { Permission } from 'src/utils/permissions';
 
 @Controller('masterdatas/status-items')
 export class StatusItemsController {
-  constructor(private readonly statusItemsService: StatusItemsService) {}
+  constructor(private readonly statusItemsService: StatusItemsService) { }
 
   @UseGuards(JwtAuthGuard)
   @Post('store')
+  @Permission(ModuleConstantKey.status, 'c')
   async create(@Body() data: CreateStatusItemDto, @Request() req) {
     const currentUserId = req.user.user_id;
     if (!Object.values(ItemStatusConstant).includes(data.item_status)) {
@@ -65,6 +68,7 @@ export class StatusItemsController {
   @UseGuards(JwtAuthGuard)
   @HttpCode(200)
   @Post()
+  @Permission(ModuleConstantKey.status, 'r')
   async findAll(@Body() data?: any) {
     try {
       if (data && data.item_status) {
@@ -91,6 +95,7 @@ export class StatusItemsController {
 
   @UseGuards(JwtAuthGuard)
   @Delete()
+  @Permission(ModuleConstantKey.status, 'd')
   async remove(@Query('id') id: number, @Request() req: any) {
     try {
       id = Number(id);
@@ -122,6 +127,7 @@ export class StatusItemsController {
 
   @UseGuards(JwtAuthGuard)
   @Get('show/:id')
+  @Permission(ModuleConstantKey.status, 'r')
   async show(@Param('id') id: number) {
     try {
       if (!id) {
@@ -148,6 +154,7 @@ export class StatusItemsController {
 
   @UseGuards(JwtAuthGuard)
   @Put()
+  @Permission(ModuleConstantKey.status, 'u')
   async update(
     @Query('id') id: number,
     @Body() data: any,
