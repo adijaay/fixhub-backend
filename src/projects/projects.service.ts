@@ -70,9 +70,31 @@ export class ProjectsService {
     const where: any = {};
 
     if (data.search) {
-      where.OR = [{ name: { contains: data.search } }];
+      where.OR = [
+        { name: { contains: data.search } },
+      ];
     }
 
+    if (data.phase) {
+      where.phase = data.phase;
+    }
+
+    if (data.frequency) {
+      where.frequency = data.frequency;
+    }
+
+    if (data.risk) {
+      where.risk = data.risk;
+    }
+
+    if (data.account_type) {
+      where.account_type = data.account_type;
+    }
+
+    if (data.type_output) {
+      where.type_output = data.type_output;
+    }
+    
     if (data.startDate && data.endDate) {
       where.created_at = {
         gte: new Date(data.startDate),
