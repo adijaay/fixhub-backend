@@ -156,7 +156,7 @@ export class ItemTypesController {
   @Put()
   async update(
     @Query('id') id: number,
-    @Body() data: any,
+    @Body() data: CreateItemTypeDto,
     @Request() req: any,
   ) {
     try {

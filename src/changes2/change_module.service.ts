@@ -416,7 +416,7 @@ export class ChangeModuleService {
     }
 
     let assetsInput = [];
-    console.log(typeof data.asset);
+    // console.log(typeof data.asset);
     if (data.asset) {
       if (typeof data.asset === 'string') {
         assetsInput = JSON.parse(data.asset);

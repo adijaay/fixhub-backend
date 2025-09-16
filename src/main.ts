@@ -13,13 +13,11 @@ async function bootstrap() {
     logger: ['error', 'warn'],
   });
 
-  app.useGlobalPipes(new ValidationPipe({ transform: true }));
-
-  // Enable CORS
-  // app.enableCors();
-  // app.enableCors({
-  //   origin: '*',
-  // });
+  app.useGlobalPipes(new ValidationPipe({
+    whitelist: true,
+    forbidNonWhitelisted: true,
+    transform: true
+  }));
 
   const environment = process.env.ENVIRONMENT || 'prod';
 

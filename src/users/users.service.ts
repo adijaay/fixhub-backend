@@ -1,4 +1,4 @@
-import { BadRequestException, Injectable } from '@nestjs/common';
+import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
 import * as bcrypt from 'bcrypt';
 import { PrismaService } from 'src/prisma/prisma.service';
 import { handleError, LogService, UploadService } from 'src/utils';
@@ -16,7 +16,7 @@ export class UsersService {
     const where: any = {};
 
     where.deleted_at = null;
-    where.isActive = data?.isActive ?? true;
+    where.isActive = data?.isActive ?? undefined;
 
     if (data.deleted === true || data.deleted === 'true') {
       where.deleted_at = { not: null };
@@ -255,6 +255,35 @@ export class UsersService {
 
     return null;
   }
+
+  // Service Method
+  async changePassword(id: number, newPassword: string, oldPassword: string) {
+    // 1. Ambil user beserta password hash yang ada
+    const user = await this.prisma.user.findUnique({
+      where: { id },
+      select: { id: true, password: true }
+    });
+
+    if (!user) {
+      throw new NotFoundException('User not found');
+    }
+
+    // 2. Verifikasi password lama
+    const isOldPasswordValid = await bcrypt.compare(oldPassword, user.password);
+    if (!isOldPasswordValid) {
+      throw new BadRequestException('Current password is incorrect');
+    }
+
+    // 3. Hash password baru dan update
+    const hashedPassword = await bcrypt.hash(newPassword, 10);
+
+    return this.prisma.user.update({
+      where: { id },
+      data: { password: hashedPassword },
+      select: { id: true, email: true } // Jangan return password
+    });
+  }
+
 
   // async findUsername(username: string) {
   //   const user = await this.prisma.user.findUnique({
@@ -568,6 +597,7 @@ export class UsersService {
           id: id,
         },
         data: {
+          isActive: true,
           deleted_at: null,
           lockedUntil: null,
           failedAttempts: 0,
