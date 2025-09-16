@@ -32,7 +32,11 @@ export const ModulesConstant = [
   'user_details',
   'products',
   'locations',
-  'status'
+  'status',
+  'models',
+  'manufacturer',
+  'types',
+  'categories',
 ];
 
 export const ModuleConstantKey = {
