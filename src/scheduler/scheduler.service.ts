@@ -10,6 +10,7 @@ import { LicensesService } from 'src/assets/licenses';
 import { DataLogsService } from 'src/datalogs/logs.service';
 import { PrismaService } from 'src/prisma';
 import { ProjectsService } from 'src/projects/projects.service';
+import { UsersProjectService } from 'src/projects/users/projectusers.service';
 import { EmailService } from 'src/utils';
 import { createLogger, format, transports } from 'winston';
 import 'winston-daily-rotate-file';
@@ -69,6 +70,7 @@ export class SchedulerService {
     private readonly computerService: ComputersService,
     private readonly projectService: ProjectsService,
     private prisma: PrismaService,
+    private readonly projectUsersService: UsersProjectService,
     private readonly datalogsService: DataLogsService
   ) { }
 
@@ -306,13 +308,147 @@ export class SchedulerService {
     loggerRotate.info('Starting rate limit cleanup...');
     // Cleanup old login attempts (older than 30 days)
     const cleanedAttempts = await this.prisma.cleanupOldLoginAttempts(30);
-    
+
     // Unlock expired users
     const unlockedUsers = await this.prisma.unlockExpiredUsers();
-    
+
     // console.log(`Cleaned up ${cleanedAttempts} old login attempts and unlocked ${unlockedUsers} users`);
     // loggerRotate.info('Rate limit cleanup completed.');
     loggerRotate.info(`Cleaned up ${cleanedAttempts} old login attempts and unlocked ${unlockedUsers} users`);
+  }
+
+  // Update availability user setiap hari jam 3 pagi (setelah cleanup data)
+  @Cron('0 3 * * *')
+  async updateUserAvailability() {
+    loggerRotate.info('Starting bulk user availability update...');
+
+    try {
+      const startTime = Date.now();
+
+      // Get all users yang perlu di-update
+      const users = await this.prisma.user.findMany({
+        select: {
+          id: true,
+          name: true,
+          availability: true,
+        },
+      });
+
+      loggerRotate.info(`Found ${users.length} users to process for availability update`);
+
+      let updatedCount = 0;
+      let skippedCount = 0;
+
+      // Process users in batches
+      const batchSize = 50;
+      for (let i = 0; i < users.length; i += batchSize) {
+        const batch = users.slice(i, i + batchSize);
+        const results = await this.processAvailabilityBatch(batch);
+        updatedCount += results.updated;
+        skippedCount += results.skipped;
+
+        loggerRotate.info(`Processed batch ${Math.ceil((i + 1) / batchSize)} of ${Math.ceil(users.length / batchSize)}`);
+      }
+
+      const endTime = Date.now();
+      const duration = (endTime - startTime) / 1000;
+
+      loggerRotate.info(
+        `User availability update completed. Updated: ${updatedCount}, Skipped: ${skippedCount}, Duration: ${duration}s`
+      );
+
+    } catch (error) {
+      loggerRotate.error({
+        message: 'Error during bulk user availability update',
+        error: error.message,
+      });
+    }
+  }
+
+  private async processAvailabilityBatch(users: Array<{ id: number; name: string; availability: number }>) {
+    let updated = 0;
+    let skipped = 0;
+
+    const updatePromises = users.map(async (user) => {
+      try {
+        // Calculate total load for user
+        const totalLoad = await this.projectUsersService.calculateTotalLoadUser(user.id);
+
+        // Calculate new availability based on total load
+        const newAvailability = this.calculateAvailabilityFromLoad(totalLoad);
+
+        // Only update if availability changed
+        if (newAvailability !== user.availability) {
+          await this.prisma.user.update({
+            where: { id: user.id },
+            data: { availability: newAvailability },
+          });
+
+          loggerRotate.info(
+            `Updated user availability: ${user.name} (ID: ${user.id}) - Load: ${totalLoad}, Availability: ${user.availability} -> ${newAvailability}`
+          );
+          updated++;
+        } else {
+          skipped++;
+        }
+
+      } catch (error) {
+        loggerRotate.error({
+          message: `Error updating availability for user ${user.id}`,
+          error: error.message,
+        });
+      }
+    });
+
+    await Promise.all(updatePromises);
+    return { updated, skipped };
+  }
+
+  private calculateAvailabilityFromLoad(totalLoad: number): number {
+    const availability = Math.max(0, 100 - Math.round(totalLoad / 20));
+    return availability;
+  }
+
+  // Optional: Hourly check untuk user dengan perubahan recent
+  @Cron('0 * * * *') // Setiap jam
+  async updateRecentUserAvailability() {
+    try {
+      const oneHourAgo = new Date(Date.now() - 60 * 60 * 1000);
+
+      // Get users dengan project changes dalam 1 jam terakhir
+      const recentChanges = await this.prisma.projectUser.findMany({
+        where: {
+          OR: [
+            { createdAt: { gte: oneHourAgo } },
+            { updatedAt: { gte: oneHourAgo } },
+          ],
+        },
+        select: {
+          userId: true,
+          user: {
+            select: {
+              id: true,
+              name: true,
+              availability: true,
+            },
+          },
+        },
+        distinct: ['userId'],
+      });
+
+      const uniqueUsers = recentChanges.map(item => item.user);
+
+      if (uniqueUsers.length > 0) {
+        loggerRotate.info(`Processing ${uniqueUsers.length} users with recent project changes`);
+        await this.processAvailabilityBatch(uniqueUsers);
+      }
+
+    } catch (error) {
+      loggerRotate.error({
+        message: 'Error during hourly user availability update',
+        error: error.message,
+      });
+    }
   }
 
 }
