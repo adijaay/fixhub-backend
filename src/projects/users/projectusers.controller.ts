@@ -65,8 +65,34 @@ export class UsersController {
         userId: currentUserId,
       };
 
-      // Panggil service baru yang handle banyak data sekaligus
       const results = await this.usersProjectService.createMany(data, log);
+
+      return {
+        statusCode: 201,
+        message: 'Project Users created successfully',
+        data: results,
+      };
+    } catch (error) {
+      return handleError(error, 'Error creating project users');
+    }
+  }
+
+  @UseGuards(JwtAuthGuard)
+  @Post('update-many')
+  @Permission('projects', 'u')
+  async updateMany(
+    @Query('id') id: number,
+    @Body() data: ProjectUsersDTO[], 
+    @Request() req) {
+    try {
+      const currentUserId = req.user.user_id;
+
+      const log = {
+        item_type: Table.projectUser,
+        userId: currentUserId,
+      };
+
+      const results = await this.usersProjectService.smartUpdateProjectUsers(id, data, log);
 
       return {
         statusCode: 201,
@@ -191,7 +217,7 @@ export class UsersController {
   @Post('test-load')
   async testLoad(@Body() data) {
     const userId = Number(data.userId) || data.userId;
-    
+
     const weight = await this.usersProjectService.calculateTotalLoadUser(userId);
 
     return {
@@ -202,7 +228,7 @@ export class UsersController {
   @Post('test-loadpersentase')
   async testLoadPersentase(@Body() data) {
     const userId = Number(data.userId) || data.userId;
-    
+
     const weight = await this.usersProjectService.calculateTotalLoadUserPersentase(userId);
 
     return {

@@ -264,6 +264,93 @@ export class UsersProjectService {
 
     return results;
   }
+  async smartUpdateProjectUsers(projectId: number, newUserAssignments: ProjectUsersDTO[], logs?: any) {
+    const prisma = this.prisma;
+    const results = [];
+
+    await prisma.$transaction(async (tx) => {
+      // 1. Get existing assignments
+      const existingAssignments = await tx.projectUser.findMany({
+        where: { projectId }
+      });
+
+      const newUserIds = newUserAssignments.map(a => a.userId);
+      const existingUserIds = existingAssignments.map(a => a.userId);
+
+      // 2. DELETE assignments yang tidak ada di input baru
+      const usersToRemove = existingUserIds.filter(id => !newUserIds.includes(id));
+      if (usersToRemove.length > 0) {
+        await tx.projectUser.deleteMany({
+          where: {
+            projectId,
+            userId: { in: usersToRemove }
+          }
+        });
+
+        // Update availability untuk users yang di-remove
+        await Promise.all(
+          usersToRemove.map(async (userId) => {
+            const availUser = await this.calculateTotalLoadUserPersentase(userId);
+            return tx.user.update({
+              where: { id: userId },
+              data: { availability: availUser }
+            });
+          })
+        );
+      }
+
+      // 3. UPSERT untuk semua assignments di input
+      for (const entry of newUserAssignments) {
+        // Validasi user exists
+        const user = await tx.user.findUnique({
+          where: { id: entry.userId }
+        });
+        if (!user) {
+          throw new NotFoundException(`User with ID ${entry.userId} not found`);
+        }
+
+        // Calculate weight
+        const calcWeight = await this.calculateWeightPerson({
+          projectId: entry.projectId,
+          userId: entry.userId,
+          role: entry.role,
+        });
+
+        entry.weight = calcWeight;
+
+        // UPSERT: Create new atau update existing
+        const result = await tx.projectUser.upsert({
+          where: {
+            projectId_userId: {
+              projectId: entry.projectId,
+              userId: entry.userId
+            }
+          },
+          create: entry,
+          update: {
+            role: entry.role,
+            weight: entry.weight,
+            updatedAt: new Date()
+          }
+        });
+
+        // Update user availability
+        const availUser = await this.calculateTotalLoadUserPersentase(entry.userId);
+        await tx.user.update({
+          where: { id: entry.userId },
+          data: { availability: availUser },
+        });
+
+        if (logs) {
+          await this.logService.createLog(logs.item_type, result, logs.userId, tx);
+        }
+
+        results.push(result);
+      }
+    });
+
+    return results;
+  }
 
   async calculateWeightPerson(data: DataPerson) {
     const { projectId, role } = data;
