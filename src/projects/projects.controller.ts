@@ -15,19 +15,15 @@ import {
 } from '@nestjs/common';
 import { JwtAuthGuard } from 'src/auth/jwt-auth.guard';
 import { Table } from 'src/constants';
-import { PrismaService } from 'src/prisma';
-import { UsersService } from 'src/users/users.service';
 import { handleError } from 'src/utils';
 import { Permission } from 'src/utils/permissions';
-import { ProjectsService } from './projects.service';
 import { ProjectDTO } from './dto/project.dto';
+import { ProjectsService } from './projects.service';
 
 @Controller('projects')
 export class ProjectsController {
   constructor(
     private readonly projectsService: ProjectsService,
-    private readonly usersService: UsersService,
-    private readonly prisma: PrismaService,
   ) { }
 
   @UseGuards(JwtAuthGuard)
@@ -165,10 +161,10 @@ export class ProjectsController {
     }
   }
 
-   @Post('test-load')
+  @Post('test-load')
   async testLoad(@Body() data) {
     const projectId = Number(data.projectId) || data.projectId;
-    
+
     const weight = await this.projectsService.calculateWeightPersonPerProject(projectId);
 
     return {

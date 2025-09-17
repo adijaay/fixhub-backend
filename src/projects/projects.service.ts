@@ -7,10 +7,6 @@ import { PrismaService } from 'src/prisma';
 import { LogService } from 'src/utils';
 import { PhaseProject } from './dto/project.dto';
 
-type DataPerson = {
-  projectId: number;
-}
-
 const accountWeights: Record<string, number> = {
   Enterprise: 0.3,
   Government: 2,
