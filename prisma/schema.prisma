@@ -66,6 +66,7 @@ model User {
   image         String?
   isActive      Boolean   @default(false)
   availability  Float?    @default(0)
+  isManualAvail Boolean   @default(false)
   levels        String?
   created_at    DateTime  @default(now())
   updated_at    DateTime? @updatedAt
