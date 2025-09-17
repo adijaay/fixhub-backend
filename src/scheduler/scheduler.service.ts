@@ -318,52 +318,55 @@ export class SchedulerService {
   }
 
   // Update availability user setiap hari jam 3 pagi (setelah cleanup data)
-  // @Cron('0 3 * * *')
-  // async updateUserAvailability() {
-  //   loggerRotate.info('Starting bulk user availability update...');
+  @Cron('0 3 * * *')
+  async updateUserAvailability() {
+    loggerRotate.info('Starting bulk user availability update...');
 
-  //   try {
-  //     const startTime = Date.now();
+    try {
+      const startTime = Date.now();
 
-  //     // Get all users yang perlu di-update
-  //     const users = await this.prisma.user.findMany({
-  //       select: {
-  //         id: true,
-  //         name: true,
-  //         availability: true,
-  //       },
-  //     });
+      // Get all users yang perlu di-update
+      const users = await this.prisma.user.findMany({
+        where: {
+          isManualAvail: false,
+        },
+        select: {
+          id: true,
+          name: true,
+          availability: true,
+        },
+      });
 
-  //     loggerRotate.info(`Found ${users.length} users to process for availability update`);
+      loggerRotate.info(`Found ${users.length} users to process for availability update`);
 
-  //     let updatedCount = 0;
-  //     let skippedCount = 0;
+      let updatedCount = 0;
+      let skippedCount = 0;
 
-  //     // Process users in batches
-  //     const batchSize = 50;
-  //     for (let i = 0; i < users.length; i += batchSize) {
-  //       const batch = users.slice(i, i + batchSize);
-  //       const results = await this.processAvailabilityBatch(batch);
-  //       updatedCount += results.updated;
-  //       skippedCount += results.skipped;
+      // Process users in batches
+      const batchSize = 50;
+      for (let i = 0; i < users.length; i += batchSize) {
+        const batch = users.slice(i, i + batchSize);
+        const results = await this.processAvailabilityBatch(batch);
+        updatedCount += results.updated;
+        skippedCount += results.skipped;
 
-  //       loggerRotate.info(`Processed batch ${Math.ceil((i + 1) / batchSize)} of ${Math.ceil(users.length / batchSize)}`);
-  //     }
+        loggerRotate.info(`Processed batch ${Math.ceil((i + 1) / batchSize)} of ${Math.ceil(users.length / batchSize)}`);
+      }
 
-  //     const endTime = Date.now();
-  //     const duration = (endTime - startTime) / 1000;
+      const endTime = Date.now();
+      const duration = (endTime - startTime) / 1000;
 
-  //     loggerRotate.info(
-  //       `User availability update completed. Updated: ${updatedCount}, Skipped: ${skippedCount}, Duration: ${duration}s`
-  //     );
+      loggerRotate.info(
+        `User availability update completed. Updated: ${updatedCount}, Skipped: ${skippedCount}, Duration: ${duration}s`
+      );
 
-  //   } catch (error) {
-  //     loggerRotate.error({
-  //       message: 'Error during bulk user availability update',
-  //       error: error.message,
-  //     });
-  //   }
-  // }
+    } catch (error) {
+      loggerRotate.error({
+        message: 'Error during bulk user availability update',
+        error: error.message,
+      });
+    }
+  }
 
   private async processAvailabilityBatch(users: Array<{ id: number; name: string; availability: number }>) {
     let updated = 0;
@@ -410,45 +413,46 @@ export class SchedulerService {
   }
 
   // Optional: Hourly check untuk user dengan perubahan recent
-  // @Cron('0 * * * *') 
-  // async updateRecentUserAvailability() {
-  //   try {
-  //     const oneHourAgo = new Date(Date.now() - 60 * 60 * 1000);
+  @Cron('0 * * * *')
+  async updateRecentUserAvailability() {
+    try {
+      const oneHourAgo = new Date(Date.now() - 60 * 60 * 1000);
 
-  //     // Get users dengan project changes dalam 1 jam terakhir
-  //     const recentChanges = await this.prisma.projectUser.findMany({
-  //       where: {
-  //         OR: [
-  //           { createdAt: { gte: oneHourAgo } },
-  //           { updatedAt: { gte: oneHourAgo } },
-  //         ],
-  //       },
-  //       select: {
-  //         userId: true,
-  //         user: {
-  //           select: {
-  //             id: true,
-  //             name: true,
-  //             availability: true,
-  //           },
-  //         },
-  //       },
-  //       distinct: ['userId'],
-  //     });
+      // Get users dengan project changes dalam 1 jam terakhir
+      const recentChanges = await this.prisma.projectUser.findMany({
+        where: {
+          OR: [
+            { createdAt: { gte: oneHourAgo } },
+            { updatedAt: { gte: oneHourAgo } },
+          ],
+          user: { isManualAvail: false },
+        },
+        select: {
+          userId: true,
+          user: {
+            select: {
+              id: true,
+              name: true,
+              availability: true,
+            },
+          },
+        },
+        distinct: ['userId'],
+      });
 
-  //     const uniqueUsers = recentChanges.map(item => item.user);
+      const uniqueUsers = recentChanges.map(item => item.user);
 
-  //     if (uniqueUsers.length > 0) {
-  //       loggerRotate.info(`Processing ${uniqueUsers.length} users with recent project changes`);
-  //       await this.processAvailabilityBatch(uniqueUsers);
-  //     }
+      if (uniqueUsers.length > 0) {
+        loggerRotate.info(`Processing ${uniqueUsers.length} users with recent project changes`);
+        await this.processAvailabilityBatch(uniqueUsers);
+      }
 
-  //   } catch (error) {
-  //     loggerRotate.error({
-  //       message: 'Error during hourly user availability update',
-  //       error: error.message,
-  //     });
-  //   }
-  // }
+    } catch (error) {
+      loggerRotate.error({
+        message: 'Error during hourly user availability update',
+        error: error.message,
+      });
+    }
+  }
 
 }
