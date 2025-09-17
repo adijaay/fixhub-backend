@@ -4,7 +4,7 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 import { PrismaService } from 'src/prisma';
-import { LogService } from 'src/utils';
+import { logger, LogService } from 'src/utils';
 import { PhaseProject } from './dto/project.dto';
 
 const accountWeights: Record<string, number> = {
@@ -567,7 +567,7 @@ export class ProjectsService {
         }
       }
 
-      const calcWeight = await this.calculateWeightPersonPerProject(id);
+      await this.calculateWeightPersonPerProject(id);
 
       if (logs) {
         await this.logService.updateLog(
@@ -599,6 +599,9 @@ export class ProjectsService {
       });
       return project;
     });
+
+    await this.updateProjectUsersAvailability(id);
+
     return transaction;
   }
 
@@ -830,5 +833,102 @@ export class ProjectsService {
         weight: result.weight
       }))
     };
+  }
+
+  private async updateProjectUsersAvailability(projectId: number) {
+    try {
+      logger.info(`Starting availability update for users in project ${projectId}`);
+
+      // Get semua user yang ada di project ini dan isManualAvail: true
+      const projectUsers = await this.prisma.projectUser.findMany({
+        where: {
+          projectId: projectId,
+          user: {
+            isManualAvail: true // Hanya user yang diizinkan automatic update
+          }
+        },
+        select: {
+          userId: true,
+          user: {
+            select: {
+              id: true,
+              name: true,
+              availability: true,
+            },
+          },
+        },
+        distinct: ['userId'],
+      });
+
+      const users = projectUsers.map(pu => pu.user);
+
+      if (users.length === 0) {
+        logger.info(`No users found for availability update in project ${projectId}`);
+        return;
+      }
+
+      logger.info(`Found ${users.length} users to update availability in project ${projectId}`);
+
+      let updatedCount = 0;
+      let skippedCount = 0;
+
+      // Update availability untuk setiap user
+      for (const user of users) {
+        try {
+          // Calculate total load for user
+          const totalLoad = await this.calculateTotalLoadUser(user.id);
+
+          // Calculate new availability based on total load
+          const newAvailability = this.calculateAvailabilityFromLoad(totalLoad);
+
+          // Only update if availability changed
+          if (newAvailability !== user.availability) {
+            await this.prisma.user.update({
+              where: { id: user.id },
+              data: { availability: newAvailability },
+            });
+
+            logger.info(
+              `Updated user availability: ${user.name} (ID: ${user.id}) - Load: ${totalLoad}, Availability: ${user.availability} -> ${newAvailability}`
+            );
+            updatedCount++;
+          } else {
+            skippedCount++;
+          }
+
+        } catch (error) {
+          logger.error({
+            message: `Error updating availability for user ${user.id} in project ${projectId}`,
+            error: error.message,
+          });
+        }
+      }
+
+      logger.info(
+        `Project ${projectId} user availability update completed. Updated: ${updatedCount}, Skipped: ${skippedCount}`
+      );
+
+    } catch (error) {
+      logger.error({
+        message: `Error during project ${projectId} user availability update`,
+        error: error.message,
+      });
+    }
+  }
+
+  private calculateAvailabilityFromLoad(totalLoad: number): number {
+    const availability = Math.max(0, 100 - Math.round(totalLoad / 20));
+    return availability;
+  }
+
+  private async calculateTotalLoadUser(userId: number) {
+    const projectUsers = await this.prisma.projectUser.findMany({
+      where: { userId },
+      select: {
+        weight: true,
+      },
+    });
+
+    return projectUsers.reduce((total, user) => total + user.weight, 0);
   }
 }
