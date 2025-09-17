@@ -307,6 +307,7 @@ export class StandardPolicyService {
               document: true,
             },
           },
+          category: true,
         },
       });
 
@@ -571,6 +572,7 @@ export class StandardPolicyService {
               document: true,
             },
           },
+          category: true,
         },
       });
       return fullResult;

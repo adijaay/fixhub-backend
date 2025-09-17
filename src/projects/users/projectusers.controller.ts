@@ -5,10 +5,11 @@ import { Permission } from 'src/utils/permissions';
 import { handleError } from 'src/utils';
 import { ProjectUsersDTO } from './dto/projectusers.dto';
 import { Table } from 'src/constants';
+import { PrismaService } from 'src/prisma';
 
 @Controller('projects/users')
 export class UsersController {
-  constructor(private readonly usersProjectService: UsersProjectService) { }
+  constructor(private readonly usersProjectService: UsersProjectService, private prisma: PrismaService) { }
 
   @UseGuards(JwtAuthGuard)
   @HttpCode(200)
@@ -64,7 +65,6 @@ export class UsersController {
         userId: currentUserId,
       };
 
-      // Panggil service baru yang handle banyak data sekaligus
       const results = await this.usersProjectService.createMany(data, log);
 
       return {
@@ -77,6 +77,32 @@ export class UsersController {
     }
   }
 
+  @UseGuards(JwtAuthGuard)
+  @Put('update-many')
+  @Permission('projects', 'u')
+  async updateMany(
+    @Query('id') id: number,
+    @Body() data: ProjectUsersDTO[], 
+    @Request() req) {
+    try {
+      const currentUserId = req.user.user_id;
+
+      const log = {
+        item_type: Table.projectUser,
+        userId: currentUserId,
+      };
+
+      const results = await this.usersProjectService.smartUpdateProjectUsers(id, data, log);
+
+      return {
+        statusCode: 201,
+        message: 'Project Users updated successfully',
+        data: results,
+      };
+    } catch (error) {
+      return handleError(error, 'Error updating project users');
+    }
+  }
 
   @UseGuards(JwtAuthGuard)
   @Get('show/:id')
@@ -168,6 +194,45 @@ export class UsersController {
       };
     } catch (error) {
       return handleError(error, 'Error updating project user');
+    }
+  }
+
+  @Post('test')
+  async test(@Body() data) {
+    const weight = await this.usersProjectService.calculateWeightPerson(data);
+
+    const project = await this.prisma.project.findUnique({
+      where: { id: Number(data.projectId) },
+    });
+
+    return {
+      weight,
+      role: data.role,
+      type_output: project.type_output,
+      phase: project.phase,
+      load: project.load,
+    }
+  }
+
+  @Post('test-load')
+  async testLoad(@Body() data) {
+    const userId = Number(data.userId) || data.userId;
+
+    const weight = await this.usersProjectService.calculateTotalLoadUser(userId);
+
+    return {
+      total: weight,
+    }
+  }
+
+  @Post('test-loadpersentase')
+  async testLoadPersentase(@Body() data) {
+    const userId = Number(data.userId) || data.userId;
+
+    const weight = await this.usersProjectService.calculateTotalLoadUserPersentase(userId);
+
+    return {
+      total: weight,
     }
   }
 }

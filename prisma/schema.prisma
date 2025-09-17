@@ -65,7 +65,8 @@ model User {
   department_id Int?
   image         String?
   isActive      Boolean   @default(false)
-  availability  Int?
+  availability  Float?    @default(0)
+  isManualAvail Boolean   @default(false)
   levels        String?
   created_at    DateTime  @default(now())
   updated_at    DateTime? @updatedAt
@@ -213,8 +214,9 @@ model Project {
   created_at   DateTime  @default(now())
   updated_at   DateTime? @updatedAt
 
-  assets      ProjectAsset[]
-  ProjectUser ProjectUser[]
+  assets         ProjectAsset[]
+  ProjectUser    ProjectUser[]
+  ProjectProduct ProjectProduct[]
 
   @@map("projects")
 }
@@ -232,10 +234,13 @@ model ProjectAsset {
 }
 
 model ProjectUser {
-  id        Int    @id @default(autoincrement())
+  id        Int       @id @default(autoincrement())
   userId    Int
   projectId Int
   role      String
+  weight    Float?
+  createdAt DateTime  @default(now())
+  updatedAt DateTime? @updatedAt
   // roleProjectId Int
 
   project Project @relation(fields: [projectId], references: [id], onDelete: Cascade)
@@ -244,6 +249,30 @@ model ProjectUser {
 
   @@unique([projectId, userId])
   @@map("project_users")
+}
+
+model ProjectProduct {
+  id         Int       @id @default(autoincrement())
+  projectId  Int
+  productId  Int
+  created_at DateTime  @default(now())
+  updated_at DateTime? @updatedAt
+
+  project Project  @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  product Products @relation(fields: [productId], references: [id], onDelete: Cascade)
+
+  @@unique([projectId, productId])
+  @@map("project_products")
+}
+
+model Products {
+  id             Int              @id @default(autoincrement())
+  name           String
+  created_at     DateTime         @default(now())
+  updated_at     DateTime?        @updatedAt
+  ProjectProduct ProjectProduct[]
+
+  @@map("products")
 }
 
 model RoleProject {

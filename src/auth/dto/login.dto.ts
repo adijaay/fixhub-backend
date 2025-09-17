@@ -1,4 +1,4 @@
-import { IsEmail, IsNotEmpty, IsString } from 'class-validator';
+import { IsEmail, IsNotEmpty, IsString, ValidateIf } from 'class-validator';
 
 export class LoginDto {
   @IsEmail()
@@ -8,11 +8,8 @@ export class LoginDto {
   @IsNotEmpty()
   password: string;
 
-  // @IsString()
-  // @IsNotEmpty()
-  // secret?: string;
-
+  @ValidateIf(() => process.env.ENVIRONMENT !== 'dev')
   @IsString()
   @IsNotEmpty()
-  recaptchaToken: string;
+  recaptchaToken?: string;
 }

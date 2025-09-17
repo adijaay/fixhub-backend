@@ -17,7 +17,6 @@ export const allowedRoles = [
 ];
 
 export class ProjectUsersDTO {
-
     @Transform(({ value }) => (value !== undefined ? parseFloat(value) : value))
     @IsNumber({}, { message: 'userId must be a valid number' })
     userId: number
@@ -34,4 +33,7 @@ export class ProjectUsersDTO {
     @IsString()
     @IsIn(allowedRoles, { message: 'role must be one of the predefined roles' })
     role: string;
+
+    @IsOptional()
+    weight?: number;
 }

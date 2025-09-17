@@ -404,6 +404,10 @@ export class UsersService {
       }
     }
 
+    if (data.availability){
+      data.isManualAvail = true;
+    }
+
     if (data.password) delete data.password;
 
     const updatedData = {
@@ -419,6 +423,7 @@ export class UsersService {
       levels: data.levels || null,
       isActive: data.isActive || false,
       availability: data.availability || null,
+      isManualAvail: data.isManualAvail || false,
     };
 
     const prisma = this.prisma;

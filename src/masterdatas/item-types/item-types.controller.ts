@@ -18,10 +18,12 @@ import { ItemTypeConstant } from 'src/constants/masterdata.constant';
 import { handleError } from 'src/utils';
 import { CreateItemTypeDto } from './dto/create.dto';
 import { ItemTypesService } from './item-types.service';
+import { Permission } from 'src/utils/permissions';
+import { ModuleConstantKey } from 'src/constants/modules.constant';
 
 @Controller('masterdatas/item-types')
 export class ItemTypesController {
-  constructor(private readonly itemTypesService: ItemTypesService) {}
+  constructor(private readonly itemTypesService: ItemTypesService) { }
 
   @Get()
   index() {
@@ -30,6 +32,7 @@ export class ItemTypesController {
 
   @UseGuards(JwtAuthGuard)
   @Post('store')
+  @Permission(ModuleConstantKey.types, 'c')
   async create(@Body() data: CreateItemTypeDto, @Request() req) {
     const currentUserId = req.user.user_id;
 
@@ -71,6 +74,7 @@ export class ItemTypesController {
   @UseGuards(JwtAuthGuard)
   @HttpCode(200)
   @Post()
+  @Permission(ModuleConstantKey.types, 'r')
   async findAll(@Body() data?: any) {
     try {
       if (data && data.item_type) {
@@ -97,6 +101,7 @@ export class ItemTypesController {
 
   @UseGuards(JwtAuthGuard)
   @Delete()
+  @Permission(ModuleConstantKey.types, 'd')
   async remove(@Query('id') id: number, @Request() req: any) {
     try {
       id = Number(id);
@@ -128,6 +133,7 @@ export class ItemTypesController {
 
   @UseGuards(JwtAuthGuard)
   @Get('show/:id')
+  @Permission(ModuleConstantKey.types, 'r')
   async show(@Param('id') id: number) {
     try {
       if (!id) {
@@ -154,6 +160,7 @@ export class ItemTypesController {
 
   @UseGuards(JwtAuthGuard)
   @Put()
+  @Permission(ModuleConstantKey.types, 'u')
   async update(
     @Query('id') id: number,
     @Body() data: CreateItemTypeDto,

@@ -2,6 +2,13 @@ import { Injectable, NotFoundException } from '@nestjs/common';
 import { PrismaService } from 'src/prisma';
 import { LogService } from 'src/utils';
 import { ProjectUsersDTO } from './dto/projectusers.dto';
+import { PhaseProject } from '../dto/project.dto';
+
+type DataPerson = {
+  projectId: number;
+  userId: number;
+  role: string;
+}
 
 @Injectable()
 export class UsersProjectService {
@@ -86,19 +93,24 @@ export class UsersProjectService {
       throw new NotFoundException('User not found');
     }
 
-    // const roleProject = await prisma.roleProject.findUnique({
-    //     where: {
-    //         id: data.roleProjectId,
-    //     },
-    // })
-
-    // if (!roleProject) {
-    //     throw new NotFoundException('Role Project not found');
-    // }
-
     const transaction = await prisma.$transaction(async (tx) => {
+      const calcWeight = await this.calculateWeightPerson({
+        projectId: data.projectId,
+        userId: data.userId,
+        role: data.role,
+      });
+
+      data.weight = calcWeight;
+
       const result = await tx.projectUser.create({
         data,
+      });
+
+      const availUser = await this.calculateTotalLoadUserPersentase(data.userId);
+
+      await tx.user.update({
+        where: { id: data.userId },
+        data: { availability: availUser },
       });
 
       if (logs) {
@@ -152,11 +164,35 @@ export class UsersProjectService {
 
   async update(id: number, data: ProjectUsersDTO, logs?: any) {
     const prisma = this.prisma;
+    const exist = await prisma.projectUser.findUnique({
+      where: {
+        id,
+      },
+    });
+    if (!exist) {
+      throw new NotFoundException('Project User not found');
+    }
+
+    const calcWeight = await this.calculateWeightPerson({
+      projectId: data.projectId ? data.projectId : exist.projectId,
+      userId: data.userId ? data.userId : exist.userId,
+      role: data.role ? data.role : exist.role,
+    });
+
+    data.weight = calcWeight;
+
     const result = await prisma.projectUser.update({
       where: {
         id,
       },
       data,
+    });
+
+    const availUser = await this.calculateTotalLoadUserPersentase(result.userId);
+
+    await prisma.user.update({
+      where: { id: result.userId },
+      data: { availability: availUser },
     });
 
     if (logs) {
@@ -178,20 +214,41 @@ export class UsersProjectService {
 
     await prisma.$transaction(async (tx) => {
       for (const entry of data) {
-        // validasi project
-        const project = await tx.project.findUnique({ where: { id: entry.projectId } });
-        if (!project) throw new NotFoundException('Project not found');
+        // Validasi project
+        const project = await tx.project.findUnique({
+          where: { id: entry.projectId }
+        });
+        if (!project) {
+          throw new NotFoundException(`Project with ID ${entry.projectId} not found`);
+        }
 
-        // validasi user
-        const user = await tx.user.findUnique({ where: { id: entry.userId } });
-        if (!user) throw new NotFoundException('User not found');
+        // Validasi user
+        const user = await tx.user.findUnique({
+          where: { id: entry.userId }
+        });
+        if (!user) {
+          throw new NotFoundException(`User with ID ${entry.userId} not found`);
+        }
 
-        // validasi role sebaiknya sudah dilakukan dengan class-validator sebelum masuk service
+        const calcWeight = await this.calculateWeightPerson({
+          projectId: entry.projectId,
+          userId: entry.userId,
+          role: entry.role,
+        });
 
-        // buat record projectUser
+        entry.weight = calcWeight;
+
+        // Buat record projectUser
         const result = await tx.projectUser.create({ data: entry });
 
-        // log jika ada
+        // Update availability user
+        const availUser = await this.calculateTotalLoadUserPersentase(entry.userId);
+        await tx.user.update({
+          where: { id: entry.userId },
+          data: { availability: availUser },
+        });
+
+        // Log jika ada (untuk setiap entry)
         if (logs) {
           await this.logService.createLog(
             logs.item_type,
@@ -207,5 +264,207 @@ export class UsersProjectService {
 
     return results;
   }
+  async smartUpdateProjectUsers(projectId: number, newUserAssignments: ProjectUsersDTO[], logs?: any) {
+    const prisma = this.prisma;
+    const results = [];
 
+    await prisma.$transaction(async (tx) => {
+      // 1. Get existing assignments
+      const existingAssignments = await tx.projectUser.findMany({
+        where: { projectId }
+      });
+
+      const newUserIds = newUserAssignments.map(a => a.userId);
+      const existingUserIds = existingAssignments.map(a => a.userId);
+
+      // 2. DELETE assignments yang tidak ada di input baru
+      const usersToRemove = existingUserIds.filter(id => !newUserIds.includes(id));
+      if (usersToRemove.length > 0) {
+        await tx.projectUser.deleteMany({
+          where: {
+            projectId,
+            userId: { in: usersToRemove }
+          }
+        });
+
+        // Update availability untuk users yang di-remove
+        await Promise.all(
+          usersToRemove.map(async (userId) => {
+            const availUser = await this.calculateTotalLoadUserPersentase(userId);
+            return tx.user.update({
+              where: { id: userId },
+              data: { availability: availUser }
+            });
+          })
+        );
+      }
+
+      // 3. UPSERT untuk semua assignments di input
+      for (const entry of newUserAssignments) {
+        // Validasi user exists
+        const user = await tx.user.findUnique({
+          where: { id: entry.userId }
+        });
+        if (!user) {
+          throw new NotFoundException(`User with ID ${entry.userId} not found`);
+        }
+
+        // Calculate weight
+        const calcWeight = await this.calculateWeightPerson({
+          projectId: entry.projectId,
+          userId: entry.userId,
+          role: entry.role,
+        });
+
+        entry.weight = calcWeight;
+
+        // UPSERT: Create new atau update existing
+        const result = await tx.projectUser.upsert({
+          where: {
+            projectId_userId: {
+              projectId: entry.projectId,
+              userId: entry.userId
+            }
+          },
+          create: entry,
+          update: {
+            role: entry.role,
+            weight: entry.weight,
+            updatedAt: new Date()
+          }
+        });
+
+        // Update user availability
+        const availUser = await this.calculateTotalLoadUserPersentase(entry.userId);
+        await tx.user.update({
+          where: { id: entry.userId },
+          data: { availability: availUser },
+        });
+
+        if (logs) {
+          await this.logService.createLog(logs.item_type, result, logs.userId, tx);
+        }
+
+        results.push(result);
+      }
+    });
+
+    return results;
+  }
+
+  async calculateWeightPerson(data: DataPerson) {
+    const { projectId, role } = data;
+
+    let weight = 0;
+
+    const project = await this.prisma.project.findUnique({
+      where: { id: Number(projectId) },
+      select: {
+        id: true,
+        type_output: true,
+        phase: true,
+        load: true,
+      },
+    });
+
+    const projectProduct = await this.prisma.projectProduct.findMany({
+      where: { projectId: Number(projectId) },
+      select: {
+        productId: true,
+        product: {
+          select: {
+            name: true,
+          },
+        },
+      },
+    });
+
+    if (!project) {
+      throw new NotFoundException('Project not found');
+    }
+
+    const projectLoad = project.load || 0;
+
+    const hasSmartCard = projectProduct.some(p =>
+      p.product?.name?.toLowerCase() === 'smartcard'
+    );
+
+    const roleWeights = {
+      'Program Manager Owner': 3.00,
+      'Program Manager Executor / Project Manager': 5.00,
+      'Project Manager (khusus SmartCard)': 4.00,
+      'Co-Project Manager (khusus Smartcard)': 2.00,
+      'Project Manager (khusus COTS)': 2.00,
+      'Co-Project Manager (khusus COTS)': 1.00,
+      'Co-Project Manager / Junior Project Manager': 3.00,
+      'Junior Technical Project Manager': 4.00,
+      'Technical Writer': 2.00,
+      'Supervisor': 2.00,
+      'PMO': 3.00,
+      'Engineer': 5.00,
+    };
+
+    // Handle phase-dependent roles using the actual enum values
+    const phaseBasedRoles = {
+      'Business Analyst': {
+        [PhaseProject.SOLUTIONDESIGNEA]: 5.00,  // Solution Design (Presales) EA
+        [PhaseProject.SOLUTIONDESIGNGA]: 5.00,  // Solution Design (Presales) GA 
+        [PhaseProject.PoC]: 1.00,               // PoC
+        [PhaseProject.DELIVERY]: 4.00,
+      },
+      'Solution Analyst': {
+        [PhaseProject.SOLUTIONDESIGNEA]: 5.00,
+        [PhaseProject.SOLUTIONDESIGNGA]: 5.00,
+        [PhaseProject.PoC]: 1.00,
+        [PhaseProject.DELIVERY]: 4.00,
+      }
+    };
+
+    // Check if it's a Project Manager role with specific project type
+    if (role === 'Project Manager') {
+      if (project.type_output === 'COTS') {
+        weight = roleWeights['Project Manager (khusus COTS)'] || 2.00;
+      } else if (hasSmartCard) {
+        weight = roleWeights['Project Manager (khusus SmartCard)'] || 4.00;
+      } else {
+        weight = 5.00; // Default Project Manager weight
+      }
+    }
+    else if (role === 'Co-Project Manager') {
+      if (project.type_output === 'COTS') {
+        weight = roleWeights['Co-Project Manager (khusus COTS)'] || 1.00;
+      } else if (hasSmartCard) {
+        weight = roleWeights['Co-Project Manager (khusus Smartcard)'] || 2.00;
+      } else {
+        weight = 3.00; // Default Co-Project Manager weight
+      }
+    }
+    // Check if it's a phase-dependent role
+    else if (phaseBasedRoles[role]) {
+      const phaseWeights = phaseBasedRoles[role];
+      weight = phaseWeights[project.phase] || 0;
+    }
+    // For other fixed roles
+    else {
+      weight = roleWeights[role] || 0;
+    }
+
+    return weight * projectLoad;
+  }
+
+  async calculateTotalLoadUser(userId: number) {
+    const projectUsers = await this.prisma.projectUser.findMany({
+      where: { userId },
+      select: {
+        weight: true,
+      },
+    });
+
+    return projectUsers.reduce((total, user) => total + user.weight, 0);
+  }
+
+  async calculateTotalLoadUserPersentase(userId: number) {
+    const totalLoad = await this.calculateTotalLoadUser(userId);
+    return (totalLoad / 20) * 100;
+  }
 }

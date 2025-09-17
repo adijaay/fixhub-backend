@@ -17,13 +17,16 @@ import { JwtAuthGuard } from 'src/auth/jwt-auth.guard';
 import { ModelConstant } from 'src/constants/masterdata.constant';
 import { handleError } from 'src/utils';
 import { ModelsService } from './models.service';
+import { Permission } from 'src/utils/permissions';
+import { ModuleConstantKey } from 'src/constants/modules.constant';
 
 @Controller('masterdatas/models')
 export class ModelsController {
-  constructor(private readonly modelsService: ModelsService) {}
+  constructor(private readonly modelsService: ModelsService) { }
 
   @UseGuards(JwtAuthGuard)
   @Post('store')
+  @Permission(ModuleConstantKey.models, 'c')
   async create(@Body() data: any, @Request() req) {
     const currentUserId = req.user.user_id;
 
@@ -56,6 +59,7 @@ export class ModelsController {
   @UseGuards(JwtAuthGuard)
   @HttpCode(200)
   @Post()
+  @Permission(ModuleConstantKey.models, 'r')
   async findAll(@Body() data?: any) {
     try {
       if (data && data.item_model) {
@@ -82,6 +86,7 @@ export class ModelsController {
 
   @UseGuards(JwtAuthGuard)
   @Get('show/:id')
+  @Permission(ModuleConstantKey.models, 'r')
   async show(@Param('id') id: number) {
     try {
       if (!id) {
@@ -108,6 +113,7 @@ export class ModelsController {
 
   @UseGuards(JwtAuthGuard)
   @Put()
+  @Permission(ModuleConstantKey.models, 'u')
   async update(
     @Query('id') id: number,
     @Body() data: any,
@@ -149,6 +155,7 @@ export class ModelsController {
 
   @UseGuards(JwtAuthGuard)
   @Delete()
+  @Permission(ModuleConstantKey.models, 'd')
   async remove(@Query('id') id: number, @Request() req: any) {
     try {
       id = Number(id);

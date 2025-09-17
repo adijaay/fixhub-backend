@@ -18,14 +18,17 @@ import { ItemManufacturerConstant } from 'src/constants/masterdata.constant';
 import { handleError } from 'src/utils';
 import { CreateMDManufacturerDto } from './dto/create.dto';
 import { ManufacturerService } from './manufacturer.service';
+import { Permission } from 'src/utils/permissions';
+import { ModuleConstantKey } from 'src/constants/modules.constant';
 
 @Controller('masterdatas/manufacturers')
 export class ManufacturerController {
-  constructor(private readonly manufacturerService: ManufacturerService) {}
+  constructor(private readonly manufacturerService: ManufacturerService) { }
 
   @UseGuards(JwtAuthGuard)
   @HttpCode(200)
   @Post()
+  @Permission(ModuleConstantKey.manufacturer, 'r')
   async findAll(@Body() data?: any) {
     try {
       if (data && data.item_manufacturer) {
@@ -56,6 +59,7 @@ export class ManufacturerController {
 
   @UseGuards(JwtAuthGuard)
   @Post('store')
+  @Permission(ModuleConstantKey.manufacturer, 'c')
   async create(@Body() data: CreateMDManufacturerDto, @Request() req) {
     const currentUserId = req.user.user_id;
     if (
@@ -88,6 +92,7 @@ export class ManufacturerController {
 
   @UseGuards(JwtAuthGuard)
   @Delete()
+  @Permission(ModuleConstantKey.manufacturer, 'd')
   async remove(@Query('id') id: number, @Request() req: any) {
     try {
       id = Number(id);
@@ -119,6 +124,7 @@ export class ManufacturerController {
 
   @UseGuards(JwtAuthGuard)
   @Get('show/:id')
+  @Permission(ModuleConstantKey.manufacturer, 'r')
   async show(@Param('id') id: number) {
     try {
       if (!id) {
@@ -145,6 +151,7 @@ export class ManufacturerController {
 
   @UseGuards(JwtAuthGuard)
   @Put()
+  @Permission(ModuleConstantKey.manufacturer, 'u')
   async update(
     @Query('id') id: number,
     @Body() data: any,

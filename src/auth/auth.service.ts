@@ -68,54 +68,63 @@ export class AuthService {
     const userAgent = req.headers['user-agent'] as string || '';
 
     try {
-      const { recaptchaToken } = data;
+      const environment = process.env.ENVIRONMENT || 'prod';
 
-      const secretKey = process.env.SECRET_KEY_RECAPTCHA || '';
-      if (!secretKey) {
-        throw new Error('reCAPTCHA secret key is not configured');
-      }
+      const user = await this.usersService.findEmail(data.email);
 
-      const isRecaptchaValid = await this.verifyRecaptcha(recaptchaToken, secretKey);
+      if (environment !== 'dev') {
+        const { recaptchaToken } = data;
 
-      if (!isRecaptchaValid) {
-        throw new UnauthorizedException('Invalid reCAPTCHA verification');
-      }
+        const secretKey = process.env.SECRET_KEY_RECAPTCHA || '';
+        if (!secretKey) {
+          throw new Error('reCAPTCHA secret key is not configured');
+        }
 
-      // if (data.secret !== secretKey || !data.secret) {
-      //   await this.logFailedAttempt(userIp, data.email, null, userAgent, 'Invalid secret key');
-      //   throw new UnauthorizedException('Invalid secret key');
-      // }
+        const isRecaptchaValid = await this.verifyRecaptcha(recaptchaToken, secretKey);
 
-      // ===== 1. RATE LIMITING CHECKS =====
+        if (!isRecaptchaValid) {
+          throw new UnauthorizedException('Invalid reCAPTCHA verification');
+        }
 
-      // Check IP-based rate limiting
-      const ipLimited = await this.rateLimiterService.checkIpRateLimit(userIp);
-      if (ipLimited) {
-        await this.logFailedAttempt(userIp, data.email, null, userAgent, 'IP rate limit exceeded');
-        throw new UnauthorizedException('Too many requests from this IP. Please try again later.');
+        // if (data.secret !== secretKey || !data.secret) {
+        //   await this.logFailedAttempt(userIp, data.email, null, userAgent, 'Invalid secret key');
+        //   throw new UnauthorizedException('Invalid secret key');
+        // }
+
+        // ===== 1. RATE LIMITING CHECKS =====
+
+        // Check IP-based rate limiting
+        const ipLimited = await this.rateLimiterService.checkIpRateLimit(userIp);
+        if (ipLimited) {
+          await this.logFailedAttempt(userIp, data.email, null, userAgent, 'IP rate limit exceeded');
+          throw new UnauthorizedException('Too many requests from this IP. Please try again later.');
+        }
+
+        // ===== 2. USER EXISTENCE CHECK =====
+        // const user = await this.usersService.findEmail(data.email);
+
+        // ===== 3. USER ACCOUNT RATE LIMITING =====
+        // Check if user account is locked
+        const userLocked = await this.userRateLimiterService.isUserLocked(data.email);
+        if (userLocked.locked) {
+          await this.logFailedAttempt(userIp, data.email, user.id, userAgent, 'Account locked');
+          throw new UnauthorizedException(`Account is temporarily locked until ${userLocked.lockedUntil}`);
+        }
+
+        // Check user-specific rate limiting
+        const userLimited = await this.userRateLimiterService.checkUserRateLimit(data.email);
+        if (userLimited) {
+          await this.userRateLimiterService.lockUser(data.email);
+          await this.logFailedAttempt(userIp, data.email, user.id, userAgent, 'Too many failed attempts - account locked');
+          throw new UnauthorizedException('Too many failed attempts. Account is now locked.');
+        }
       }
 
       // ===== 2. USER EXISTENCE CHECK =====
-      const user = await this.usersService.findEmail(data.email);
+      // const user = await this.usersService.findEmail(data.email);
       if (!user) {
         await this.logFailedAttempt(userIp, data.email, null, userAgent, 'User not found');
         throw new UnauthorizedException('Email/Password is incorrect');
-      }
-
-      // ===== 3. USER ACCOUNT RATE LIMITING =====
-      // Check if user account is locked
-      const userLocked = await this.userRateLimiterService.isUserLocked(data.email);
-      if (userLocked.locked) {
-        await this.logFailedAttempt(userIp, data.email, user.id, userAgent, 'Account locked');
-        throw new UnauthorizedException(`Account is temporarily locked until ${userLocked.lockedUntil}`);
-      }
-
-      // Check user-specific rate limiting
-      const userLimited = await this.userRateLimiterService.checkUserRateLimit(data.email);
-      if (userLimited) {
-        await this.userRateLimiterService.lockUser(data.email);
-        await this.logFailedAttempt(userIp, data.email, user.id, userAgent, 'Too many failed attempts - account locked');
-        throw new UnauthorizedException('Too many failed attempts. Account is now locked.');
       }
 
       // ===== 4. USER STATUS CHECKS =====

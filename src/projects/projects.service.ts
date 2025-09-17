@@ -4,7 +4,8 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 import { PrismaService } from 'src/prisma';
-import { LogService } from 'src/utils';
+import { logger, LogService } from 'src/utils';
+import { PhaseProject } from './dto/project.dto';
 
 const accountWeights: Record<string, number> = {
   Enterprise: 0.3,
@@ -70,7 +71,29 @@ export class ProjectsService {
     const where: any = {};
 
     if (data.search) {
-      where.OR = [{ name: { contains: data.search } }];
+      where.OR = [
+        { name: { contains: data.search } },
+      ];
+    }
+
+    if (data.phase) {
+      where.phase = data.phase;
+    }
+
+    if (data.frequency) {
+      where.frequency = data.frequency;
+    }
+
+    if (data.risk) {
+      where.risk = data.risk;
+    }
+
+    if (data.account_type) {
+      where.account_type = data.account_type;
+    }
+
+    if (data.type_output) {
+      where.type_output = data.type_output;
     }
 
     if (data.startDate && data.endDate) {
@@ -122,9 +145,23 @@ export class ProjectsService {
   async create(data: any, logs?: any) {
     const prisma = this.prisma;
 
+    const duplicateName = await prisma.project.findFirst({
+      where: {
+        name: data.name,
+      },
+      select: { id: true }
+    });
+
+    if (duplicateName) {
+      throw new BadRequestException(`Project name '${data.name}' already exists`);
+    }
+
     const transaction = await prisma.$transaction(async (tx) => {
       const assetsInput = data.items ? JSON.parse(data.items) : null;
       delete data.items;
+
+      const productsInput = data.products || null;
+      delete data.products;
 
       const result = await tx.project.create({
         data: {
@@ -158,6 +195,34 @@ export class ProjectsService {
         });
       }
 
+      // New products logic
+      if (productsInput && Array.isArray(productsInput) && productsInput.length > 0) {
+        const products = await tx.products.findMany({
+          where: { id: { in: productsInput.map((id: number) => Number(id)) } },
+          select: { id: true, name: true },
+        });
+
+        const foundProductIds = products.map((product) => product.id);
+        const missingProducts = productsInput.filter(
+          (id: number) => !foundProductIds.includes(id),
+        );
+
+        if (missingProducts.length > 0) {
+          throw new BadRequestException(
+            `Products not found: ${missingProducts.join(', ')}`,
+          );
+        }
+
+        const productMappings = products.map((product) => ({
+          projectId: result.id,
+          productId: product.id,
+        }));
+
+        await tx.projectProduct.createMany({
+          data: productMappings,
+        });
+      }
+
       if (logs) {
         await this.logService.createLog(
           logs.item_type,
@@ -165,15 +230,6 @@ export class ProjectsService {
           logs.userId,
           tx,
         );
-      }
-
-      const dataLoad: LoadProject = {
-        value: result.value,
-        account_type: result.account_type,
-        type_output: result.type_output,
-        phase: result.phase,
-        risk: result.risk,
-        frequency: result.frequency,
       }
 
       if (!data.load) {
@@ -208,6 +264,11 @@ export class ProjectsService {
                   Computers: true,
                 },
               },
+            },
+          },
+          ProjectProduct: {
+            include: {
+              product: true,
             },
           },
         },
@@ -348,6 +409,11 @@ export class ProjectsService {
             role: true,
           },
         },
+        ProjectProduct: {
+          include: {
+            product: true,
+          },
+        },
       },
     });
 
@@ -359,11 +425,28 @@ export class ProjectsService {
   }
 
   async update(id: number, data: any, logs?: any) {
-    const exist = await this.findOne(id);
+    const exist = await this.prisma.project.findUnique({
+      where: { id },
+    });
 
     if (!exist) {
       throw new NotFoundException('Project not found');
     }
+
+    if (data.name && data.name !== exist.name) {
+      const duplicateName = await this.prisma.project.findFirst({
+        where: {
+          name: data.name,
+          id: { not: id }
+        },
+        select: { id: true }
+      });
+
+      if (duplicateName) {
+        throw new BadRequestException(`Project name '${data.name}' already exists`);
+      }
+    }
+
     const prisma = this.prisma;
 
     let assetsInput = null;
@@ -372,8 +455,16 @@ export class ProjectsService {
       delete data.items;
     }
 
+    let productsInput = null;
+    if (data.products) {
+      productsInput = data.products;
+      delete data.products;
+    }
+
     const transaction = await prisma.$transaction(async (tx) => {
-      if (!data.load) {
+      if (data.load) {
+        data.load = data.load;
+      } else {
         const dataLoad: LoadProject = {
           value: exist.value,
           account_type: exist.account_type,
@@ -431,6 +522,53 @@ export class ProjectsService {
         }
       }
 
+      // Handle products update
+      if (productsInput !== null) {
+        if (Array.isArray(productsInput) && productsInput.length > 0) {
+          const products = await tx.products.findMany({
+            where: { id: { in: productsInput.map((id: number) => Number(id)) } },
+            select: { id: true, name: true },
+          });
+
+          const foundProductIds = products.map((product) => product.id);
+          const missingProducts = productsInput.filter(
+            (id: number) => !foundProductIds.includes(id),
+          );
+
+          if (missingProducts.length > 0) {
+            throw new BadRequestException(
+              `Products not found: ${missingProducts.join(', ')}`,
+            );
+          }
+
+          // Delete existing product relationships
+          await tx.projectProduct.deleteMany({
+            where: {
+              projectId: id,
+            },
+          });
+
+          // Create new product relationships
+          const productMappings = products.map((product) => ({
+            projectId: result.id,
+            productId: product.id,
+          }));
+
+          await tx.projectProduct.createMany({
+            data: productMappings,
+          });
+        } else {
+          // If productsInput is empty array, delete all existing relationships
+          await tx.projectProduct.deleteMany({
+            where: {
+              projectId: id,
+            },
+          });
+        }
+      }
+
+      await this.calculateWeightPersonPerProject(id);
+
       if (logs) {
         await this.logService.updateLog(
           logs.item_id,
@@ -452,10 +590,18 @@ export class ProjectsService {
               asset: true,
             },
           },
+          ProjectProduct: {
+            include: {
+              product: true,
+            },
+          },
         },
       });
       return project;
     });
+
+    await this.updateProjectUsersAvailability(id);
+
     return transaction;
   }
 
@@ -549,5 +695,240 @@ export class ProjectsService {
       total: parseFloat(total.toFixed(2)),
       totalPerProject: parseFloat(totalPerProject.toFixed(2)),
     };
+  }
+
+  async calculateWeightPersonPerProject(projectId: number) {
+    // Get project details
+    const project = await this.prisma.project.findUnique({
+      where: { id: Number(projectId) },
+      select: {
+        id: true,
+        type_output: true,
+        phase: true,
+        load: true,
+        ProjectUser: {
+          select: {
+            id: true,
+            userId: true,
+            role: true
+          }
+        },
+      },
+    });
+
+    if (!project) {
+      throw new NotFoundException('Project not found');
+    }
+
+    // Get project products to check for SmartCard
+    const projectProduct = await this.prisma.projectProduct.findMany({
+      where: { projectId: Number(projectId) },
+      select: {
+        productId: true,
+        product: {
+          select: {
+            name: true,
+          },
+        },
+      },
+    });
+
+    const projectLoad = project.load || 0;
+    const hasSmartCard = projectProduct.some(p =>
+      p.product?.name?.toLowerCase() === 'smartcard'
+    );
+
+    const roleWeights = {
+      'Program Manager Owner': 3.00,
+      'Program Manager Executor / Project Manager': 5.00,
+      'Project Manager (khusus SmartCard)': 4.00,
+      'Co-Project Manager (khusus Smartcard)': 2.00,
+      'Project Manager (khusus COTS)': 2.00,
+      'Co-Project Manager (khusus COTS)': 1.00,
+      'Co-Project Manager / Junior Project Manager': 3.00,
+      'Junior Technical Project Manager': 4.00,
+      'Technical Writer': 2.00,
+      'Supervisor': 2.00,
+      'PMO': 3.00,
+      'Engineer': 5.00,
+    };
+
+    const phaseBasedRoles = {
+      'Business Analyst': {
+        [PhaseProject.SOLUTIONDESIGNEA]: 5.00,
+        [PhaseProject.SOLUTIONDESIGNGA]: 5.00,
+        [PhaseProject.PoC]: 1.00,
+        [PhaseProject.DELIVERY]: 4.00,
+      },
+      'Solution Analyst': {
+        [PhaseProject.SOLUTIONDESIGNEA]: 5.00,
+        [PhaseProject.SOLUTIONDESIGNGA]: 5.00,
+        [PhaseProject.PoC]: 1.00,
+        [PhaseProject.DELIVERY]: 4.00,
+      }
+    };
+
+    // Calculate weight for each role
+    const calculateRoleWeight = (role: string): number => {
+      let weight = 0;
+
+      if (role === 'Project Manager') {
+        if (project.type_output === 'COTS') {
+          weight = roleWeights['Project Manager (khusus COTS)'] || 2.00;
+        } else if (hasSmartCard) {
+          weight = roleWeights['Project Manager (khusus SmartCard)'] || 4.00;
+        } else {
+          weight = 5.00; // Default Project Manager weight
+        }
+      }
+      else if (role === 'Co-Project Manager') {
+        if (project.type_output === 'COTS') {
+          weight = roleWeights['Co-Project Manager (khusus COTS)'] || 1.00;
+        } else if (hasSmartCard) {
+          weight = roleWeights['Co-Project Manager (khusus Smartcard)'] || 2.00;
+        } else {
+          weight = 3.00; // Default Co-Project Manager weight
+        }
+      }
+      else if (phaseBasedRoles[role]) {
+        const phaseWeights = phaseBasedRoles[role];
+        weight = phaseWeights[project.phase] || 0;
+      }
+      else {
+        weight = roleWeights[role] || 0;
+      }
+
+      return weight * projectLoad;
+    };
+
+    // Prepare bulk update data
+    const bulkUpdates = project.ProjectUser.map(projectUser => {
+      if (!projectUser.role) {
+        throw new BadRequestException(`Role not found for user ${projectUser.userId} in project ${projectId}`);
+      }
+
+      const calculatedWeight = calculateRoleWeight(projectUser.role);
+
+      return {
+        where: { id: projectUser.id },
+        data: { weight: calculatedWeight }
+      };
+    });
+
+    // Perform bulk update using transaction
+    const updateResults = await this.prisma.$transaction(
+      bulkUpdates.map(update =>
+        this.prisma.projectUser.update(update)
+      )
+    );
+
+    return {
+      message: 'Weight calculations updated successfully',
+      projectId: projectId,
+      updatedUsers: updateResults.length,
+      details: updateResults.map(result => ({
+        projectUserId: result.id,
+        userId: result.userId,
+        role: result.role,
+        weight: result.weight
+      }))
+    };
+  }
+
+  private async updateProjectUsersAvailability(projectId: number) {
+    try {
+      logger.info(`Starting availability update for users in project ${projectId}`);
+
+      // Get semua user yang ada di project ini dan isManualAvail: true
+      const projectUsers = await this.prisma.projectUser.findMany({
+        where: {
+          projectId: projectId,
+          user: {
+            isManualAvail: true // Hanya user yang diizinkan automatic update
+          }
+        },
+        select: {
+          userId: true,
+          user: {
+            select: {
+              id: true,
+              name: true,
+              availability: true,
+            },
+          },
+        },
+        distinct: ['userId'],
+      });
+
+      const users = projectUsers.map(pu => pu.user);
+
+      if (users.length === 0) {
+        logger.info(`No users found for availability update in project ${projectId}`);
+        return;
+      }
+
+      logger.info(`Found ${users.length} users to update availability in project ${projectId}`);
+
+      let updatedCount = 0;
+      let skippedCount = 0;
+
+      // Update availability untuk setiap user
+      for (const user of users) {
+        try {
+          // Calculate total load for user
+          const totalLoad = await this.calculateTotalLoadUser(user.id);
+
+          // Calculate new availability based on total load
+          const newAvailability = this.calculateAvailabilityFromLoad(totalLoad);
+
+          // Only update if availability changed
+          if (newAvailability !== user.availability) {
+            await this.prisma.user.update({
+              where: { id: user.id },
+              data: { availability: newAvailability },
+            });
+
+            logger.info(
+              `Updated user availability: ${user.name} (ID: ${user.id}) - Load: ${totalLoad}, Availability: ${user.availability} -> ${newAvailability}`
+            );
+            updatedCount++;
+          } else {
+            skippedCount++;
+          }
+
+        } catch (error) {
+          logger.error({
+            message: `Error updating availability for user ${user.id} in project ${projectId}`,
+            error: error.message,
+          });
+        }
+      }
+
+      logger.info(
+        `Project ${projectId} user availability update completed. Updated: ${updatedCount}, Skipped: ${skippedCount}`
+      );
+
+    } catch (error) {
+      logger.error({
+        message: `Error during project ${projectId} user availability update`,
+        error: error.message,
+      });
+    }
+  }
+
+  private calculateAvailabilityFromLoad(totalLoad: number): number {
+    const availability = Math.max(0, 100 - Math.round(totalLoad / 20));
+    return availability;
+  }
+
+  private async calculateTotalLoadUser(userId: number) {
+    const projectUsers = await this.prisma.projectUser.findMany({
+      where: { userId },
+      select: {
+        weight: true,
+      },
+    });
+
+    return projectUsers.reduce((total, user) => total + user.weight, 0);
   }
 }
