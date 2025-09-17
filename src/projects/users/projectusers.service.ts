@@ -106,7 +106,7 @@ export class UsersProjectService {
         data,
       });
 
-      const availUser = await this.calculateTotalLoadUser(data.userId);
+      const availUser = await this.calculateTotalLoadUserPersentase(data.userId);
 
       await tx.user.update({
         where: { id: data.userId },
@@ -188,7 +188,7 @@ export class UsersProjectService {
       data,
     });
 
-    const availUser = await this.calculateTotalLoadUser(result.userId);
+    const availUser = await this.calculateTotalLoadUserPersentase(result.userId);
 
     await prisma.user.update({
       where: { id: result.userId },
@@ -242,7 +242,7 @@ export class UsersProjectService {
         const result = await tx.projectUser.create({ data: entry });
 
         // Update availability user
-        const availUser = await this.calculateTotalLoadUser(entry.userId);
+        const availUser = await this.calculateTotalLoadUserPersentase(entry.userId);
         await tx.user.update({
           where: { id: entry.userId },
           data: { availability: availUser },
