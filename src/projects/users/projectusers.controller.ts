@@ -78,7 +78,7 @@ export class UsersController {
   }
 
   @UseGuards(JwtAuthGuard)
-  @Post('update-many')
+  @Put('update-many')
   @Permission('projects', 'u')
   async updateMany(
     @Query('id') id: number,
