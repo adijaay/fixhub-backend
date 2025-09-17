@@ -96,11 +96,11 @@ export class UsersController {
 
       return {
         statusCode: 201,
-        message: 'Project Users created successfully',
+        message: 'Project Users updated successfully',
         data: results,
       };
     } catch (error) {
-      return handleError(error, 'Error creating project users');
+      return handleError(error, 'Error updating project users');
     }
   }
 
