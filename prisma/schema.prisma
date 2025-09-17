@@ -65,7 +65,7 @@ model User {
   department_id Int?
   image         String?
   isActive      Boolean   @default(false)
-  availability  Int?
+  availability  Float?    @default(0)
   levels        String?
   created_at    DateTime  @default(now())
   updated_at    DateTime? @updatedAt

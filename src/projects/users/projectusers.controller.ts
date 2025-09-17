@@ -198,4 +198,15 @@ export class UsersController {
       total: weight,
     }
   }
+
+  @Post('test-loadpersentase')
+  async testLoadPersentase(@Body() data) {
+    const userId = Number(data.userId) || data.userId;
+    
+    const weight = await this.usersProjectService.calculateTotalLoadUserPersentase(userId);
+
+    return {
+      total: weight,
+    }
+  }
 }

@@ -375,4 +375,9 @@ export class UsersProjectService {
 
     return projectUsers.reduce((total, user) => total + user.weight, 0);
   }
+
+  async calculateTotalLoadUserPersentase(userId: number) {
+    const totalLoad = await this.calculateTotalLoadUser(userId);
+    return (totalLoad / 20) * 100;
+  }
 }
