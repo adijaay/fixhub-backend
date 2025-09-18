@@ -5,8 +5,10 @@ import {
   Delete,
   Get,
   HttpCode,
+  MaxFileSizeValidator,
   NotFoundException,
   Param,
+  ParseFilePipe,
   Post,
   Put,
   Query,
@@ -14,23 +16,24 @@ import {
   Res,
   UploadedFile,
   UseGuards,
-  UseInterceptors,
+  UseInterceptors
 } from '@nestjs/common';
 import { FileInterceptor } from '@nestjs/platform-express';
 import { Response } from 'express';
 import * as fs from 'fs';
 import { createReadStream } from 'fs';
+import { diskStorage } from 'multer';
 import { multerConfig } from 'multer.config';
 import { extname, join } from 'path';
 import { JwtAuthGuard } from 'src/auth/jwt-auth.guard';
 import { Table } from 'src/constants';
+import { UploadConstantKey } from 'src/constants/upload.constant';
 import { handleError } from 'src/utils';
 import { Permission } from 'src/utils/permissions';
 import { UpdateUserDto } from './dto';
 import { CreateUserDto } from './dto/create-user.dto';
-import { UsersService } from './users.service';
-import { UploadConstantKey } from 'src/constants/upload.constant';
 import { ChangePasswordDto } from './permissions-users/dto/change-password.dto';
+import { UsersService } from './users.service';
 
 @Controller('users')
 export class UsersController {
@@ -486,6 +489,99 @@ export class UsersController {
       };
     } catch (error) {
       handleError(error, 'Error changing password');
+    }
+  }
+
+  // @Post('upload-csv')
+  // @UseInterceptors(
+  //   FileInterceptor('file', {
+  //     storage: diskStorage({
+  //       destination: './uploads/csv',
+  //       filename: (req, file, callback) => {
+  //         const uniqueSuffix = Date.now() + '-' + Math.round(Math.random() * 1e9);
+  //         callback(null, `users-${uniqueSuffix}.csv`);
+  //       },
+  //     }),
+  //     fileFilter: (req, file, callback) => {
+  //       if (file.mimetype !== 'text/csv') {
+  //         return callback(new BadRequestException('Only CSV files are allowed'), false);
+  //       }
+  //       callback(null, true);
+  //     },
+  //   }),
+  // )
+  // async uploadUsersCsv(
+  //   @UploadedFile(
+  //     new ParseFilePipe({
+  //       validators: [
+  //         new MaxFileSizeValidator({ maxSize: 5 * 1024 * 1024 }), // 5MB
+  //         new FileTypeValidator({ fileType: 'text/csv' }),
+  //       ],
+  //     }),
+  //   )
+  //   file: Express.Multer.File,
+  // ) {
+  //   if (!file) {
+  //     throw new BadRequestException('Please upload a CSV file');
+  //   }
+
+  //   try {
+  //     const result = await this.usersService.processUsersCsv(file.path);
+  //     return {
+  //       message: 'CSV processed successfully',
+  //       ...result,
+  //     };
+  //   } catch (error) {
+  //     throw new BadRequestException(`Failed to process CSV: ${error.message}`);
+  //   }
+  // }
+
+  @Post('upload-xlsx')
+  @UseInterceptors(
+    FileInterceptor('file', {
+      storage: diskStorage({
+        destination: './uploads/xlsx',
+        filename: (req, file, callback) => {
+          const uniqueSuffix = Date.now() + '-' + Math.round(Math.random() * 1e9);
+          callback(null, `users-${uniqueSuffix}.xlsx`);
+        },
+      }),
+      fileFilter: (req, file, callback) => {
+        const allowedMimeTypes = [
+          'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+          'application/vnd.ms-excel'
+        ];
+
+        if (!allowedMimeTypes.includes(file.mimetype)) {
+          return callback(new BadRequestException('Only XLSX files are allowed'), false);
+        }
+        callback(null, true);
+      },
+    }),
+  )
+  async uploadUsersXlsx(
+    @UploadedFile(
+      new ParseFilePipe({
+        validators: [
+          new MaxFileSizeValidator({ maxSize: 10 * 1024 * 1024 }), // 10MB
+        ],
+      }),
+    )
+    file: Express.Multer.File,
+  ) {
+    if (!file) {
+      throw new BadRequestException('Please upload an XLSX file');
+    }
+
+    try {
+      const result = await this.usersService.processUsersXlsx(file.path);
+      return {
+        message: 'XLSX processed successfully',
+        filename: file.originalname,
+        ...result,
+      };
+    } catch (error) {
+      throw new BadRequestException(`Failed to process XLSX: ${error.message}`);
     }
   }
 }
