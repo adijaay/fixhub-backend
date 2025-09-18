@@ -536,7 +536,9 @@ export class UsersController {
   //   }
   // }
 
+  @UseGuards(JwtAuthGuard)
   @Post('upload-xlsx')
+  @Permission('users', 'u')
   @UseInterceptors(
     FileInterceptor('file', {
       storage: diskStorage({
