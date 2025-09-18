@@ -46,17 +46,23 @@ export class UsersService {
     }
 
     if (data.details && typeof data.details === "object") {
-      // contoh: { is_lulus: "true", is_active: null }
       where.AND = Object.entries(data.details).map(([key, value]) => {
         if (value === null) {
-          // cari user yang tidak punya key tsb
+          // Kondisi 3: cari user yang tidak punya key tersebut
           return {
             User_Detail: {
               none: { key },
             },
           };
+        } else if (value === "*" || value === "ANY") {
+          // Kondisi 1: cari user yang punya key dengan value apapun
+          return {
+            User_Detail: {
+              some: { key },
+            },
+          };
         } else {
-          // cari user yang punya key + value tertentu
+          // Kondisi 2: cari user yang punya key + value tertentu
           return {
             User_Detail: {
               some: { key, value: String(value) },
@@ -404,7 +410,7 @@ export class UsersService {
       }
     }
 
-    if (data.availability){
+    if (data.availability) {
       data.isManualAvail = true;
     }
 
