@@ -1,8 +1,29 @@
 import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
 import * as bcrypt from 'bcrypt';
 import { PrismaService } from 'src/prisma/prisma.service';
-import { handleError, LogService, UploadService } from 'src/utils';
+import { handleError, logger, LogService, UploadService } from 'src/utils';
 import { CreateUserDto, UpdateUserDto } from './dto';
+import * as fs from 'fs';
+import * as XLSX from 'xlsx';
+
+interface XlsxUserData {
+  name: string;
+  email: string;
+  sejak_lulus_s1?: string;
+  sejak_lulus_s2?: string;
+  pddikti_s1?: string;
+  pddikti_s2?: string;
+  linkedin?: string;
+  pakta_integritas?: string;
+}
+
+interface ProcessResult {
+  totalRows: number;
+  updatedUsers: number;
+  createdUsers: number;
+  errors: string[];
+  skippedRows: number;
+}
 
 @Injectable()
 export class UsersService {
@@ -290,7 +311,6 @@ export class UsersService {
     });
   }
 
-
   // async findUsername(username: string) {
   //   const user = await this.prisma.user.findUnique({
   //     where: {
@@ -336,7 +356,6 @@ export class UsersService {
     image?: Express.Multer.File,
     logs?: any,
   ) {
-    // console.log('data: ', data);
     let imageUrl: string | null = null;
 
     if (image) imageUrl = this.uploadService.getImgUrl(image);
@@ -636,5 +655,329 @@ export class UsersService {
     });
 
     return transaction;
+  }
+
+  //xlsx
+  async processUsersXlsx(filePath: string): Promise<ProcessResult> {
+    try {
+      // Read XLSX file
+      const workbook = XLSX.readFile(filePath);
+      const sheetName = workbook.SheetNames[0];
+
+      if (!sheetName) {
+        throw new BadRequestException('No sheets found in XLSX file');
+      }
+
+      const worksheet = workbook.Sheets[sheetName];
+      const jsonData: any[] = XLSX.utils.sheet_to_json(worksheet, {
+        defval: '', // Default value for empty cells
+        blankrows: false // Skip completely blank rows
+      });
+
+      // Clean up uploaded file
+      fs.unlinkSync(filePath);
+
+      if (jsonData.length === 0) {
+        throw new BadRequestException('XLSX file is empty');
+      }
+
+      const users: XlsxUserData[] = [];
+      const errors: string[] = [];
+      let totalValidRows = 0;
+
+      // Process each row dengan handling data kosong
+      jsonData.forEach((row, index) => {
+        const rowNumber = index + 2; // +2 karena index 0 + header row
+
+        // Skip completely empty rows
+        const hasAnyData = Object.values(row).some(value =>
+          value && String(value).trim() !== ''
+        );
+
+        if (!hasAnyData) {
+          return; // Skip empty row silently
+        }
+
+        totalValidRows++;
+
+        // Validate required fields
+        const validationError = this.validateAndCleanRow(row, rowNumber);
+        if (validationError) {
+          errors.push(validationError);
+          return;
+        }
+
+        const userData = this.mapRowToUserData(row);
+        if (userData) {
+          users.push(userData);
+        }
+      });
+
+      logger.info(`Total rows processed: ${totalValidRows}, Valid users: ${users.length}`);
+
+      if (users.length === 0) {
+        throw new BadRequestException('No valid users found in XLSX file');
+      }
+
+      const result = await this.bulkUpsertUsers(users, errors);
+
+      return {
+        totalRows: totalValidRows,
+        skippedRows: errors.length,
+        ...result,
+        errors,
+      };
+
+    } catch (error) {
+      if (fs.existsSync(filePath)) {
+        fs.unlinkSync(filePath);
+      }
+      throw error;
+    }
+  }
+
+  private validateAndCleanRow(row: any, rowNumber: number): string | null {
+    const email = this.getColumnValue(row, ['Email', 'email', 'EMAIL']);
+    const name = this.getColumnValue(row, ['Nama', 'nama', 'Name', 'name']);
+
+    // Check for required fields
+    if (!email || email.trim() === '') {
+      return `Row ${rowNumber}: Email is required but empty`;
+    }
+
+    if (!name || name.trim() === '') {
+      return `Row ${rowNumber}: Name is required but empty`;
+    }
+
+    // Validate email format
+    const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+    if (!emailRegex.test(email.trim())) {
+      return `Row ${rowNumber}: Invalid email format (${email})`;
+    }
+
+    return null;
+  }
+
+  private mapRowToUserData(row: any): XlsxUserData | null {
+    try {
+      const userData: XlsxUserData = {
+        name: this.getColumnValue(row, ['Nama', 'nama', 'Name', 'name']),
+        email: this.getColumnValue(row, ['Email', 'email', 'EMAIL']),
+        sejak_lulus_s1: this.getColumnValue(row, [
+          'Sejak Lulus S1/D4/D3 Tahun & Bulan) Per April 2025',
+          'Sejak Lulus S1',
+          'lulus_s1',
+          'tahun_lulus_s1'
+        ]),
+        sejak_lulus_s2: this.getColumnValue(row, [
+          'Sejak Lulus S2 (Tahun & Bulan) Per April 2025 (Jika Ada)',
+          'Sejak Lulus S2',
+          'lulus_s2',
+          'tahun_lulus_s2'
+        ]),
+        pddikti_s1: this.getColumnValue(row, [
+          'PDDikti S1/D4/D3',
+          'PDDikti S1',
+          'pddikti_s1',
+          'pendidikan_s1'
+        ]),
+        pddikti_s2: this.getColumnValue(row, [
+          'PDDikti S2',
+          'pddikti_s2',
+          'pendidikan_s2'
+        ]),
+        linkedin: this.getColumnValue(row, [
+          'LinkedIn',
+          'linkedin',
+          'LinkedIn Profile'
+        ]),
+        pakta_integritas: this.getColumnValue(row, [
+          'Pakta Integritas',
+          'pakta_integritas',
+          'integrity_pact'
+        ])
+      };
+
+      return userData;
+    } catch (error) {
+      return null;
+    }
+  }
+
+  private getColumnValue(row: any, possibleKeys: string[]): string | null {
+    for (const key of possibleKeys) {
+      const value = row[key];
+      if (value !== undefined && value !== null && value !== '') {
+        const stringValue = String(value).trim();
+        if (stringValue !== '' && stringValue !== '-' && stringValue !== 'N/A') {
+          return stringValue;
+        }
+      }
+    }
+    return null;
+  }
+
+  private async bulkUpsertUsers(
+    users: XlsxUserData[],
+    errors: string[],
+  ): Promise<{ updatedUsers: number; createdUsers: number; errors: string[] }> {
+    let updatedUsers = 0;
+    let createdUsers = 0;
+
+    for (const userData of users) {
+      try {
+        if (!userData.email || !userData.name) {
+          errors.push(`Skipped user: Missing email or name`);
+          continue;
+        }
+
+        // Transaction hanya untuk user creation/update (cepat)
+        const userResult = await this.prisma.$transaction(async (prisma) => {
+          const existingUser = await prisma.user.findUnique({
+            where: { email: userData.email },
+            select: { id: true }
+          });
+
+          if (existingUser) {
+            const user = await prisma.user.update({
+              where: { email: userData.email },
+              data: {
+                name: userData.name,
+                updated_at: new Date(),
+              }
+            });
+            return { isNewUser: false, user };
+          } else {
+            const user = await prisma.user.create({
+              data: {
+                email: userData.email,
+                name: userData.name,
+                password: await bcrypt.hash("fixhub123", 10),
+                created_at: new Date(),
+                updated_at: new Date(),
+              }
+            });
+            return { isNewUser: true, user };
+          }
+        });
+
+        // Handle details OUTSIDE transaction (tidak critical jika gagal)
+        try {
+          if (userResult.isNewUser) {
+            await this.safeCreateUserDetails(userResult.user.id, userData);
+          } else {
+            await this.safeUpsertUserDetails(userResult.user.id, userData);
+          }
+        } catch (detailError) {
+          logger.error(`Error processing details for user ${userData.email}:`, detailError);
+          // errors.push(`Failed to process details for ${userData.email}: ${detailError.message}`);
+        }
+
+        if (userResult.isNewUser) {
+          createdUsers++;
+        } else {
+          updatedUsers++;
+        }
+
+      } catch (error) {
+        logger.error(`Error processing user ${userData.email}:`, error);
+        errors.push(`Failed to process user ${userData.email}: ${error.message}`);
+      }
+    }
+
+    return { updatedUsers, createdUsers, errors };
+  }
+
+  private async safeCreateUserDetails(userId: number, userData: XlsxUserData) {
+    const prisma = this.prisma;
+    const detailsToCreate = this.prepareUserDetailsData(userId, userData);
+
+    if (detailsToCreate.length > 0) {
+      try {
+        await prisma.users_Detail.createMany({
+          data: detailsToCreate,
+          skipDuplicates: true
+        });
+        logger.info(`Created ${detailsToCreate.length} user details for user ${userId}`);
+      } catch (error) {
+        logger.error(`Error creating user details for user ${userId}:`, error);
+        // Fallback: create one by one
+        for (const detail of detailsToCreate) {
+          try {
+            await prisma.users_Detail.create({ data: detail });
+          } catch (individualError) {
+            logger.error(`Failed to create detail ${detail.key}:`, individualError);
+          }
+        }
+      }
+    }
+  }
+
+  private async safeUpsertUserDetails(userId: number, userData: XlsxUserData) {
+    const prisma = this.prisma;
+    const detailsToUpsert = [
+      { key: 'sejak_lulus_s1', value: userData.sejak_lulus_s1 },
+      { key: 'sejak_lulus_s2', value: userData.sejak_lulus_s2 },
+      { key: 'pddikti_s1', value: userData.pddikti_s1 },
+      { key: 'pddikti_s2', value: userData.pddikti_s2 },
+      { key: 'linkedin', value: userData.linkedin },
+      { key: 'pakta_integritas', value: userData.pakta_integritas },
+    ];
+
+    for (const detail of detailsToUpsert) {
+      if (detail.value && detail.value.trim() !== '') {
+        try {
+          await prisma.users_Detail.upsert({
+            where: {
+              userId_key: {
+                userId: userId,
+                key: detail.key
+              }
+            },
+            update: {
+              value: detail.value.trim(),
+              updatedAt: new Date(),
+            },
+            create: {
+              userId: userId,
+              key: detail.key,
+              value: detail.value.trim(),
+              createdAt: new Date(),
+              updatedAt: new Date(),
+            }
+          });
+        } catch (error) {
+          console.error(`Failed to upsert detail ${detail.key}:`, error);
+        }
+      }
+    }
+  }
+
+  private prepareUserDetailsData(userId: number, userData: XlsxUserData) {
+    const details = [];
+
+    const fieldMapping = {
+      'sejak_lulus_s1': userData.sejak_lulus_s1,
+      'sejak_lulus_s2': userData.sejak_lulus_s2,
+      'pddikti_s1': userData.pddikti_s1,
+      'pddikti_s2': userData.pddikti_s2,
+      'linkedin': userData.linkedin,
+      'pakta_integritas': userData.pakta_integritas,
+    };
+
+    Object.entries(fieldMapping).forEach(([key, value]) => {
+      if (value && value.trim() !== '' && value !== '-' && value !== 'N/A') {
+        details.push({
+          userId: userId,
+          key: key,
+          value: value.trim(),
+          createdAt: new Date(),
+          updatedAt: new Date(),
+        });
+      }
+    });
+
+    logger.info(`Prepared ${details.length} details for user ${userId}:`, details.map(d => d.key));
+    return details;
   }
 }
