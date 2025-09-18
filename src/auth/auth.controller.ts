@@ -90,19 +90,21 @@ export class AuthController {
     const token = authorization.split(' ')[1];
 
     try {
-      const data = await this.authService.checkToken(token);
+      const result = await this.authService.checkToken(token);
 
-      if (data.valid) {
+      if (result.valid) {
         return {
           statusCode: 200,
           message: 'Token is valid',
-          data,
+          data: result,
         };
       }
 
+      // Return 401 untuk invalid token
       return {
         statusCode: 401,
-        message: 'Token is invalid',
+        message: result.message || 'Token is invalid',
+        data: { valid: false }
       };
     } catch (error) {
       throw new BadRequestException(error.message);
