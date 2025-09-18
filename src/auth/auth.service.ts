@@ -323,10 +323,29 @@ export class AuthService {
       const payload = await this.jwtService.verifyAsync(token, {
         secret: process.env.JWT_SECRET,
       });
-      payload.valid = true;
-      return payload;
-    } catch (e) {
-      return e.message;
+      const user = await this.prisma.user.findUnique({
+        where: { id: payload.user_id },
+        select: { id: true, email: true, isActive: true }
+      });
+
+      if (!user || !user.isActive) {
+        return { valid: false, message: 'User not found or inactive' };
+      }
+
+      return {
+        valid: true,
+        user: {
+          id: user.id,
+          email: user.email
+        },
+        payload
+      };
+    } catch (error) {
+      return {
+        valid: false,
+        message: error.message || 'Invalid token'
+      };
     }
   }
+
 }
