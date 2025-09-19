@@ -374,27 +374,26 @@ export class SchedulerService {
 
     const updatePromises = users.map(async (user) => {
       try {
-        // Calculate total load for user
         const totalLoad = await this.projectUsersService.calculateTotalLoadUser(user.id);
-
-        // Calculate new availability based on total load
         const newAvailability = this.calculateAvailabilityFromLoad(totalLoad);
 
+        // Handle null values explicitly
+        const currentAvailability = user.availability ?? 0;
+
         // Only update if availability changed
-        if (newAvailability !== user.availability) {
+        if (newAvailability !== currentAvailability) {
           await this.prisma.user.update({
             where: { id: user.id },
             data: { availability: newAvailability },
           });
 
           loggerRotate.info(
-            `Updated user availability: ${user.name} (ID: ${user.id}) - Load: ${totalLoad}, Availability: ${user.availability} -> ${newAvailability}`
+            `Updated user availability: ${user.name} (ID: ${user.id}) - Load: ${totalLoad}, Availability: ${currentAvailability} -> ${newAvailability}`
           );
           updated++;
         } else {
           skipped++;
         }
-
       } catch (error) {
         loggerRotate.error({
           message: `Error updating availability for user ${user.id}`,
