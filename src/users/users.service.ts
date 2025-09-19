@@ -582,19 +582,19 @@ export class UsersService {
     const prisma = this.prisma;
 
     const transaction = await prisma.$transaction(async (tx) => {
-      // const user = await tx.user.delete({
-      //   where: {
-      //     id: id,
-      //   },
-      // });
-      const user = await tx.user.update({
+      const user = await tx.user.delete({
         where: {
           id: id,
         },
-        data: {
-          deleted_at: new Date(),
-        },
       });
+      // const user = await tx.user.update({
+      //   where: {
+      //     id: id,
+      //   },
+      //   data: {
+      //     deleted_at: new Date(),
+      //   },
+      // });
 
       await tx.jWTToken.deleteMany({
         where: {
