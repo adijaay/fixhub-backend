@@ -374,8 +374,8 @@ export class SchedulerService {
 
     const updatePromises = users.map(async (user) => {
       try {
-        const totalLoad = await this.projectUsersService.calculateTotalLoadUser(user.id);
-        const newAvailability = this.calculateAvailabilityFromLoad(totalLoad);
+        // GUNAKAN method service yang sudah benar, bukan calculateTotalLoadUser + calculateAvailabilityFromLoad
+        const newAvailability = await this.projectUsersService.calculateTotalLoadUserPersentase(user.id);
 
         // Handle null values explicitly
         const currentAvailability = user.availability ?? 0;
@@ -388,7 +388,7 @@ export class SchedulerService {
           });
 
           loggerRotate.info(
-            `Updated user availability: ${user.name} (ID: ${user.id}) - Load: ${totalLoad}, Availability: ${currentAvailability} -> ${newAvailability}`
+            `Updated user availability: ${user.name} (ID: ${user.id}) - Availability: ${currentAvailability} -> ${newAvailability}`
           );
           updated++;
         } else {
@@ -404,11 +404,6 @@ export class SchedulerService {
 
     await Promise.all(updatePromises);
     return { updated, skipped };
-  }
-
-  private calculateAvailabilityFromLoad(totalLoad: number): number {
-    const availability = Math.max(0, 100 - Math.round(totalLoad / 20));
-    return availability;
   }
 
   // Optional: Hourly check untuk user dengan perubahan recent
