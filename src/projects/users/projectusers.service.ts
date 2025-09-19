@@ -264,7 +264,7 @@ export class UsersProjectService {
 
     return results;
   }
-  
+
   async smartUpdateProjectUsers(projectId: number, newUserAssignments: ProjectUsersDTO[], logs?: any) {
     const prisma = this.prisma;
     const results = [];
@@ -288,16 +288,14 @@ export class UsersProjectService {
           }
         });
 
-        // Update availability untuk users yang di-remove
-        await Promise.all(
-          usersToRemove.map(async (userId) => {
-            const availUser = await this.calculateTotalLoadUserPersentase(userId);
-            return tx.user.update({
-              where: { id: userId },
-              data: { availability: availUser }
-            });
-          })
-        );
+        // Update availability untuk users yang di-remove (dengan tx context)
+        for (const userId of usersToRemove) {
+          const availUser = await this.calculateTotalLoadUserPersentase(userId, tx);
+          await tx.user.update({
+            where: { id: userId },
+            data: { availability: availUser }
+          });
+        }
       }
 
       // 3. UPSERT untuk semua assignments di input
@@ -306,6 +304,7 @@ export class UsersProjectService {
         const user = await tx.user.findUnique({
           where: { id: entry.userId }
         });
+
         if (!user) {
           throw new NotFoundException(`User with ID ${entry.userId} not found`);
         }
@@ -317,6 +316,7 @@ export class UsersProjectService {
           role: entry.role,
         });
 
+        console.log('calcWeight: ', calcWeight);
         entry.weight = calcWeight;
 
         // UPSERT: Create new atau update existing
@@ -335,8 +335,8 @@ export class UsersProjectService {
           }
         });
 
-        // Update user availability
-        const availUser = await this.calculateTotalLoadUserPersentase(entry.userId);
+        // Update user availability (dengan tx context)
+        const availUser = await this.calculateTotalLoadUserPersentase(entry.userId, tx);
         await tx.user.update({
           where: { id: entry.userId },
           data: { availability: availUser },
@@ -352,6 +352,25 @@ export class UsersProjectService {
 
     return results;
   }
+
+  async calculateTotalLoadUser(userId: number, tx?: any) {
+    const prismaClient = tx || this.prisma;
+
+    const projectUsers = await prismaClient.projectUser.findMany({
+      where: { userId },
+      select: {
+        weight: true,
+      },
+    });
+
+    return projectUsers.reduce((total, user) => total + user.weight, 0);
+  }
+
+  async calculateTotalLoadUserPersentase(userId: number, tx?: any) {
+    const totalLoad = await this.calculateTotalLoadUser(userId, tx);
+    return (totalLoad / 20) * 100;
+  }
+
 
   async calculateWeightPerson(data: DataPerson) {
     const { projectId, role } = data;
@@ -451,21 +470,5 @@ export class UsersProjectService {
     }
 
     return weight * projectLoad;
-  }
-
-  async calculateTotalLoadUser(userId: number) {
-    const projectUsers = await this.prisma.projectUser.findMany({
-      where: { userId },
-      select: {
-        weight: true,
-      },
-    });
-
-    return projectUsers.reduce((total, user) => total + user.weight, 0);
-  }
-
-  async calculateTotalLoadUserPersentase(userId: number) {
-    const totalLoad = await this.calculateTotalLoadUser(userId);
-    return (totalLoad / 20) * 100;
   }
 }

@@ -60,7 +60,6 @@ type LoadProject = {
   frequency: string;
 };
 
-
 @Injectable()
 export class ProjectsService {
   constructor(
