@@ -6,5 +6,6 @@ import { UsersProjectService } from './projectusers.service';
 @Module({
   controllers: [UsersController],
   providers: [UsersProjectService, LogService],
+  exports: [UsersProjectService],
 })
 export class UsersModule { }

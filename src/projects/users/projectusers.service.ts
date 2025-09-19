@@ -264,6 +264,7 @@ export class UsersProjectService {
 
     return results;
   }
+  
   async smartUpdateProjectUsers(projectId: number, newUserAssignments: ProjectUsersDTO[], logs?: any) {
     const prisma = this.prisma;
     const results = [];

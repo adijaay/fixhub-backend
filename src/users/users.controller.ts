@@ -570,13 +570,19 @@ export class UsersController {
       }),
     )
     file: Express.Multer.File,
+    @Request() req,
   ) {
     if (!file) {
       throw new BadRequestException('Please upload an XLSX file');
     }
+    const currentUserId = req.user.user_id;
+
+    const log = {
+      userId: currentUserId,
+    };
 
     try {
-      const result = await this.usersService.processUsersXlsx(file.path);
+      const result = await this.usersService.processUsersXlsx(file.path, log);
       return {
         message: 'XLSX processed successfully',
         filename: file.originalname,
