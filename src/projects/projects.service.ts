@@ -23,6 +23,7 @@ const typeOutputWeights: Record<string, number> = {
 const phaseWeights: Record<string, number> = {
   'Solution_Design_(Presales)_EA': 0.2,
   'Solution_Design_(Presales)_GA': 1,
+  Solution_Service_Delivery: 0.2,
   PoC: 0.2,
   Delivery: 0.2,
   Operational_Maintenance: 1,

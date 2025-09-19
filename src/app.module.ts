@@ -29,6 +29,7 @@ import { ChangeModuleModule } from './changes2/change_module.module';
 import { ChangeRequestModule } from './change_request/change_request.module';
 import { RoomsModule } from './rooms/rooms.module';
 import { WhatsappModule } from './whatsapp/whatsapp.module';
+import { UserAvailabilityModule } from './user-availability/user-availability.module';
 
 @Module({
   imports: [
@@ -61,6 +62,7 @@ import { WhatsappModule } from './whatsapp/whatsapp.module';
     ChangeRequestModule,
     RoomsModule,
     WhatsappModule,
+    UserAvailabilityModule,
     // ServeStaticModule.forRoot({
     //   rootPath: join(__dirname, '..', '..', 'public'),
     //   serveRoot: '/files/',

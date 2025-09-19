@@ -658,7 +658,7 @@ export class UsersService {
   }
 
   //xlsx
-  async processUsersXlsx(filePath: string): Promise<ProcessResult> {
+  async processUsersXlsx(filePath: string, logs?: any): Promise<ProcessResult> {
     try {
       // Read XLSX file
       const workbook = XLSX.readFile(filePath);
@@ -671,7 +671,8 @@ export class UsersService {
       const worksheet = workbook.Sheets[sheetName];
       const jsonData: any[] = XLSX.utils.sheet_to_json(worksheet, {
         defval: '', // Default value for empty cells
-        blankrows: false // Skip completely blank rows
+        blankrows: false, // Skip completely blank rows
+        range: 2 // Mulai dari row 3 (0-indexed, jadi 2 = row ke-3)
       });
 
       // Clean up uploaded file
@@ -720,6 +721,14 @@ export class UsersService {
       }
 
       const result = await this.bulkUpsertUsers(users, errors);
+
+      if (logs) {
+        await this.logService.createLog(
+          "upload xlsx",
+          result,
+          logs.userId,
+        );
+      }
 
       return {
         totalRows: totalValidRows,
