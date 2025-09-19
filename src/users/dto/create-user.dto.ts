@@ -74,4 +74,14 @@ export class CreateUserDto {
   @IsString()
   @IsEnum(Levels, { message: 'levels must be one of the following: Junior, Junior-MiddleExp, Junior-SeniorExp, Middle, Middle-JuniorExp, Middle-SeniorExp, Senior, Senior-JuniorExp, Senior-MiddleExp' })
   levels?: string;
+
+  @IsBoolean()
+  @IsOptional()
+  @Transform(({ value }) => {
+    if (typeof value === 'string') {
+      return value.toLowerCase() === 'true';
+    }
+    return Boolean(value);
+  })
+  isManualAvail?: boolean;
 }

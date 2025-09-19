@@ -5,6 +5,7 @@ import { handleError, logger, LogService, UploadService } from 'src/utils';
 import { CreateUserDto, UpdateUserDto } from './dto';
 import * as fs from 'fs';
 import * as XLSX from 'xlsx';
+import { UsersProjectService } from 'src/projects/users/projectusers.service';
 
 interface XlsxUserData {
   name: string;
@@ -232,6 +233,7 @@ export class UsersService {
             levels: data.levels || null,
             isActive: data.isActive || false,
             availability: data.availability || null,
+            isManualAvail: data.isManualAvail || false
           },
         });
 
@@ -434,6 +436,11 @@ export class UsersService {
     }
 
     if (data.password) delete data.password;
+
+    if (data.isManualAvail == false) {
+      const availUser = await this.calculateTotalLoadUserPersentase(id);
+      data.availability = availUser;
+    }
 
     const updatedData = {
       ...data,
@@ -987,5 +994,21 @@ export class UsersService {
 
     logger.info(`Prepared ${details.length} details for user ${userId}:`, details.map(d => d.key));
     return details;
+  }
+
+  async calculateTotalLoadUser(userId: number) {
+    const projectUsers = await this.prisma.projectUser.findMany({
+      where: { userId },
+      select: {
+        weight: true,
+      },
+    });
+
+    return projectUsers.reduce((total, user) => total + user.weight, 0);
+  }
+
+  async calculateTotalLoadUserPersentase(userId: number) {
+    const totalLoad = await this.calculateTotalLoadUser(userId);
+    return (totalLoad / 20) * 100;
   }
 }
