@@ -5,7 +5,7 @@ export const ModulesConstant = [
   'computers',
   'documents',
   'licenses',
-  // 'changes',
+  'changes',
   // 'incident',
   // 'problem',
   // 'service_desk',
