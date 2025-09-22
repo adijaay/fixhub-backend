@@ -50,4 +50,5 @@ export const Table = {
   userDetails: 'user_details',
   projectUser: 'project_user',
   products: 'products',
+  projectDetails: 'project_details',
 };

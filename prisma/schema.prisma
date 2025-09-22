@@ -216,11 +216,12 @@ model Project {
   created_at     DateTime  @default(now())
   updated_at     DateTime? @updatedAt
 
-  ProjectUser    ProjectUser[]
-  ProjectProduct ProjectProduct[]
-  ProjectDocs    ProjectDocs[]
-  ProjectHistory ProjectHistory[]
-  ProjectDetails ProjectDetails[]
+  ProjectUser        ProjectUser[]
+  ProjectProduct     ProjectProduct[]
+  ProjectDocs        ProjectDocs[]
+  ProjectHistory     ProjectHistory[]
+  ProjectDetails     ProjectDetails[]
+  ProjectDetailsDocs ProjectDetailsDocs[]
 
   @@map("projects")
 }
@@ -250,6 +251,20 @@ model ProjectHistory {
   project Project @relation(fields: [projectId], references: [id], onDelete: Cascade)
 
   @@map("project_history")
+}
+
+model ProjectDetailsDocs {
+  id         Int      @id @default(autoincrement())
+  projectId  Int
+  documentId Int
+  phase      String
+  created_at DateTime @default(now())
+
+  project  Project   @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  document Documents @relation(fields: [documentId], references: [id], onDelete: Cascade)
+
+  @@unique([projectId, documentId, phase])
+  @@map("project_details_docs")
 }
 
 model ProjectDetails {
@@ -491,6 +506,7 @@ model Documents {
   ATS_DocsRelated            ATS_DocsRelated[]
   CRMS_DocsRelated           CRMS_DocsRelated[]
   ProjectDocs                ProjectDocs[]
+  ProjectDetailsDocs         ProjectDetailsDocs[]
 
   @@map("documents")
 }
