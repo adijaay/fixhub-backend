@@ -174,9 +174,6 @@ export class AuthService {
       await this.prisma.jWTToken.deleteMany({
         where: {
           userId: user.id,
-          validUntil: {
-            gt: new Date(), // Hanya hapus token yang belum expired
-          },
         },
       });
 
