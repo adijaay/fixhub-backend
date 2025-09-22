@@ -249,7 +249,8 @@ export class ProjectsService {
             include: {
               document: true,
             },
-          }
+          },
+          ProjectHistory: true
         },
       });
 
@@ -380,7 +381,8 @@ export class ProjectsService {
           include: {
             document: true,
           },
-        }
+        },
+        ProjectHistory: true
       },
     });
 
@@ -558,7 +560,8 @@ export class ProjectsService {
             include: {
               document: true,
             },
-          }
+          },
+          ProjectHistory: true
         },
       });
       return project;
