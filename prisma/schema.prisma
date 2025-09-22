@@ -213,6 +213,20 @@ model Project {
   frequency      String?
   load           Float?
   status         String?
+  solution_start DateTime?
+  solution_end   DateTime?
+  remarks        String?
+  mou_date       DateTime?
+  mou_number     String?
+  poc_start      DateTime?
+  poc_end        DateTime?
+  kickoff        DateTime?
+  final_uat      DateTime?
+  go_live        DateTime?
+  baso_date      DateTime?
+  baso_number    String?
+  bast_date      DateTime?
+  bast_number    String?
   created_at     DateTime  @default(now())
   updated_at     DateTime? @updatedAt
 
