@@ -13,7 +13,7 @@ import { UploadConstantKey } from 'src/constants/upload.constant';
 import { BulkCreateProjectDetailsDto } from './dto/create-bulk.dto';
 import { BulkUpdateProjectDetailsDto, BulkUpsertProjectDetailsDto } from './dto/update-bulk.dto';
 
-@Controller('details')
+@Controller('projects/details')
 export class DetailsController {
   constructor(
     private readonly detailsService: DetailsService,
