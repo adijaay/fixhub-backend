@@ -442,10 +442,10 @@ export class ProjectsService {
       }
 
       if (data.deletedDocIds?.length) {
-        await tx.aTS_DocsRelated.deleteMany({
+        await tx.projectDocs.deleteMany({
           where: {
             id: { in: data.deletedDocIds },
-            atsId: id,
+            projectId: id,
           },
         });
       }
@@ -509,8 +509,6 @@ export class ProjectsService {
       }
 
       await this.calculateWeightPersonPerProject(id);
-
-
 
       // Tambah dokumen baru
       if (documents && documents.length > 0) {
