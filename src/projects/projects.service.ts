@@ -441,6 +441,19 @@ export class ProjectsService {
         data.load = load.totalPerProject;
       }
 
+      if (data.deletedDocIds?.length) {
+        await tx.aTS_DocsRelated.deleteMany({
+          where: {
+            id: { in: data.deletedDocIds },
+            atsId: id,
+          },
+        });
+      }
+
+      if (data.deletedDocIds) {
+        delete data.deletedDocIds
+      }
+
       const result = await tx.project.update({
         where: {
           id,
@@ -497,14 +510,7 @@ export class ProjectsService {
 
       await this.calculateWeightPersonPerProject(id);
 
-      if (data.deletedDocIds?.length) {
-        await tx.aTS_DocsRelated.deleteMany({
-          where: {
-            id: { in: data.deletedDocIds },
-            atsId: id,
-          },
-        });
-      }
+
 
       // Tambah dokumen baru
       if (documents && documents.length > 0) {
