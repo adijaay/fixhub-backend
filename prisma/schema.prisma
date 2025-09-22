@@ -199,38 +199,73 @@ model PermissionsPerUser {
 }
 
 model Project {
-  id           Int       @id @default(autoincrement())
-  name         String
-  desc         String?   @db.Text
-  start_date   DateTime?
-  end_date     DateTime?
-  value        Float?
-  account_type String?
-  type_output  String?
-  phase        String?
-  risk         String?
-  frequency    String?
-  load         Float?
-  created_at   DateTime  @default(now())
-  updated_at   DateTime? @updatedAt
+  id             Int       @id @default(autoincrement())
+  project_number String?   @unique
+  name           String
+  desc           String?   @db.Text
+  start_date     DateTime?
+  end_date       DateTime?
+  value          Float?
+  account_type   String?
+  type_output    String?
+  phase          String?
+  risk           String?
+  frequency      String?
+  load           Float?
+  status         String?
+  created_at     DateTime  @default(now())
+  updated_at     DateTime? @updatedAt
 
-  assets         ProjectAsset[]
   ProjectUser    ProjectUser[]
   ProjectProduct ProjectProduct[]
+  ProjectDocs    ProjectDocs[]
+  ProjectHistory ProjectHistory[]
+  ProjectDetails ProjectDetails[]
 
   @@map("projects")
 }
 
-model ProjectAsset {
-  id        Int @id @default(autoincrement())
-  projectId Int
-  assetId   Int
+model ProjectDocs {
+  id         Int      @id @default(autoincrement())
+  projectId  Int
+  documentId Int
+  created_at DateTime @default(now())
+
+  project  Project   @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  document Documents @relation(fields: [documentId], references: [id], onDelete: Cascade)
+
+  @@unique([projectId, documentId])
+  @@map("project_docs")
+}
+
+model ProjectHistory {
+  id         Int       @id @default(autoincrement())
+  projectId  Int
+  value      Json?
+  phase      String?
+  status     String?
+  created_at DateTime  @default(now())
+  updated_at DateTime? @updatedAt
 
   project Project @relation(fields: [projectId], references: [id], onDelete: Cascade)
-  asset   Asset   @relation(fields: [assetId], references: [id], onDelete: Cascade)
 
-  @@unique([projectId, assetId])
-  @@map("project_assets")
+  @@map("project_history")
+}
+
+model ProjectDetails {
+  id         Int       @id @default(autoincrement())
+  projectId  Int
+  phase      String
+  key        String
+  value      String    @db.Text
+  created_at DateTime  @default(now())
+  updated_at DateTime? @updatedAt
+
+  project Project @relation(fields: [projectId], references: [id], onDelete: Cascade)
+
+  @@unique([projectId, phase, key])
+  @@index([projectId, phase])
+  @@map("project_details")
 }
 
 model ProjectUser {
@@ -295,7 +330,6 @@ model Asset {
   updated_at DateTime? @updatedAt
 
   owner                    MD_Owner?                  @relation(fields: [owner_id], references: [id])
-  Projects                 ProjectAsset[]
   Licenses                 Licenses[]
   Documents                Documents[]
   Documents_AssociatedItem Documents_AssociatedItem[]
@@ -370,6 +404,7 @@ model ATS_DocsRelated {
   document Documents @relation(fields: [docId], references: [id], onDelete: Cascade)
   ats      ATS       @relation(fields: [atsId], references: [id], onDelete: Cascade)
 
+  @@unique([atsId, docId])
   @@map("ats_docs_related")
 }
 
@@ -455,6 +490,7 @@ model Documents {
   Standar_Policy_DocsRelated Standar_Policy_DocsRelated[]
   ATS_DocsRelated            ATS_DocsRelated[]
   CRMS_DocsRelated           CRMS_DocsRelated[]
+  ProjectDocs                ProjectDocs[]
 
   @@map("documents")
 }
@@ -668,6 +704,7 @@ model Announcement_DocsRelated {
   announcement Announcement @relation(fields: [announcement_id], references: [id], onDelete: Cascade)
   detail       Documents    @relation(fields: [document_id], references: [id], onDelete: Cascade)
 
+  @@unique([announcement_id, document_id])
   @@map("announcement_docs_related")
 }
 
@@ -841,6 +878,7 @@ model Knowledge_DocsRelated {
   document       Documents     @relation(fields: [documentsId], references: [id], onDelete: Cascade)
   knowledge_base KnowledgeBase @relation(fields: [knowledgeBaseId], references: [id], onDelete: Cascade)
 
+  @@unique([documentsId, knowledgeBaseId])
   @@map("knowledge_docs_related")
 }
 
@@ -872,6 +910,7 @@ model Standar_Policy_DocsRelated {
   document         Documents       @relation(fields: [documentsId], references: [id], onDelete: Cascade)
   standards_policy Standard_Policy @relation(fields: [standardsPoliciesId], references: [id], onDelete: Cascade)
 
+  @@unique([documentsId, standardsPoliciesId])
   @@map("standards_policies_docs_related")
 }
 
@@ -924,6 +963,7 @@ model CRMS_DocsRelated {
   changeRequest Change_Request @relation(fields: [changeRequestId], references: [id], onDelete: Cascade)
   document      Documents      @relation(fields: [documentId], references: [id], onDelete: Cascade)
 
+  @@unique([changeRequestId, documentId])
   @@map("crms_docs_related")
 }
 
