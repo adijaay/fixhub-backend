@@ -316,4 +316,298 @@ export class DetailsService {
 
         return transaction;
     }
+
+    async bulkCreate(dataArray: any[], documents?: Express.Multer.File[], logs?: any) {
+        const prisma = this.prisma;
+
+        // Validate all projects exist first
+        const projectIds = [...new Set(dataArray.map(item => item.projectId))];
+        const existingProjects = await prisma.project.findMany({
+            where: {
+                id: {
+                    in: projectIds
+                }
+            },
+            select: { id: true }
+        });
+
+        const existingProjectIds = new Set(existingProjects.map(p => p.id));
+        const missingProjects = projectIds.filter(id => !existingProjectIds.has(id));
+
+        if (missingProjects.length > 0) {
+            throw new BadRequestException(`Projects not found: ${missingProjects.join(', ')}`);
+        }
+
+        const transaction = await prisma.$transaction(async (tx) => {
+            try {
+                // Create upsert operations for all items
+                const upsertOperations = dataArray.map(data =>
+                    tx.projectDetails.upsert({
+                        where: {
+                            projectId_phase_key: {
+                                projectId: data.projectId,
+                                phase: data.phase,
+                                key: data.key
+                            }
+                        },
+                        update: {
+                            value: data.value,
+                            updated_at: new Date(),
+                        },
+                        create: {
+                            projectId: data.projectId,
+                            value: data.value,
+                            phase: data.phase,
+                            key: data.key,
+                        },
+                    })
+                );
+
+                // Execute all upsert operations
+                const results = await Promise.all(upsertOperations);
+
+                // Handle logs for each created/updated record
+                if (logs) {
+                    const logOperations = results.map(result =>
+                        this.logService.createLog(
+                            logs.item_type,
+                            result,
+                            logs.userId,
+                            tx,
+                        )
+                    );
+                    await Promise.all(logOperations);
+                }
+
+                // Handle documents if provided
+                if (documents && documents.length > 0) {
+                    // Group documents by result index if needed, or handle globally
+                    const documentOperations = results.map((result, index) => {
+                        // Assuming documents are distributed evenly or handle based on your logic
+                        const associatedData = dataArray[index];
+                        return this.handleDocuments(
+                            documents, // You might want to split documents per record
+                            result.id,
+                            logs?.userId,
+                            associatedData.phase,
+                            tx
+                        );
+                    });
+                    await Promise.all(documentOperations);
+                }
+
+                // Fetch full results with relations
+                const fullResults = await tx.projectDetails.findMany({
+                    where: {
+                        id: {
+                            in: results.map(r => r.id)
+                        }
+                    }
+                });
+
+                return fullResults;
+            } catch (error) {
+                handleError(error, 'Error bulk creating project details');
+            }
+        });
+
+        return transaction;
+    }
+
+    async bulkUpdate(updates: any[], documents?: Express.Multer.File[], logs?: any) {
+        const prisma = this.prisma;
+
+        // Extract IDs for validation
+        const updateIds = updates.map(item => item.id).filter(id => id);
+
+        if (updateIds.length === 0) {
+            throw new BadRequestException('At least one valid ID is required for bulk update');
+        }
+
+        // Validate all records exist
+        const existingRecords = await prisma.projectDetails.findMany({
+            where: {
+                id: { in: updateIds }
+            },
+            select: { id: true, projectId: true }
+        });
+
+        const existingIds = new Set(existingRecords.map(r => r.id));
+        const missingIds = updateIds.filter(id => !existingIds.has(id));
+
+        if (missingIds.length > 0) {
+            throw new BadRequestException(`Project Details not found: ${missingIds.join(', ')}`);
+        }
+
+        // Validate project IDs exist (untuk records yang mengubah projectId)
+        const newProjectIds = [...new Set(
+            updates
+                .filter(item => item.projectId)
+                .map(item => item.projectId)
+        )];
+
+        if (newProjectIds.length > 0) {
+            const existingProjects = await prisma.project.findMany({
+                where: { id: { in: newProjectIds } },
+                select: { id: true }
+            });
+
+            const existingProjectIds = new Set(existingProjects.map(p => p.id));
+            const missingProjects = newProjectIds.filter(id => !existingProjectIds.has(id));
+
+            if (missingProjects.length > 0) {
+                throw new BadRequestException(`Projects not found: ${missingProjects.join(', ')}`);
+            }
+        }
+
+        const transaction = await prisma.$transaction(async (tx) => {
+            try {
+                // Create update operations for each item
+                const updateOperations = updates.map(updateData => {
+                    const { id, ...dataToUpdate } = updateData;
+
+                    return tx.projectDetails.update({
+                        where: { id },
+                        data: {
+                            ...dataToUpdate,
+                            updated_at: new Date(),
+                        }
+                    });
+                });
+
+                // Execute all update operations
+                const results = await Promise.all(updateOperations);
+
+                // Handle logs for each updated record
+                if (logs) {
+                    const logOperations = results.map(result =>
+                        this.logService.createLog(
+                            logs.item_type,
+                            result,
+                            logs.userId,
+                            tx,
+                        )
+                    );
+                    await Promise.all(logOperations);
+                }
+
+                // Handle documents if provided
+                if (documents && documents.length > 0) {
+                    // Option 1: Add documents to all updated records
+                    const documentOperations = results.map((result, index) => {
+                        const associatedData = updates[index];
+                        return this.handleDocuments(
+                            documents,
+                            result.id,
+                            logs?.userId,
+                            associatedData.phase || result.phase,
+                            tx
+                        );
+                    });
+                    await Promise.all(documentOperations);
+                }
+
+                // Fetch updated results with relations
+                const fullResults = await tx.projectDetails.findMany({
+                    where: {
+                        id: { in: results.map(r => r.id) }
+                    }
+                });
+
+                return fullResults;
+            } catch (error) {
+                handleError(error, 'Error bulk updating project details');
+            }
+        });
+
+        return transaction;
+    }
+
+    async bulkUpdateOrCreate(updates: any[], documents?: Express.Multer.File[], logs?: any) {
+        const prisma = this.prisma;
+
+        const transaction = await prisma.$transaction(async (tx) => {
+            try {
+                const results = [];
+
+                // Process each item - update if ID exists, create if not
+                for (const updateData of updates) {
+                    let result;
+
+                    if (updateData.id) {
+                        // Try to update existing record
+                        try {
+                            result = await tx.projectDetails.update({
+                                where: { id: updateData.id },
+                                data: {
+                                    projectId: updateData.projectId,
+                                    value: updateData.value,
+                                    phase: updateData.phase,
+                                    key: updateData.key,
+                                    updated_at: new Date(),
+                                }
+                            });
+                        } catch (error) {
+                            // If record not found, create new one
+                            if (error.code === 'P2025') { // Record not found
+                                result = await tx.projectDetails.create({
+                                    data: {
+                                        projectId: updateData.projectId,
+                                        value: updateData.value,
+                                        phase: updateData.phase,
+                                        key: updateData.key,
+                                    }
+                                });
+                            } else {
+                                throw error;
+                            }
+                        }
+                    } else {
+                        // Create new record if no ID provided
+                        result = await tx.projectDetails.create({
+                            data: {
+                                projectId: updateData.projectId,
+                                value: updateData.value,
+                                phase: updateData.phase,
+                                key: updateData.key,
+                            }
+                        });
+                    }
+
+                    // Handle logs
+                    if (logs) {
+                        await this.logService.createLog(
+                            logs.item_type,
+                            result,
+                            logs.userId,
+                            tx,
+                        );
+                    }
+
+                    results.push(result);
+                }
+
+                // Handle documents for all results
+                if (documents && documents.length > 0) {
+                    const documentOperations = results.map((result, index) => {
+                        const associatedData = updates[index];
+                        return this.handleDocuments(
+                            documents,
+                            result.id,
+                            logs?.userId,
+                            associatedData.phase,
+                            tx
+                        );
+                    });
+                    await Promise.all(documentOperations);
+                }
+
+                return results;
+            } catch (error) {
+                handleError(error, 'Error bulk updating/creating project details');
+            }
+        });
+
+        return transaction;
+    }
 }

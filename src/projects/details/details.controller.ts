@@ -1,4 +1,4 @@
-import { BadRequestException, Body, Controller, Delete, Get, HttpCode, NotFoundException, Param, Post, Put, Query, Request, UploadedFiles, UseGuards, UseInterceptors } from '@nestjs/common';
+import { BadRequestException, Body, Controller, Delete, Get, HttpCode, NotFoundException, Param, Patch, Post, Put, Query, Request, UploadedFiles, UseGuards, UseInterceptors } from '@nestjs/common';
 import { JwtAuthGuard } from 'src/auth/jwt-auth.guard';
 import { Table } from 'src/constants';
 import { ModuleConstantKey } from 'src/constants/modules.constant';
@@ -10,6 +10,8 @@ import { CreateProjectDetailsDto } from './dto/create-projectdetails.dto';
 import { FilesInterceptor } from '@nestjs/platform-express';
 import { multerConfig } from 'multer.config';
 import { UploadConstantKey } from 'src/constants/upload.constant';
+import { BulkCreateProjectDetailsDto } from './dto/create-bulk.dto';
+import { BulkUpdateProjectDetailsDto, BulkUpsertProjectDetailsDto } from './dto/update-bulk.dto';
 
 @Controller('details')
 export class DetailsController {
@@ -168,6 +170,145 @@ export class DetailsController {
       };
     } catch (error) {
       handleError(error, 'Error updating Project Details');
+    }
+  }
+
+  @UseGuards(JwtAuthGuard)
+  @Post('bulk-store')
+  @HttpCode(201)
+  @UseInterceptors(
+    FilesInterceptor('documents', 50, { // Increased limit for bulk
+      storage: multerConfig.documentFile,
+      fileFilter: multerConfig.documentFilter,
+      limits: { fileSize: UploadConstantKey.fileSizeDocument },
+    }),
+  )
+  @Permission(ModuleConstantKey.projects, 'c')
+  async bulkCreate(
+    @Body() requestBody: BulkCreateProjectDetailsDto,
+    @Request() req,
+    @UploadedFiles() documents: Express.Multer.File[]
+  ) {
+    const currentUserId = req.user.user_id;
+
+    const log = {
+      item_type: Table.projectDetails,
+      userId: currentUserId,
+    };
+
+    try {
+      const result = await this.detailsService.bulkCreate(
+        requestBody.data,
+        documents,
+        log
+      );
+
+      return {
+        statusCode: 201,
+        message: `Successfully created ${result.length} project details`,
+        data: result,
+        summary: {
+          created: result.length,
+          documentsUploaded: documents?.length || 0
+        }
+      };
+    } catch (error) {
+      handleError(error, 'Error bulk creating Project details');
+    }
+  }
+
+  @UseGuards(JwtAuthGuard)
+  @Patch('bulk-update')
+  @HttpCode(200)
+  @UseInterceptors(
+    FilesInterceptor('documents', 50, {
+      storage: multerConfig.documentFile,
+      fileFilter: multerConfig.documentFilter,
+      limits: { fileSize: UploadConstantKey.fileSizeDocument },
+    }),
+  )
+  @Permission(ModuleConstantKey.projects, 'u') // 'u' for update permission
+  async bulkUpdate(
+    @Body() requestBody: BulkUpdateProjectDetailsDto,
+    @Request() req,
+    @UploadedFiles() documents: Express.Multer.File[]
+  ) {
+    const currentUserId = req.user.user_id;
+
+    const log = {
+      item_type: Table.projectDetails,
+      userId: currentUserId,
+    };
+
+    try {
+      const result = await this.detailsService.bulkUpdate(
+        requestBody.updates,
+        documents,
+        log
+      );
+
+      return {
+        statusCode: 200,
+        message: `Successfully updated ${result.length} project details`,
+        data: result,
+        summary: {
+          updated: result.length,
+          documentsProcessed: documents?.length || 0
+        }
+      };
+    } catch (error) {
+      handleError(error, 'Error bulk updating Project details');
+    }
+  }
+
+  @UseGuards(JwtAuthGuard)
+  @Put('bulk-upsert')
+  @HttpCode(200)
+  @UseInterceptors(
+    FilesInterceptor('documents', 50, {
+      storage: multerConfig.documentFile,
+      fileFilter: multerConfig.documentFilter,
+      limits: { fileSize: UploadConstantKey.fileSizeDocument },
+    }),
+  )
+  @Permission(ModuleConstantKey.projects, 'c')
+  @Permission(ModuleConstantKey.projects, 'u')
+  async bulkUpsert(
+    @Body() requestBody: BulkUpsertProjectDetailsDto,
+    @Request() req,
+    @UploadedFiles() documents: Express.Multer.File[]
+  ) {
+    const currentUserId = req.user.user_id;
+
+    const log = {
+      item_type: Table.projectDetails,
+      userId: currentUserId,
+    };
+
+    try {
+      const result = await this.detailsService.bulkUpdateOrCreate(
+        requestBody.updates,
+        documents,
+        log
+      );
+
+      // Count operations
+      const updatedCount = result.filter(r => requestBody.updates.some(u => u.id === r.id)).length;
+      const createdCount = result.length - updatedCount;
+
+      return {
+        statusCode: 200,
+        message: `Successfully processed ${result.length} project details`,
+        data: result,
+        summary: {
+          total: result.length,
+          updated: updatedCount,
+          created: createdCount,
+          documentsProcessed: documents?.length || 0
+        }
+      };
+    } catch (error) {
+      handleError(error, 'Error bulk upserting Project details');
     }
   }
 }
