@@ -69,7 +69,6 @@ export class AuthService {
 
     try {
       const environment = process.env.ENVIRONMENT || 'prod';
-
       const user = await this.usersService.findEmail(data.email);
 
       if (environment !== 'dev') {
@@ -169,7 +168,28 @@ export class AuthService {
       // Log successful login attempt
       await this.logSuccessfulAttempt(userIp, data.email, user.id, userAgent);
 
-      // ===== 7. GENERATE TOKEN AND PERMISSIONS =====
+      // ===== 7. SINGLE DEVICE LOGIN - INVALIDATE EXISTING TOKENS =====
+
+      // Hapus semua token yang masih valid untuk user ini (logout dari device lain)
+      await this.prisma.jWTToken.deleteMany({
+        where: {
+          userId: user.id,
+          validUntil: {
+            gt: new Date(), // Hanya hapus token yang belum expired
+          },
+        },
+      });
+
+      // Log aktivitas invalidasi token untuk keamanan
+      await this.prisma.logs.create({
+        data: {
+          item_type: 'security',
+          userId: user.id,
+          action_type: `Previous sessions invalidated - login from new device (IP: ${userIp})`,
+        },
+      });
+
+      // ===== 8. GENERATE TOKEN AND PERMISSIONS =====
 
       const { password, ...result } = user;
 
