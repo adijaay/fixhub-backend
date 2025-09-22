@@ -184,15 +184,6 @@ export class ProjectsService {
             `Assets not found: ${missingAssets.join(', ')}`,
           );
         }
-
-        const assetMappings = assets.map((asset) => ({
-          projectId: result.id,
-          assetId: asset.id,
-        }));
-
-        await tx.projectAsset.createMany({
-          data: assetMappings,
-        });
       }
 
       // New products logic
@@ -255,17 +246,6 @@ export class ProjectsService {
           id: result.id,
         },
         include: {
-          assets: {
-            include: {
-              asset: {
-                include: {
-                  Licenses: true,
-                  Documents: true,
-                  Computers: true,
-                },
-              },
-            },
-          },
           ProjectProduct: {
             include: {
               product: true,
@@ -276,31 +256,6 @@ export class ProjectsService {
 
       const cleanProject = {
         ...project,
-        assets: project.assets.map((asset) => {
-          let detail;
-
-          // Pilih hanya satu kategori yang memiliki data
-          if (asset.asset.Licenses?.length) {
-            detail = asset.asset.Licenses;
-          } else if (asset.asset.Documents?.length) {
-            detail = asset.asset.Documents;
-          } else if (asset.asset.Computers?.length) {
-            detail = asset.asset.Computers;
-          }
-
-          return {
-            ...asset,
-            asset: {
-              id: asset.asset.id,
-              name: asset.asset.name,
-              item_type: asset.asset.item_type,
-              owner_name: asset.asset.owner_name,
-              created_at: asset.asset.created_at,
-              updated_at: asset.asset.updated_at,
-              detail,
-            },
-          };
-        }),
       };
 
       return cleanProject;
@@ -331,19 +286,6 @@ export class ProjectsService {
   async findOne(id: number) {
     const project = await this.prisma.project.findUnique({
       where: { id },
-      include: {
-        assets: {
-          include: {
-            asset: {
-              include: {
-                Licenses: true,
-                Documents: true,
-                Computers: true,
-              },
-            },
-          },
-        },
-      },
     });
 
     if (!project) {
@@ -352,42 +294,11 @@ export class ProjectsService {
 
     let totalValue = 0;
 
-    const formattedAssets = project.assets.map((projectAsset) => {
-      const asset = projectAsset.asset;
-      let detail;
-
-      if (asset.Licenses?.length) {
-        detail = asset.Licenses;
-      } else if (asset.Documents?.length) {
-        detail = asset.Documents;
-      } else if (asset.Computers?.length) {
-        detail = asset.Computers;
-      }
-
-      const assetValue = detail
-        ? detail.reduce((sum, item) => sum + (item.price || 0), 0)
-        : 0;
-      totalValue += assetValue;
-
-      return {
-        ...projectAsset,
-        asset: {
-          id: asset.id,
-          name: asset.name,
-          item_type: asset.item_type,
-          owner_name: asset.owner_name,
-          created_at: asset.created_at,
-          updated_at: asset.updated_at,
-          detail,
-        },
-      };
-    });
     const total_value_with_asset = project.value + totalValue;
     return {
       ...project,
       total_value_asset: totalValue,
       total_value_with_asset,
-      assets: formattedAssets,
     };
 
   }
@@ -487,41 +398,6 @@ export class ProjectsService {
         },
       });
 
-      if (data.items) {
-        if (assetsInput && Array.isArray(assetsInput)) {
-          const assets = await tx.asset.findMany({
-            where: { id: { in: assetsInput.map((id: number) => Number(id)) } },
-            select: { id: true, item_type: true },
-          });
-
-          const foundAssetIds = assets.map((asset) => asset.id);
-          const missingAssets = assetsInput.filter(
-            (id: number) => !foundAssetIds.includes(id),
-          );
-
-          if (missingAssets.length > 0) {
-            throw new BadRequestException(
-              `Assets not found: ${missingAssets.join(', ')}`,
-            );
-          }
-
-          await tx.projectAsset.deleteMany({
-            where: {
-              projectId: id,
-            },
-          });
-
-          const assetMappings = assets.map((asset) => ({
-            projectId: result.id,
-            assetId: asset.id,
-          }));
-
-          await tx.projectAsset.createMany({
-            data: assetMappings,
-          });
-        }
-      }
-
       // Handle products update
       if (productsInput !== null) {
         if (Array.isArray(productsInput) && productsInput.length > 0) {
@@ -585,11 +461,6 @@ export class ProjectsService {
           id: result.id,
         },
         include: {
-          assets: {
-            include: {
-              asset: true,
-            },
-          },
           ProjectProduct: {
             include: {
               product: true,

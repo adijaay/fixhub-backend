@@ -752,46 +752,12 @@ export class DashboardsService {
 
     const projects = await prisma.project.findMany({
       where: filters,
-      include: {
-        assets: {
-          include: {
-            asset: {
-              include: {
-                Licenses: true,
-                Documents: true,
-                Computers: true,
-              },
-            },
-          },
-        },
-      },
     });
 
     const totalProjects = projects.length;
 
     let totalValue = 0;
     let totalValueAsset = 0;
-
-    projects.forEach((project) => {
-      totalValue += project.value || 0;
-
-      const projectAssetValue = project.assets.reduce((sum, projectAsset) => {
-        const asset = projectAsset.asset;
-        let detail = [];
-
-        if (asset.Licenses?.length) {
-          detail = asset.Licenses;
-        } else if (asset.Documents?.length) {
-          detail = asset.Documents;
-        } else if (asset.Computers?.length) {
-          detail = asset.Computers;
-        }
-
-        return sum + detail.reduce((acc, item) => acc + (item.price || 0), 0);
-      }, 0);
-
-      totalValueAsset += projectAssetValue;
-    });
 
     const totalValueWithAsset = totalValue + totalValueAsset;
 
@@ -822,19 +788,6 @@ export class DashboardsService {
     // Ambil semua proyek berdasarkan filter tahun
     const projects = await prisma.project.findMany({
       where: filters,
-      include: {
-        assets: {
-          include: {
-            asset: {
-              include: {
-                Licenses: true,
-                Documents: true,
-                Computers: true,
-              },
-            },
-          },
-        },
-      },
     });
 
     // Mengelompokkan proyek berdasarkan status_id
@@ -901,58 +854,10 @@ export class DashboardsService {
     // Ambil semua proyek dengan aset yang memiliki owner
     const projects = await prisma.project.findMany({
       where: filters,
-      include: {
-        assets: {
-          include: {
-            asset: {
-              include: {
-                Licenses: true,
-                Documents: true,
-                Computers: true,
-              },
-            },
-          },
-        },
-      },
     });
 
     // Mengelompokkan proyek berdasarkan owner
     const groupedData = projects.reduce((acc, project) => {
-      project.assets.forEach((projectAsset) => {
-        const asset = projectAsset.asset;
-        const owner = asset.owner_name || 'Unknown'; // Jika tidak ada owner, beri default "Unknown"
-
-        if (!acc[owner]) {
-          acc[owner] = {
-            owner: owner,
-            total_projects: 0,
-            total_value: 0,
-            total_value_asset: 0,
-            total_value_with_asset: 0,
-          };
-        }
-
-        acc[owner].total_projects += 1;
-        acc[owner].total_value += project.value || 0;
-
-        const projectAssetValue = (() => {
-          let detail = [];
-
-          if (asset.Licenses?.length) {
-            detail = asset.Licenses;
-          } else if (asset.Documents?.length) {
-            detail = asset.Documents;
-          } else if (asset.Computers?.length) {
-            detail = asset.Computers;
-          }
-
-          return detail.reduce((sum, item) => sum + (item.price || 0), 0);
-        })();
-
-        acc[owner].total_value_asset += projectAssetValue;
-        acc[owner].total_value_with_asset =
-          acc[owner].total_value + acc[owner].total_value_asset;
-      });
 
       return acc;
     }, {});
