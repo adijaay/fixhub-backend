@@ -37,6 +37,7 @@ export const ModulesConstant = [
   'manufacturer',
   'types',
   'categories',
+  'client'
 ];
 
 export const ModuleConstantKey = {
@@ -78,4 +79,5 @@ export const ModuleConstantKey = {
   manufacturer: 'manufacturer',
   types: 'item_types',
   categories: 'categories',
+  client: 'client',
 };
