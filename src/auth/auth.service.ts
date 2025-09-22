@@ -178,13 +178,13 @@ export class AuthService {
       });
 
       // Log aktivitas invalidasi token untuk keamanan
-      await this.prisma.logs.create({
-        data: {
-          item_type: 'security',
-          userId: user.id,
-          action_type: `Previous sessions invalidated - login from new device (IP: ${userIp})`,
-        },
-      });
+      // await this.prisma.logs.create({
+      //   data: {
+      //     item_type: 'security',
+      //     userId: user.id,
+      //     action_type: `Previous sessions invalidated - login from new device (IP: ${userIp})`,
+      //   },
+      // });
 
       // ===== 8. GENERATE TOKEN AND PERMISSIONS =====
 
