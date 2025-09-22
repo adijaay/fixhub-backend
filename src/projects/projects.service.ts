@@ -466,12 +466,12 @@ export class ProjectsService {
         data.load = data.load;
       } else {
         const dataLoad: LoadProject = {
-          value: exist.value,
-          account_type: exist.account_type,
-          type_output: exist.type_output,
-          phase: exist.phase,
-          risk: exist.risk,
-          frequency: exist.frequency,
+          value: data.value || exist.value,
+          account_type: data.account_type || exist.account_type,
+          type_output: data.type_output || exist.type_output,
+          phase: data.phase || exist.phase,
+          risk: data.risk || exist.risk,
+          frequency: data.frequency || exist.frequency,
         }
 
         const load = await this.calculateLoadProject(dataLoad);
