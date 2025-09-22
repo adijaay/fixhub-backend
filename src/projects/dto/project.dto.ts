@@ -104,4 +104,7 @@ export class ProjectDTO {
   @IsArray()
   @IsNumber({}, { each: true })
   products?: number[];
+
+  @IsString()
+  status: string;
 }

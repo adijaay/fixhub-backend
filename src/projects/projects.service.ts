@@ -514,6 +514,25 @@ export class ProjectsService {
         );
       }
 
+      //project history
+      await tx.projectHistory.create({
+        data: {
+          projectId: result.id,
+          phase: exist.phase,
+          status: exist.status,
+          value: {
+            name: exist.name,
+            description: exist.account_type,
+            frequency: exist.frequency,
+            phase: exist.phase,
+            project_number: exist.project_number,
+            risk: exist.risk,
+            type_output: exist.type_output,
+            status: exist.status,
+          } as Prisma.InputJsonValue
+        },
+      })
+
       if (logs) {
         await this.logService.updateLog(
           logs.item_id,
