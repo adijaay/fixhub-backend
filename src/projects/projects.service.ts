@@ -245,6 +245,11 @@ export class ProjectsService {
               product: true,
             },
           },
+          ProjectDocs: {
+            include: {
+              document: true,
+            },
+          }
         },
       });
 
@@ -371,6 +376,11 @@ export class ProjectsService {
             product: true,
           },
         },
+        ProjectDocs: {
+          include: {
+            document: true,
+          },
+        }
       },
     });
 
@@ -525,6 +535,11 @@ export class ProjectsService {
               product: true,
             },
           },
+          ProjectDocs: {
+            include: {
+              document: true,
+            },
+          }
         },
       });
       return project;
