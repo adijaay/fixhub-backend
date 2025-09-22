@@ -171,4 +171,34 @@ export class ProjectDTO {
 
   @IsOptional()
   project_number?: string;
+
+  @IsOptional()
+  @Transform(({ value }) => {
+    if (typeof value === 'string') {
+      try {
+        return JSON.parse(value);
+      } catch {
+        return [];
+      }
+    }
+    return value;
+  })
+  @IsArray()
+  @IsNumber({}, { each: true })
+  clientIds?: number[];
+
+  @IsOptional()
+  @Transform(({ value }) => {
+    if (typeof value === 'string') {
+      try {
+        return JSON.parse(value);
+      } catch {
+        return [];
+      }
+    }
+    return value;
+  })
+  @IsArray()
+  @IsNumber({}, { each: true })
+  vendorIds?: number[];
 }

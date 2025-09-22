@@ -143,5 +143,35 @@ export class UpdateProjectDTO {
     })
     @IsArray()
     @IsNumber({}, { each: true })
+    clientIds?: number[];
+
+    @IsOptional()
+    @Transform(({ value }) => {
+        if (typeof value === 'string') {
+            try {
+                return JSON.parse(value);
+            } catch {
+                return [];
+            }
+        }
+        return value;
+    })
+    @IsArray()
+    @IsNumber({}, { each: true })
+    vendorIds?: number[];
+
+    @IsOptional()
+    @Transform(({ value }) => {
+        if (typeof value === 'string') {
+            try {
+                return JSON.parse(value);
+            } catch {
+                return [];
+            }
+        }
+        return value;
+    })
+    @IsArray()
+    @IsNumber({}, { each: true })
     deletedDocIds?: number[];
 }

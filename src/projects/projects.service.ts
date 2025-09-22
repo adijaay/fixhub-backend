@@ -163,6 +163,11 @@ export class ProjectsService {
 
     const transaction = await prisma.$transaction(async (tx) => {
       const productsInput = data.products || null;
+      const clientsInput = data.clientIds || null;
+      const vendorsInput = data.vendorIds || null;
+
+      delete data.vendorIds;
+      delete data.clientIds;
       delete data.products;
 
       const result = await tx.project.create({
@@ -205,6 +210,62 @@ export class ProjectsService {
 
         await tx.projectProduct.createMany({
           data: productMappings,
+        });
+      }
+
+      // clients
+      if (clientsInput && Array.isArray(clientsInput) && clientsInput.length > 0) {
+        const clients = await tx.mD_Clients.findMany({
+          where: { id: { in: clientsInput.map((id: number) => Number(id)) } },
+          select: { id: true, name: true },
+        });
+
+        const foundClientIds = clients.map((client) => client.id);
+        const missingClients = clientsInput.filter(
+          (id: number) => !foundClientIds.includes(id),
+        );
+
+        if (missingClients.length > 0) {
+          throw new BadRequestException(
+            `Clients not found: ${missingClients.join(', ')}`,
+          );
+        }
+
+        const clientMappings = clients.map((client) => ({
+          projectId: result.id,
+          clientId: client.id,
+        }));
+
+        await tx.projectClient.createMany({
+          data: clientMappings,
+        });
+      }
+
+      // vendor
+      if (vendorsInput && Array.isArray(vendorsInput) && vendorsInput.length > 0) {
+        const vendors = await tx.supplier.findMany({
+          where: { id: { in: vendorsInput.map((id: number) => Number(id)) } },
+          select: { id: true, supplier_name: true },
+        });
+
+        const foundVendorIds = vendors.map((vendor) => vendor.id);
+        const missingVendors = vendorsInput.filter(
+          (id: number) => !foundVendorIds.includes(id),
+        );
+
+        if (missingVendors.length > 0) {
+          throw new BadRequestException(
+            `Vendor not found: ${missingVendors.join(', ')}`,
+          );
+        }
+
+        const vendorMappings = vendors.map((vendor) => ({
+          projectId: result.id,
+          vendorId: vendor.id,
+        }));
+
+        await tx.projectVendor.createMany({
+          data: vendorMappings,
         });
       }
 
@@ -424,6 +485,18 @@ export class ProjectsService {
       delete data.products;
     }
 
+    let vendorsInput = null;
+    if (data.vendorIds) {
+      vendorsInput = data.vendorIds;
+      delete data.vendorIds;
+    }
+
+    let clientrsInput = null;
+    if (data.clientIds) {
+      clientrsInput = data.clientIds;
+      delete data.clientIds;
+    }
+
     const transaction = await prisma.$transaction(async (tx) => {
       if (data.load) {
         data.load = data.load;
@@ -508,6 +581,96 @@ export class ProjectsService {
         }
       }
 
+      // Handle clients update
+      if (clientrsInput !== null) {
+        if (Array.isArray(clientrsInput) && clientrsInput.length > 0) {
+          const clients = await tx.mD_Clients.findMany({
+            where: { id: { in: clientrsInput.map((id: number) => Number(id)) } },
+            select: { id: true, name: true },
+          });
+
+          const foundClientIds = clients.map((client) => client.id);
+          const missingClients = clientrsInput.filter(
+            (id: number) => !foundClientIds.includes(id),
+          );
+
+          if (missingClients.length > 0) {
+            throw new BadRequestException(
+              `Client not found: ${missingClients.join(', ')}`,
+            );
+          }
+
+          // Delete existing clients relationships
+          await tx.projectClient.deleteMany({
+            where: {
+              projectId: id,
+            },
+          });
+
+          // Create new clients relationships
+          const clientMappings = clients.map((client) => ({
+            projectId: result.id,
+            clientId: client.id,
+          }));
+
+          await tx.projectClient.createMany({
+            data: clientMappings,
+          });
+        } else {
+          // If clientrsInput is empty array, delete all existing relationships
+          await tx.projectClient.deleteMany({
+            where: {
+              projectId: id,
+            },
+          });
+        }
+      }
+
+      // Handle vendor update
+      if (vendorsInput !== null) {
+        if (Array.isArray(vendorsInput) && vendorsInput.length > 0) {
+          const vendors = await tx.supplier.findMany({
+            where: { id: { in: vendorsInput.map((id: number) => Number(id)) } },
+            select: { id: true, supplier_name: true },
+          });
+
+          const foundVendorIds = vendors.map((client) => client.id);
+          const missingVendors = vendorsInput.filter(
+            (id: number) => !foundVendorIds.includes(id),
+          );
+
+          if (missingVendors.length > 0) {
+            throw new BadRequestException(
+              `Vendor not found: ${missingVendors.join(', ')}`,
+            );
+          }
+
+          // Delete existing vendors relationships
+          await tx.projectVendor.deleteMany({
+            where: {
+              projectId: id,
+            },
+          });
+
+          // Create new vendors relationships
+          const vendorMappings = vendors.map((vendor) => ({
+            projectId: result.id,
+            vendorId: vendor.id,
+          }));
+
+          await tx.projectVendor.createMany({
+            data: vendorMappings,
+          });
+        } else {
+          // If vendorsInput is empty array, delete all existing relationships
+          await tx.projectVendor.deleteMany({
+            where: {
+              projectId: id,
+            },
+          });
+        }
+      }
+
       await this.calculateWeightPersonPerProject(id);
 
       // Tambah dokumen baru
@@ -536,6 +699,20 @@ export class ProjectsService {
               risk: exist.risk,
               type_output: exist.type_output,
               status: exist.status,
+              solution_start: exist.solution_start,
+              solution_end: exist.solution_end,
+              remarks: exist.remarks,
+              mou_date: exist.mou_date,
+              mou_number: exist.mou_number,
+              poc_start: exist.poc_start,
+              poc_end: exist.poc_end,
+              kickoff: exist.kickoff,
+              final_uat: exist.final_uat,
+              go_live: exist.go_live,
+              baso_date: exist.baso_date,
+              baso_number: exist.baso_number,
+              bast_date: exist.bast_date,
+              bast_number: exist.bast_number,
             } as Prisma.InputJsonValue
           },
         })

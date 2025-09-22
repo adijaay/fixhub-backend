@@ -236,6 +236,8 @@ model Project {
   ProjectHistory     ProjectHistory[]
   ProjectDetails     ProjectDetails[]
   ProjectDetailsDocs ProjectDetailsDocs[]
+  ProjectClient      ProjectClient[]
+  ProjectVendor      ProjectVendor[]
 
   @@map("projects")
 }
@@ -327,6 +329,34 @@ model ProjectProduct {
 
   @@unique([projectId, productId])
   @@map("project_products")
+}
+
+model ProjectClient {
+  id         Int       @id @default(autoincrement())
+  projectId  Int
+  clientId   Int
+  created_at DateTime  @default(now())
+  updated_at DateTime? @updatedAt
+
+  project Project    @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  client  MD_Clients @relation(fields: [clientId], references: [id], onDelete: Cascade)
+
+  @@unique([projectId, clientId])
+  @@map("project_clients")
+}
+
+model ProjectVendor {
+  id         Int       @id @default(autoincrement())
+  projectId  Int
+  vendorId   Int
+  created_at DateTime  @default(now())
+  updated_at DateTime? @updatedAt
+
+  project Project  @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  vendor  Supplier @relation(fields: [vendorId], references: [id], onDelete: Cascade)
+
+  @@unique([projectId, vendorId])
+  @@map("project_vendors")
 }
 
 model Products {
@@ -881,6 +911,19 @@ model MD_Timezone {
   @@map("md_timezones")
 }
 
+model MD_Clients {
+  id            Int             @id @default(autoincrement())
+  name          String          @unique
+  description   String?
+  contact_name  String?
+  contact_email String?
+  created_at    DateTime        @default(now())
+  updated_at    DateTime?       @updatedAt
+  ProjectClient ProjectClient[]
+
+  @@map("md_clients")
+}
+
 model KnowledgeBase {
   id           Int       @id @default(autoincrement())
   title        String
@@ -955,9 +998,10 @@ model Supplier {
   created_at    DateTime  @default(now())
   updated_at    DateTime? @updatedAt
 
-  location MD_Locations? @relation(fields: [location_id], references: [id], onDelete: Cascade)
-  Domains  Domains[]
-  ATS      ATS[]
+  location      MD_Locations?   @relation(fields: [location_id], references: [id], onDelete: Cascade)
+  Domains       Domains[]
+  ATS           ATS[]
+  ProjectVendor ProjectVendor[]
 
   @@map("md_suppliers")
 }
