@@ -24,6 +24,7 @@ import { ProjectsService } from './projects.service';
 import { FilesInterceptor } from '@nestjs/platform-express';
 import { multerConfig } from 'multer.config';
 import { UploadConstantKey } from 'src/constants/upload.constant';
+import { UpdateProjectDTO } from './dto/update-project.dto';
 
 @Controller('projects')
 export class ProjectsController {
@@ -159,7 +160,7 @@ export class ProjectsController {
   @Permission('projects', 'u')
   async update(
     @Query('id') id: number,
-    @Body() data: ProjectDTO,
+    @Body() data: UpdateProjectDTO,
     @UploadedFiles() documents: Express.Multer.File[],
     @Request() req,
   ) {

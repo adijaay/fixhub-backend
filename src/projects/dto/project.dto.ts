@@ -47,7 +47,6 @@ export enum FrequencyProject {
 }
 
 export class ProjectDTO {
-  @IsOptional()
   @IsString()
   name?: string;
 
