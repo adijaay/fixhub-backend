@@ -11,7 +11,9 @@ import {
   Put,
   Query,
   Request,
+  UploadedFiles,
   UseGuards,
+  UseInterceptors,
 } from '@nestjs/common';
 import { JwtAuthGuard } from 'src/auth/jwt-auth.guard';
 import { Table } from 'src/constants';
@@ -19,6 +21,9 @@ import { handleError } from 'src/utils';
 import { Permission } from 'src/utils/permissions';
 import { ProjectDTO } from './dto/project.dto';
 import { ProjectsService } from './projects.service';
+import { FilesInterceptor } from '@nestjs/platform-express';
+import { multerConfig } from 'multer.config';
+import { UploadConstantKey } from 'src/constants/upload.constant';
 
 @Controller('projects')
 export class ProjectsController {
@@ -46,8 +51,18 @@ export class ProjectsController {
 
   @UseGuards(JwtAuthGuard)
   @Post('store')
+  @UseInterceptors(
+    FilesInterceptor('documents', 10, {
+      storage: multerConfig.documentFile,
+      fileFilter: multerConfig.documentFilter,
+      limits: { fileSize: UploadConstantKey.fileSizeDocument },
+    }),
+  )
   @Permission('projects', 'c')
-  async create(@Body() data: ProjectDTO, @Request() req) {
+  async create(
+    @Body() data: ProjectDTO,
+    @UploadedFiles() documents: Express.Multer.File[],
+    @Request() req) {
     try {
       const currentUserId = req.user.user_id;
 
@@ -56,7 +71,7 @@ export class ProjectsController {
         userId: currentUserId,
       };
 
-      const result = await this.projectsService.create(data, log);
+      const result = await this.projectsService.create(data, documents, log);
 
       return {
         statusCode: 201,
@@ -134,10 +149,18 @@ export class ProjectsController {
 
   @UseGuards(JwtAuthGuard)
   @Put()
+  @UseInterceptors(
+    FilesInterceptor('documents', 10, {
+      storage: multerConfig.documentFile,
+      fileFilter: multerConfig.documentFilter,
+      limits: { fileSize: UploadConstantKey.fileSizeDocument },
+    }),
+  )
   @Permission('projects', 'u')
   async update(
     @Query('id') id: number,
     @Body() data: ProjectDTO,
+    @UploadedFiles() documents: Express.Multer.File[],
     @Request() req,
   ) {
     try {
@@ -150,7 +173,7 @@ export class ProjectsController {
         userId: currentUserId,
       };
 
-      const result = await this.projectsService.update(id, data, log);
+      const result = await this.projectsService.update(id, data, documents, log);
       return {
         statusCode: 200,
         message: 'project updated successfully',

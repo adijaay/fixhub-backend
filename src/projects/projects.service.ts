@@ -4,8 +4,12 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 import { PrismaService } from 'src/prisma';
-import { logger, LogService } from 'src/utils';
+import { logger, LogService, UploadService } from 'src/utils';
 import { PhaseProject } from './dto/project.dto';
+import { Prisma } from '@prisma/client';
+import { Table } from 'src/constants';
+import * as fs from 'fs/promises';
+import * as path from 'path';
 
 const accountWeights: Record<string, number> = {
   Enterprise: 0.3,
@@ -65,6 +69,7 @@ export class ProjectsService {
   constructor(
     private logService: LogService,
     private prisma: PrismaService,
+    private uploadService: UploadService,
   ) { }
 
   async findAll(data?: any) {
@@ -142,7 +147,7 @@ export class ProjectsService {
     };
   }
 
-  async create(data: any, logs?: any) {
+  async create(data: any, documents?: Express.Multer.File[], logs?: any) {
     const prisma = this.prisma;
 
     const duplicateName = await prisma.project.findFirst({
@@ -157,9 +162,6 @@ export class ProjectsService {
     }
 
     const transaction = await prisma.$transaction(async (tx) => {
-      const assetsInput = data.items ? JSON.parse(data.items) : null;
-      delete data.items;
-
       const productsInput = data.products || null;
       delete data.products;
 
@@ -169,21 +171,13 @@ export class ProjectsService {
         },
       });
 
-      if (assetsInput && Array.isArray(assetsInput)) {
-        const assets = await tx.asset.findMany({
-          where: { id: { in: assetsInput.map((id: number) => Number(id)) } },
-          select: { id: true, item_type: true },
-        });
-
-        const foundAssetIds = assets.map((asset) => asset.id);
-        const missingAssets = assetsInput.filter(
-          (id: number) => !foundAssetIds.includes(id),
+      if (documents && documents.length > 0) {
+        await this.handleDocuments(
+          documents,
+          result.id,
+          logs?.userId,
+          tx
         );
-        if (missingAssets.length > 0) {
-          throw new BadRequestException(
-            `Assets not found: ${missingAssets.join(', ')}`,
-          );
-        }
       }
 
       // New products logic
@@ -264,6 +258,58 @@ export class ProjectsService {
     return transaction;
   }
 
+  private async handleDocuments(
+    documents: Express.Multer.File[],
+    project_id: number,
+    userId: number | undefined,
+    tx: Prisma.TransactionClient,
+  ) {
+    for (const document of documents) {
+      try {
+        const fileUrl = this.uploadService.getFileUrl(document);
+        const fileName = document.originalname;
+
+        const asset = await tx.asset.create({
+          data: {
+            name: fileName,
+            item_type: 'project_docs',
+          },
+        });
+
+        const uploadedDocument = await tx.documents.create({
+          data: {
+            name: fileName,
+            isPublic: true,
+            filename: fileName,
+            filepath: fileUrl,
+            assetId: asset.id,
+          },
+        });
+
+        const log = {
+          item_type: Table.project,
+          userId: userId,
+        };
+
+        await this.logService.createLog(
+          log.item_type,
+          uploadedDocument,
+          log.userId,
+          tx,
+        );
+
+        await tx.projectDocs.create({
+          data: {
+            projectId: project_id,
+            documentId: uploadedDocument.id,
+          },
+        });
+      } catch (err) {
+        throw err;
+      }
+    }
+  }
+
   async findOne2(id: number) {
     const project = await this.prisma.project.findUnique({
       where: { id },
@@ -335,7 +381,7 @@ export class ProjectsService {
     return project;
   }
 
-  async update(id: number, data: any, logs?: any) {
+  async update(id: number, data: any, documents?: Express.Multer.File[], logs?: any) {
     const exist = await this.prisma.project.findUnique({
       where: { id },
     });
@@ -359,12 +405,6 @@ export class ProjectsService {
     }
 
     const prisma = this.prisma;
-
-    let assetsInput = null;
-    if (data.items) {
-      assetsInput = JSON.parse(data.items);
-      delete data.items;
-    }
 
     let productsInput = null;
     if (data.products) {
@@ -445,6 +485,25 @@ export class ProjectsService {
 
       await this.calculateWeightPersonPerProject(id);
 
+      if (data.deletedDocIds?.length) {
+        await tx.aTS_DocsRelated.deleteMany({
+          where: {
+            id: { in: data.deletedDocIds },
+            atsId: id,
+          },
+        });
+      }
+
+      // Tambah dokumen baru
+      if (documents && documents.length > 0) {
+        await this.handleDocuments(
+          documents,
+          result.id,
+          logs?.userId,
+          tx,
+        );
+      }
+
       if (logs) {
         await this.logService.updateLog(
           logs.item_id,
@@ -480,6 +539,45 @@ export class ProjectsService {
     const prisma = this.prisma;
 
     const transaction = await prisma.$transaction(async (tx) => {
+      const docs_relateds = await tx.projectDocs.findMany({
+        where: {
+          projectId: id,
+        },
+        include: {
+          document: true,
+        }
+      });
+
+      for (const docs_related of docs_relateds) {
+        const filePath = path.join(
+          process.cwd(),
+          'public',
+          'assets',
+          'documents',
+          docs_related.document.filepath,
+        );
+
+        try {
+          await fs.unlink(filePath);
+        } catch (err) {
+          logger.error(err);
+        }
+
+        const doc = await tx.documents.delete({
+          where: {
+            id: docs_related.documentId,
+          },
+        });
+
+        if (doc.assetId) {
+          await tx.asset.delete({
+            where: {
+              id: doc.assetId,
+            },
+          });
+        }
+      }
+
       const result = await tx.project.delete({
         where: {
           id,
