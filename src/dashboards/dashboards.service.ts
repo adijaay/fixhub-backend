@@ -757,15 +757,16 @@ export class DashboardsService {
     const totalProjects = projects.length;
 
     let totalValue = 0;
-    let totalValueAsset = 0;
 
-    const totalValueWithAsset = totalValue + totalValueAsset;
-
+    for (const project of projects) {
+      totalValue += project.value;
+    }
+    
     return {
       total_projects: totalProjects,
       total_value: totalValue,
-      total_value_asset: totalValueAsset,
-      total_value_with_asset: totalValueWithAsset,
+      // total_value_asset: totalValueAsset,
+      // total_value_with_asset: totalValueWithAsset,
     };
   }
 
