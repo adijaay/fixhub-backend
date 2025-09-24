@@ -1,246 +1,249 @@
 import { Injectable } from '@nestjs/common';
 import { StatusTicket, TicketType } from '@prisma/client';
 import { PrismaService } from 'src/prisma';
+import { DonutChartData, ProjectDashboardResponseDto } from './dto/dashboard.dto';
+import { getValueRange } from './enums/value-project.enum';
+import { ValueProject } from 'src/projects/dto/project.dto';
 // import * as dayjs from 'dayjs';
 
 @Injectable()
 export class DashboardsService {
   constructor(private prisma: PrismaService) { }
 
-  async assetData(data?: any) {
-    const prisma = this.prisma;
-    const year = data?.year ? Number(data.year) : null;
-    const startOfYear = year ? new Date(`${year}-01-01T00:00:00.000Z`) : null;
-    const endOfYear = year ? new Date(`${year}-12-31T23:59:59.999Z`) : null;
+  // async assetData(data?: any) {
+  //   const prisma = this.prisma;
+  //   const year = data?.year ? Number(data.year) : null;
+  //   const startOfYear = year ? new Date(`${year}-01-01T00:00:00.000Z`) : null;
+  //   const endOfYear = year ? new Date(`${year}-12-31T23:59:59.999Z`) : null;
 
-    const yearFilter = year
-      ? { created_at: { gte: startOfYear, lte: endOfYear } }
-      : {};
-    const expiringSoonFilter = {
-      expiration: {
-        gte: new Date(),
-        lte: new Date(new Date().setDate(new Date().getDate() + 30)),
-      },
-    };
-    const expiredFilter = { expiration: { lte: new Date() } };
+  //   const yearFilter = year
+  //     ? { created_at: { gte: startOfYear, lte: endOfYear } }
+  //     : {};
+  //   const expiringSoonFilter = {
+  //     expiration: {
+  //       gte: new Date(),
+  //       lte: new Date(new Date().setDate(new Date().getDate() + 30)),
+  //     },
+  //   };
+  //   const expiredFilter = { expiration: { lte: new Date() } };
 
-    const owners = await prisma.mD_Owner.findMany({
-      select: { name: true },
-    });
+  //   const owners = await prisma.mD_Owner.findMany({
+  //     select: { name: true },
+  //   });
 
-    // const ownerNames = owners.map((owner) => owner.name);
+  //   // const ownerNames = owners.map((owner) => owner.name);
 
-    // Asset Counts
-    const [
-      assetCount,
-      docsCount,
-      computerStats,
-      licenseStats,
-      announcementTotalCount,
-      knowledgeTotal,
-    ] = await Promise.all([
-      prisma.asset.count({ where: yearFilter }),
-      prisma.documents.count({ where: yearFilter }),
-      prisma.computers.aggregate({
-        where: yearFilter,
-        _count: true,
-        _sum: { price: true },
-      }),
-      prisma.licenses.aggregate({
-        where: yearFilter,
-        _count: true,
-        _sum: { price: true },
-      }),
-      prisma.announcement.count(),
-      prisma.knowledgeBase.count(),
-    ]);
+  //   // Asset Counts
+  //   const [
+  //     assetCount,
+  //     docsCount,
+  //     computerStats,
+  //     licenseStats,
+  //     announcementTotalCount,
+  //     knowledgeTotal,
+  //   ] = await Promise.all([
+  //     prisma.asset.count({ where: yearFilter }),
+  //     prisma.documents.count({ where: yearFilter }),
+  //     prisma.computers.aggregate({
+  //       where: yearFilter,
+  //       _count: true,
+  //       _sum: { price: true },
+  //     }),
+  //     prisma.licenses.aggregate({
+  //       where: yearFilter,
+  //       _count: true,
+  //       _sum: { price: true },
+  //     }),
+  //     prisma.announcement.count(),
+  //     prisma.knowledgeBase.count(),
+  //   ]);
 
-    // Document Ownership Count
-    const docCountsByOwner = await Promise.all(
-      owners.map((owner) =>
-        prisma.documents.count({ where: { ...yearFilter, owner } }),
-      ),
-    );
+  //   // Document Ownership Count
+  //   const docCountsByOwner = await Promise.all(
+  //     owners.map((owner) =>
+  //       prisma.documents.count({ where: { ...yearFilter, owner } }),
+  //     ),
+  //   );
 
-    // Computer & License Ownership Counts + Expiring & Expired Counts
-    const [
-      computerCountsByOwner,
-      computerExpiringByOwner,
-      computerExpiredByOwner,
-      licenseCountsByOwner,
-      licenseExpiringByOwner,
-      licenseExpiredByOwner,
-      computerPricesByOwner,
-      licensePricesByOwner,
-    ] = await Promise.all([
-      Promise.all(
-        owners.map((owner) =>
-          prisma.computers.count({ where: { ...yearFilter, owner } }),
-        ),
-      ),
-      Promise.all(
-        owners.map((owner) =>
-          prisma.computers.count({
-            where: { ...yearFilter, owner, ...expiringSoonFilter },
-          }),
-        ),
-      ),
-      Promise.all(
-        owners.map((owner) =>
-          prisma.computers.count({
-            where: { ...yearFilter, owner, ...expiredFilter },
-          }),
-        ),
-      ),
-      Promise.all(
-        owners.map((owner) =>
-          prisma.licenses.count({ where: { ...yearFilter, owner } }),
-        ),
-      ),
-      Promise.all(
-        owners.map((owner) =>
-          prisma.licenses.count({
-            where: { ...yearFilter, owner, ...expiringSoonFilter },
-          }),
-        ),
-      ),
-      Promise.all(
-        owners.map((owner) =>
-          prisma.licenses.count({
-            where: { ...yearFilter, owner, ...expiredFilter },
-          }),
-        ),
-      ),
-      Promise.all(
-        owners.map((owner) =>
-          prisma.computers.aggregate({
-            where: { ...yearFilter, owner },
-            _sum: { price: true },
-          }),
-        ),
-      ),
-      Promise.all(
-        owners.map((owner) =>
-          prisma.licenses.aggregate({
-            where: { ...yearFilter, owner },
-            _sum: { price: true },
-          }),
-        ),
-      ),
-    ]);
+  //   // Computer & License Ownership Counts + Expiring & Expired Counts
+  //   const [
+  //     computerCountsByOwner,
+  //     computerExpiringByOwner,
+  //     computerExpiredByOwner,
+  //     licenseCountsByOwner,
+  //     licenseExpiringByOwner,
+  //     licenseExpiredByOwner,
+  //     computerPricesByOwner,
+  //     licensePricesByOwner,
+  //   ] = await Promise.all([
+  //     Promise.all(
+  //       owners.map((owner) =>
+  //         prisma.computers.count({ where: { ...yearFilter, owner } }),
+  //       ),
+  //     ),
+  //     Promise.all(
+  //       owners.map((owner) =>
+  //         prisma.computers.count({
+  //           where: { ...yearFilter, owner, ...expiringSoonFilter },
+  //         }),
+  //       ),
+  //     ),
+  //     Promise.all(
+  //       owners.map((owner) =>
+  //         prisma.computers.count({
+  //           where: { ...yearFilter, owner, ...expiredFilter },
+  //         }),
+  //       ),
+  //     ),
+  //     Promise.all(
+  //       owners.map((owner) =>
+  //         prisma.licenses.count({ where: { ...yearFilter, owner } }),
+  //       ),
+  //     ),
+  //     Promise.all(
+  //       owners.map((owner) =>
+  //         prisma.licenses.count({
+  //           where: { ...yearFilter, owner, ...expiringSoonFilter },
+  //         }),
+  //       ),
+  //     ),
+  //     Promise.all(
+  //       owners.map((owner) =>
+  //         prisma.licenses.count({
+  //           where: { ...yearFilter, owner, ...expiredFilter },
+  //         }),
+  //       ),
+  //     ),
+  //     Promise.all(
+  //       owners.map((owner) =>
+  //         prisma.computers.aggregate({
+  //           where: { ...yearFilter, owner },
+  //           _sum: { price: true },
+  //         }),
+  //       ),
+  //     ),
+  //     Promise.all(
+  //       owners.map((owner) =>
+  //         prisma.licenses.aggregate({
+  //           where: { ...yearFilter, owner },
+  //           _sum: { price: true },
+  //         }),
+  //       ),
+  //     ),
+  //   ]);
 
-    // Total Expiring & Expired Assets
-    const [
-      computerWillExpire,
-      computerExpired,
-      licenseWillExpire,
-      licenseExpired,
-    ] = await Promise.all([
-      prisma.computers.count({
-        where: { ...yearFilter, ...expiringSoonFilter },
-      }),
-      prisma.computers.count({ where: { ...yearFilter, ...expiredFilter } }),
-      prisma.licenses.count({
-        where: { ...yearFilter, ...expiringSoonFilter },
-      }),
-      prisma.licenses.count({ where: { ...yearFilter, ...expiredFilter } }),
-    ]);
+  //   // Total Expiring & Expired Assets
+  //   const [
+  //     computerWillExpire,
+  //     computerExpired,
+  //     licenseWillExpire,
+  //     licenseExpired,
+  //   ] = await Promise.all([
+  //     prisma.computers.count({
+  //       where: { ...yearFilter, ...expiringSoonFilter },
+  //     }),
+  //     prisma.computers.count({ where: { ...yearFilter, ...expiredFilter } }),
+  //     prisma.licenses.count({
+  //       where: { ...yearFilter, ...expiringSoonFilter },
+  //     }),
+  //     prisma.licenses.count({ where: { ...yearFilter, ...expiredFilter } }),
+  //   ]);
 
-    // Total Price Calculations
-    const totalPriceComputer = computerStats._sum.price || 0;
-    const totalPriceLicense = licenseStats._sum.price || 0;
-    const totalPriceAsset = totalPriceComputer + totalPriceLicense;
+  //   // Total Price Calculations
+  //   const totalPriceComputer = computerStats._sum.price || 0;
+  //   const totalPriceLicense = licenseStats._sum.price || 0;
+  //   const totalPriceAsset = totalPriceComputer + totalPriceLicense;
 
-    // Extract prices per owner
-    const totalPriceComputerByOwner = computerPricesByOwner.map(
-      (item) => item._sum.price || 0,
-    );
-    const totalPriceLicenseByOwner = licensePricesByOwner.map(
-      (item) => item._sum.price || 0,
-    );
+  //   // Extract prices per owner
+  //   const totalPriceComputerByOwner = computerPricesByOwner.map(
+  //     (item) => item._sum.price || 0,
+  //   );
+  //   const totalPriceLicenseByOwner = licensePricesByOwner.map(
+  //     (item) => item._sum.price || 0,
+  //   );
 
-    // Active/Inactive Announcements & Knowledge Base
-    const activeAnnouncementsCount = await prisma.announcement.count({
-      where: { status: 'ACTIVE' },
-    });
-    const knowledgeActiveTotal = await prisma.knowledgeBase.count({
-      where: { status: true },
-    });
+  //   // Active/Inactive Announcements & Knowledge Base
+  //   const activeAnnouncementsCount = await prisma.announcement.count({
+  //     where: { status: 'ACTIVE' },
+  //   });
+  //   const knowledgeActiveTotal = await prisma.knowledgeBase.count({
+  //     where: { status: true },
+  //   });
 
-    return {
-      announcement: {
-        total: announcementTotalCount,
-        detail: {
-          active: activeAnnouncementsCount,
-          inactive: announcementTotalCount - activeAnnouncementsCount,
-        },
-      },
-      knowledge: {
-        total: knowledgeTotal,
-        detail: {
-          active: knowledgeActiveTotal,
-          inactive: knowledgeTotal - knowledgeActiveTotal,
-        },
-      },
-      asset: {
-        total: assetCount,
-        totalValue: totalPriceAsset,
-        detail: {
-          docs: {
-            total: docsCount,
-            total_gdpa: docCountsByOwner[0],
-            total_gdss: docCountsByOwner[1],
-            total_spbe: docCountsByOwner[2],
-            total_sbu: docCountsByOwner[3],
-          },
-          computer: {
-            total: computerStats._count,
-            gdpa: computerCountsByOwner[0],
-            gdss: computerCountsByOwner[1],
-            spbe: computerCountsByOwner[2],
-            sbu: computerCountsByOwner[3],
-            willExpire30Days: computerWillExpire,
-            willExpire30Days_gdpa: computerExpiringByOwner[0],
-            willExpire30Days_gdss: computerExpiringByOwner[1],
-            willExpire30Days_spbe: computerExpiringByOwner[2],
-            willExpire30Days_sbu: computerExpiringByOwner[3],
-            expired: computerExpired,
-            expired_gdpa: computerExpiredByOwner[0],
-            expired_gdss: computerExpiredByOwner[1],
-            expired_spbe: computerExpiredByOwner[2],
-            expired_sbu: computerExpiredByOwner[3],
-            totalValue: totalPriceComputer,
-            totalValue_gdpa: totalPriceComputerByOwner[0],
-            totalValue_gdss: totalPriceComputerByOwner[1],
-            totalValue_spbe: totalPriceComputerByOwner[2],
-            totalValue_sbu: totalPriceComputerByOwner[3],
-          },
-          licenses: {
-            total: licenseStats._count,
-            total_gdpa: licenseCountsByOwner[0],
-            total_gdss: licenseCountsByOwner[1],
-            total_spbe: licenseCountsByOwner[2],
-            total_sbu: licenseCountsByOwner[3],
-            willExpire30Days: licenseWillExpire,
-            willExpire30Days_gdpa: licenseExpiringByOwner[0],
-            willExpire30Days_gdss: licenseExpiringByOwner[1],
-            willExpire30Days_spbe: licenseExpiringByOwner[2],
-            willExpire30Days_sbu: licenseExpiringByOwner[3],
-            expired: licenseExpired,
-            expired_gdpa: licenseExpiredByOwner[0],
-            expired_gdss: licenseExpiredByOwner[1],
-            expired_spbe: licenseExpiredByOwner[2],
-            expired_sbu: licenseExpiredByOwner[3],
-            totalValue: totalPriceLicense,
-            totalValue_gdpa: totalPriceLicenseByOwner[0],
-            totalValue_gdss: totalPriceLicenseByOwner[1],
-            totalValue_spbe: totalPriceLicenseByOwner[2],
-            totalValue_sbu: totalPriceLicenseByOwner[3],
-          },
-        },
-      },
-    };
-  }
+  //   return {
+  //     announcement: {
+  //       total: announcementTotalCount,
+  //       detail: {
+  //         active: activeAnnouncementsCount,
+  //         inactive: announcementTotalCount - activeAnnouncementsCount,
+  //       },
+  //     },
+  //     knowledge: {
+  //       total: knowledgeTotal,
+  //       detail: {
+  //         active: knowledgeActiveTotal,
+  //         inactive: knowledgeTotal - knowledgeActiveTotal,
+  //       },
+  //     },
+  //     asset: {
+  //       total: assetCount,
+  //       totalValue: totalPriceAsset,
+  //       detail: {
+  //         docs: {
+  //           total: docsCount,
+  //           total_gdpa: docCountsByOwner[0],
+  //           total_gdss: docCountsByOwner[1],
+  //           total_spbe: docCountsByOwner[2],
+  //           total_sbu: docCountsByOwner[3],
+  //         },
+  //         computer: {
+  //           total: computerStats._count,
+  //           gdpa: computerCountsByOwner[0],
+  //           gdss: computerCountsByOwner[1],
+  //           spbe: computerCountsByOwner[2],
+  //           sbu: computerCountsByOwner[3],
+  //           willExpire30Days: computerWillExpire,
+  //           willExpire30Days_gdpa: computerExpiringByOwner[0],
+  //           willExpire30Days_gdss: computerExpiringByOwner[1],
+  //           willExpire30Days_spbe: computerExpiringByOwner[2],
+  //           willExpire30Days_sbu: computerExpiringByOwner[3],
+  //           expired: computerExpired,
+  //           expired_gdpa: computerExpiredByOwner[0],
+  //           expired_gdss: computerExpiredByOwner[1],
+  //           expired_spbe: computerExpiredByOwner[2],
+  //           expired_sbu: computerExpiredByOwner[3],
+  //           totalValue: totalPriceComputer,
+  //           totalValue_gdpa: totalPriceComputerByOwner[0],
+  //           totalValue_gdss: totalPriceComputerByOwner[1],
+  //           totalValue_spbe: totalPriceComputerByOwner[2],
+  //           totalValue_sbu: totalPriceComputerByOwner[3],
+  //         },
+  //         licenses: {
+  //           total: licenseStats._count,
+  //           total_gdpa: licenseCountsByOwner[0],
+  //           total_gdss: licenseCountsByOwner[1],
+  //           total_spbe: licenseCountsByOwner[2],
+  //           total_sbu: licenseCountsByOwner[3],
+  //           willExpire30Days: licenseWillExpire,
+  //           willExpire30Days_gdpa: licenseExpiringByOwner[0],
+  //           willExpire30Days_gdss: licenseExpiringByOwner[1],
+  //           willExpire30Days_spbe: licenseExpiringByOwner[2],
+  //           willExpire30Days_sbu: licenseExpiringByOwner[3],
+  //           expired: licenseExpired,
+  //           expired_gdpa: licenseExpiredByOwner[0],
+  //           expired_gdss: licenseExpiredByOwner[1],
+  //           expired_spbe: licenseExpiredByOwner[2],
+  //           expired_sbu: licenseExpiredByOwner[3],
+  //           totalValue: totalPriceLicense,
+  //           totalValue_gdpa: totalPriceLicenseByOwner[0],
+  //           totalValue_gdss: totalPriceLicenseByOwner[1],
+  //           totalValue_spbe: totalPriceLicenseByOwner[2],
+  //           totalValue_sbu: totalPriceLicenseByOwner[3],
+  //         },
+  //       },
+  //     },
+  //   };
+  // }
 
   async assetData2(data?: any) {
     const prisma = this.prisma;
@@ -761,12 +764,203 @@ export class DashboardsService {
     for (const project of projects) {
       totalValue += project.value;
     }
-    
+
     return {
       total_projects: totalProjects,
       total_value: totalValue,
-      // total_value_asset: totalValueAsset,
-      // total_value_with_asset: totalValueWithAsset,
+
+    };
+  }
+
+  async projectDashboardData(data?: any): Promise<ProjectDashboardResponseDto> {
+    const prisma = this.prisma;
+    const year = data?.year ? Number(data.year) : null;
+    const statusId = data?.status_id ? Number(data.status_id) : null;
+    const owner = data?.owner ? String(data.owner) : null;
+
+    const startOfYear = year ? new Date(`${year}-01-01T00:00:00.000Z`) : null;
+    const endOfYear = year ? new Date(`${year}-12-31T23:59:59.999Z`) : null;
+
+    const filters: any = {};
+
+    if (year) {
+      filters.created_at = {
+        gte: startOfYear,
+        lte: endOfYear,
+      };
+    }
+
+    if (data?.phase) filters.phase = data.phase;
+    if (data?.risk) filters.risk = data.risk;
+    if (data?.status) filters.status = data.status;
+    if (data?.account_type) filters.account_type = data.account_type;
+    if (data?.type_output) filters.type_output = data.type_output;
+    if (data?.frequency) filters.frequency = data.frequency;
+
+    if (statusId) {
+      filters.status_id = statusId;
+    }
+
+    if (owner) {
+      filters.owner = owner;
+    }
+
+    // Get filtered projects
+    const projects = await prisma.project.findMany({
+      where: filters,
+    });
+
+    const totalProjects = projects.length;
+    let totalValue = 0;
+
+    for (const project of projects) {
+      totalValue += project.value || 0;
+    }
+
+    // Group by Status using Prisma groupBy
+    const statusGroups = await prisma.project.groupBy({
+      by: ['status'],
+      where: filters,
+      _count: {
+        status: true,
+      },
+      _sum: {
+        value: true,
+      },
+    });
+
+    // Group by Phase
+    const phaseGroups = await prisma.project.groupBy({
+      by: ['phase'],
+      where: {
+        ...filters,
+        phase: {
+          not: null,
+        },
+      },
+      _count: {
+        phase: true,
+      },
+      _sum: {
+        value: true,
+      },
+    });
+
+    // Group by Risk
+    const riskGroups = await prisma.project.groupBy({
+      by: ['risk'],
+      where: {
+        ...filters,
+        risk: {
+          not: null,
+        },
+      },
+      _count: {
+        risk: true,
+      },
+      _sum: {
+        value: true,
+      },
+    });
+
+    // Group by type output
+    const typeGroups = await prisma.project.groupBy({
+      by: ['type_output'],
+      where: {
+        ...filters,
+        type_output: {
+          not: null,
+        },
+      },
+      _count: {
+        type_output: true,
+      },
+      _sum: {
+        value: true,
+      },
+    });
+
+    //Group by account type
+    const accountTypeGroups = await prisma.project.groupBy({
+      by: ['account_type'],
+      where: {
+        ...filters,
+        account_type: {
+          not: null,
+        },
+      },
+      _count: {
+        account_type: true,
+      },
+      _sum: {
+        value: true,
+      },
+    });
+
+    // Group by Value Ranges (Manual grouping since Prisma doesn't support custom ranges)
+    const valueRangeMap = new Map<ValueProject, { count: number; totalValue: number }>();
+
+    // Initialize all ranges
+    Object.values(ValueProject).forEach(range => {
+      valueRangeMap.set(range, { count: 0, totalValue: 0 });
+    });
+
+    // Categorize each project into value ranges
+    projects.forEach(project => {
+      const valueRange = getValueRange(project.value);
+      const current = valueRangeMap.get(valueRange);
+      if (current) {
+        current.count += 1;
+        current.totalValue += project.value || 0;
+      }
+    });
+
+    // Transform data for donut charts
+    const statusChart: DonutChartData[] = statusGroups.map(group => ({
+      label: group.status || 'Unknown',
+      value: group._sum.value || 0,
+      count: group._count.status,
+    }));
+
+    const phaseChart: DonutChartData[] = phaseGroups.map(group => ({
+      label: group.phase || 'Unknown',
+      value: group._sum.value || 0,
+      count: group._count.phase,
+    }));
+
+    const riskChart: DonutChartData[] = riskGroups.map(group => ({
+      label: group.risk || 'Unknown',
+      value: group._sum.value || 0,
+      count: group._count.risk,
+    }));
+
+    const typeChart: DonutChartData[] = typeGroups.map(group => ({
+      label: group.type_output || 'Unknown',
+      value: group._sum.value || 0,
+      count: group._count.type_output,
+    }));
+
+    const accountChart: DonutChartData[] = accountTypeGroups.map(group => ({
+      label: group.account_type || 'Unknown',
+      value: group._sum.value || 0,
+      count: group._count.account_type,
+    }));
+
+    const valueChart: DonutChartData[] = Array.from(valueRangeMap.entries()).map(([range, data]) => ({
+      label: range,
+      value: data.totalValue,
+      count: data.count,
+    }));
+
+    return {
+      total_projects: totalProjects,
+      total_value: totalValue,
+      status_chart: statusChart,
+      phase_chart: phaseChart,
+      risk_chart: riskChart,
+      type_chart: typeChart,
+      account_chart: accountChart,
+      value_chart: valueChart,
     };
   }
 
@@ -791,48 +985,16 @@ export class DashboardsService {
       where: filters,
     });
 
-    // Mengelompokkan proyek berdasarkan status_id
-    // const groupedData = projects.reduce((acc, project) => {
-    //   const statusId = project.status_id || 'Unknown';
-    //   const statusName = project.status?.name || 'Unknown';
+    // Mengelompokkan proyek berdasarkan status
+    const groupedData = projects.reduce((acc, project) => {
+      const status = project.status;
+      if (!acc[status]) {
+        acc[status] = 0;
+      }
+      acc[status]++;
+      return acc;
+    }, {});
 
-    //   if (!acc[statusId]) {
-    //     acc[statusId] = {
-    //       status_id: statusId,
-    //       status_name: statusName,
-    //       total_projects: 0,
-    //       total_value: 0,
-    //       total_value_asset: 0,
-    //       total_value_with_asset: 0,
-    //     };
-    //   }
-
-    //   acc[statusId].total_projects += 1;
-    //   acc[statusId].total_value += project.value || 0;
-
-    //   const projectAssetValue = project.assets.reduce((sum, projectAsset) => {
-    //     const asset = projectAsset.asset;
-    //     let detail = [];
-
-    //     if (asset.Licenses?.length) {
-    //       detail = asset.Licenses;
-    //     } else if (asset.Documents?.length) {
-    //       detail = asset.Documents;
-    //     } else if (asset.Computers?.length) {
-    //       detail = asset.Computers;
-    //     }
-
-    //     return sum + detail.reduce((acc, item) => acc + (item.price || 0), 0);
-    //   }, 0);
-
-    //   acc[statusId].total_value_asset += projectAssetValue;
-    //   acc[statusId].total_value_with_asset =
-    //     acc[statusId].total_value + acc[statusId].total_value_asset;
-
-    //   return acc;
-    // }, {});
-
-    // Ubah object ke array agar mudah dipakai di frontend
     return Object.values(projects);
   }
 

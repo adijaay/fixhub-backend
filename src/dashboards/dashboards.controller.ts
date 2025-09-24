@@ -1,13 +1,14 @@
-import { Body, Controller, HttpCode, Post, UseGuards } from '@nestjs/common';
+import { Body, Controller, Get, HttpCode, Post, Query, UseGuards } from '@nestjs/common';
 import { JwtAuthGuard } from 'src/auth/jwt-auth.guard';
 import { ModuleConstantKey } from 'src/constants/modules.constant';
 import { handleError } from 'src/utils';
 import { Permission } from 'src/utils/permissions';
 import { DashboardsService } from './dashboards.service';
+import { ProjectDashboardBodyDto, ProjectDashboardQueryDto, ProjectDashboardResponseDto } from './dto/dashboard.dto';
 
 @Controller('dashboards')
 export class DashboardsController {
-  constructor(private readonly dashboardsService: DashboardsService) {}
+  constructor(private readonly dashboardsService: DashboardsService) { }
 
   @Post('asset')
   @UseGuards(JwtAuthGuard)
@@ -152,5 +153,23 @@ export class DashboardsController {
     }
   }
 
+  // @Post('project/donutbyowner')
+  // @UseGuards(JwtAuthGuard)
+  // @HttpCode(200)
+  // @Permission(ModuleConstantKey.dashboard_project, 'r')
+  // async getDashboardData2(
+  //   @Query() query: ProjectDashboardQueryDto,
+  // ): Promise<ProjectDashboardResponseDto> {
+  //   return this.dashboardsService.projectDashboardData(query);
+  // }
 
+  @UseGuards(JwtAuthGuard)
+  @HttpCode(200)
+  @Permission(ModuleConstantKey.dashboard_project, 'r')
+  @Post('project/test')
+  async getDashboardData(
+    @Body() body: ProjectDashboardBodyDto,
+  ): Promise<ProjectDashboardResponseDto> {
+    return this.dashboardsService.projectDashboardData(body);
+  }
 }
