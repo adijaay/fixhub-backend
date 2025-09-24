@@ -166,7 +166,7 @@ export class DashboardsController {
   @UseGuards(JwtAuthGuard)
   @HttpCode(200)
   @Permission(ModuleConstantKey.dashboard_project, 'r')
-  @Post('project/test')
+  @Post('project/datadonut')
   async getDashboardData(
     @Body() body: ProjectDashboardBodyDto,
   ): Promise<ProjectDashboardResponseDto> {
