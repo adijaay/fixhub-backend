@@ -47,7 +47,6 @@ export enum FrequencyProject {
 }
 
 export class ProjectDTO {
-  @IsOptional()
   @IsString()
   name?: string;
 
@@ -104,4 +103,102 @@ export class ProjectDTO {
   @IsArray()
   @IsNumber({}, { each: true })
   products?: number[];
+
+  @IsString()
+  status: string;
+
+  @IsOptional()
+  @Type(() => Date)
+  @IsDate()
+  solution_start?: Date;
+
+  @IsOptional()
+  @Type(() => Date)
+  @IsDate()
+  solution_end?: Date;
+
+  @IsOptional()
+  remarks?: string;
+
+  @IsOptional()
+  @Type(() => Date)
+  @IsDate()
+  mou_date?: Date;
+
+  @IsOptional()
+  mou_number?: string;
+
+  @IsOptional()
+  @Type(() => Date)
+  @IsDate()
+  poc_start?: Date;
+
+  @IsOptional()
+  @Type(() => Date)
+  @IsDate()
+  poc_end?: Date;
+
+  @IsOptional()
+  @Type(() => Date)
+  @IsDate()
+  kickoff?: Date;
+
+  @IsOptional()
+  @Type(() => Date)
+  @IsDate()
+  final_uat?: Date;
+
+  @IsOptional()
+  @Type(() => Date)
+  @IsDate()
+  go_live?: Date;
+
+  @IsOptional()
+  @Type(() => Date)
+  @IsDate()
+  baso_date?: Date;
+
+  @IsOptional()
+  baso_number?: string;
+
+  @IsOptional()
+  @Type(() => Date)
+  @IsDate()
+  bast_date?: Date;
+
+  @IsOptional()
+  bast_number?: string;
+
+  @IsOptional()
+  project_number?: string;
+
+  @IsOptional()
+  @Transform(({ value }) => {
+    if (typeof value === 'string') {
+      try {
+        return JSON.parse(value);
+      } catch {
+        return [];
+      }
+    }
+    return value;
+  })
+  @IsArray()
+  @IsNumber({}, { each: true })
+  clientIds?: number[];
+
+  @IsOptional()
+  @Transform(({ value }) => {
+    if (typeof value === 'string') {
+      try {
+        return JSON.parse(value);
+      } catch {
+        return [];
+      }
+    }
+    return value;
+  })
+  @IsArray()
+  @IsNumber({}, { each: true })
+  vendorIds?: number[];
 }

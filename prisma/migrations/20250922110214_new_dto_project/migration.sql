@@ -1,0 +1,15 @@
+-- AlterTable
+ALTER TABLE `projects` ADD COLUMN `baso_date` DATETIME(3) NULL,
+    ADD COLUMN `baso_number` VARCHAR(191) NULL,
+    ADD COLUMN `bast_date` DATETIME(3) NULL,
+    ADD COLUMN `bast_number` VARCHAR(191) NULL,
+    ADD COLUMN `final_uat` DATETIME(3) NULL,
+    ADD COLUMN `go_live` DATETIME(3) NULL,
+    ADD COLUMN `kickoff` DATETIME(3) NULL,
+    ADD COLUMN `mou_date` DATETIME(3) NULL,
+    ADD COLUMN `mou_number` VARCHAR(191) NULL,
+    ADD COLUMN `poc_end` DATETIME(3) NULL,
+    ADD COLUMN `poc_start` DATETIME(3) NULL,
+    ADD COLUMN `remarks` VARCHAR(191) NULL,
+    ADD COLUMN `solution_end` DATETIME(3) NULL,
+    ADD COLUMN `solution_start` DATETIME(3) NULL;

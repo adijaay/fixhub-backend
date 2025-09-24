@@ -4,8 +4,12 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 import { PrismaService } from 'src/prisma';
-import { logger, LogService } from 'src/utils';
+import { logger, LogService, UploadService } from 'src/utils';
 import { PhaseProject } from './dto/project.dto';
+import { Prisma } from '@prisma/client';
+import { Table } from 'src/constants';
+import * as fs from 'fs/promises';
+import * as path from 'path';
 
 const accountWeights: Record<string, number> = {
   Enterprise: 0.3,
@@ -65,6 +69,7 @@ export class ProjectsService {
   constructor(
     private logService: LogService,
     private prisma: PrismaService,
+    private uploadService: UploadService,
   ) { }
 
   async findAll(data?: any) {
@@ -142,7 +147,7 @@ export class ProjectsService {
     };
   }
 
-  async create(data: any, logs?: any) {
+  async create(data: any, documents?: Express.Multer.File[], logs?: any) {
     const prisma = this.prisma;
 
     const duplicateName = await prisma.project.findFirst({
@@ -157,10 +162,12 @@ export class ProjectsService {
     }
 
     const transaction = await prisma.$transaction(async (tx) => {
-      const assetsInput = data.items ? JSON.parse(data.items) : null;
-      delete data.items;
-
       const productsInput = data.products || null;
+      const clientsInput = data.clientIds || null;
+      const vendorsInput = data.vendorIds || null;
+
+      delete data.vendorIds;
+      delete data.clientIds;
       delete data.products;
 
       const result = await tx.project.create({
@@ -169,30 +176,13 @@ export class ProjectsService {
         },
       });
 
-      if (assetsInput && Array.isArray(assetsInput)) {
-        const assets = await tx.asset.findMany({
-          where: { id: { in: assetsInput.map((id: number) => Number(id)) } },
-          select: { id: true, item_type: true },
-        });
-
-        const foundAssetIds = assets.map((asset) => asset.id);
-        const missingAssets = assetsInput.filter(
-          (id: number) => !foundAssetIds.includes(id),
+      if (documents && documents.length > 0) {
+        await this.handleDocuments(
+          documents,
+          result.id,
+          logs?.userId,
+          tx
         );
-        if (missingAssets.length > 0) {
-          throw new BadRequestException(
-            `Assets not found: ${missingAssets.join(', ')}`,
-          );
-        }
-
-        const assetMappings = assets.map((asset) => ({
-          projectId: result.id,
-          assetId: asset.id,
-        }));
-
-        await tx.projectAsset.createMany({
-          data: assetMappings,
-        });
       }
 
       // New products logic
@@ -220,6 +210,62 @@ export class ProjectsService {
 
         await tx.projectProduct.createMany({
           data: productMappings,
+        });
+      }
+
+      // clients
+      if (clientsInput && Array.isArray(clientsInput) && clientsInput.length > 0) {
+        const clients = await tx.mD_Clients.findMany({
+          where: { id: { in: clientsInput.map((id: number) => Number(id)) } },
+          select: { id: true, name: true },
+        });
+
+        const foundClientIds = clients.map((client) => client.id);
+        const missingClients = clientsInput.filter(
+          (id: number) => !foundClientIds.includes(id),
+        );
+
+        if (missingClients.length > 0) {
+          throw new BadRequestException(
+            `Clients not found: ${missingClients.join(', ')}`,
+          );
+        }
+
+        const clientMappings = clients.map((client) => ({
+          projectId: result.id,
+          clientId: client.id,
+        }));
+
+        await tx.projectClient.createMany({
+          data: clientMappings,
+        });
+      }
+
+      // vendor
+      if (vendorsInput && Array.isArray(vendorsInput) && vendorsInput.length > 0) {
+        const vendors = await tx.supplier.findMany({
+          where: { id: { in: vendorsInput.map((id: number) => Number(id)) } },
+          select: { id: true, supplier_name: true },
+        });
+
+        const foundVendorIds = vendors.map((vendor) => vendor.id);
+        const missingVendors = vendorsInput.filter(
+          (id: number) => !foundVendorIds.includes(id),
+        );
+
+        if (missingVendors.length > 0) {
+          throw new BadRequestException(
+            `Vendor not found: ${missingVendors.join(', ')}`,
+          );
+        }
+
+        const vendorMappings = vendors.map((vendor) => ({
+          projectId: result.id,
+          vendorId: vendor.id,
+        }));
+
+        await tx.projectVendor.createMany({
+          data: vendorMappings,
         });
       }
 
@@ -255,58 +301,80 @@ export class ProjectsService {
           id: result.id,
         },
         include: {
-          assets: {
-            include: {
-              asset: {
-                include: {
-                  Licenses: true,
-                  Documents: true,
-                  Computers: true,
-                },
-              },
-            },
-          },
           ProjectProduct: {
             include: {
               product: true,
             },
           },
+          ProjectDocs: {
+            include: {
+              document: true,
+            },
+          },
+          ProjectHistory: true
         },
       });
 
       const cleanProject = {
         ...project,
-        assets: project.assets.map((asset) => {
-          let detail;
-
-          // Pilih hanya satu kategori yang memiliki data
-          if (asset.asset.Licenses?.length) {
-            detail = asset.asset.Licenses;
-          } else if (asset.asset.Documents?.length) {
-            detail = asset.asset.Documents;
-          } else if (asset.asset.Computers?.length) {
-            detail = asset.asset.Computers;
-          }
-
-          return {
-            ...asset,
-            asset: {
-              id: asset.asset.id,
-              name: asset.asset.name,
-              item_type: asset.asset.item_type,
-              owner_name: asset.asset.owner_name,
-              created_at: asset.asset.created_at,
-              updated_at: asset.asset.updated_at,
-              detail,
-            },
-          };
-        }),
       };
 
       return cleanProject;
     });
 
     return transaction;
+  }
+
+  private async handleDocuments(
+    documents: Express.Multer.File[],
+    project_id: number,
+    userId: number | undefined,
+    tx: Prisma.TransactionClient,
+  ) {
+    for (const document of documents) {
+      try {
+        const fileUrl = this.uploadService.getFileUrl(document);
+        const fileName = document.originalname;
+
+        const asset = await tx.asset.create({
+          data: {
+            name: fileName,
+            item_type: 'project_docs',
+          },
+        });
+
+        const uploadedDocument = await tx.documents.create({
+          data: {
+            name: fileName,
+            isPublic: true,
+            filename: fileName,
+            filepath: fileUrl,
+            assetId: asset.id,
+          },
+        });
+
+        const log = {
+          item_type: Table.project,
+          userId: userId,
+        };
+
+        await this.logService.createLog(
+          log.item_type,
+          uploadedDocument,
+          log.userId,
+          tx,
+        );
+
+        await tx.projectDocs.create({
+          data: {
+            projectId: project_id,
+            documentId: uploadedDocument.id,
+          },
+        });
+      } catch (err) {
+        throw err;
+      }
+    }
   }
 
   async findOne2(id: number) {
@@ -331,19 +399,6 @@ export class ProjectsService {
   async findOne(id: number) {
     const project = await this.prisma.project.findUnique({
       where: { id },
-      include: {
-        assets: {
-          include: {
-            asset: {
-              include: {
-                Licenses: true,
-                Documents: true,
-                Computers: true,
-              },
-            },
-          },
-        },
-      },
     });
 
     if (!project) {
@@ -352,42 +407,11 @@ export class ProjectsService {
 
     let totalValue = 0;
 
-    const formattedAssets = project.assets.map((projectAsset) => {
-      const asset = projectAsset.asset;
-      let detail;
-
-      if (asset.Licenses?.length) {
-        detail = asset.Licenses;
-      } else if (asset.Documents?.length) {
-        detail = asset.Documents;
-      } else if (asset.Computers?.length) {
-        detail = asset.Computers;
-      }
-
-      const assetValue = detail
-        ? detail.reduce((sum, item) => sum + (item.price || 0), 0)
-        : 0;
-      totalValue += assetValue;
-
-      return {
-        ...projectAsset,
-        asset: {
-          id: asset.id,
-          name: asset.name,
-          item_type: asset.item_type,
-          owner_name: asset.owner_name,
-          created_at: asset.created_at,
-          updated_at: asset.updated_at,
-          detail,
-        },
-      };
-    });
     const total_value_with_asset = project.value + totalValue;
     return {
       ...project,
       total_value_asset: totalValue,
       total_value_with_asset,
-      assets: formattedAssets,
     };
 
   }
@@ -414,6 +438,12 @@ export class ProjectsService {
             product: true,
           },
         },
+        ProjectDocs: {
+          include: {
+            document: true,
+          },
+        },
+        ProjectHistory: true
       },
     });
 
@@ -424,7 +454,7 @@ export class ProjectsService {
     return project;
   }
 
-  async update(id: number, data: any, logs?: any) {
+  async update(id: number, data: any, documents?: Express.Multer.File[], logs?: any) {
     const exist = await this.prisma.project.findUnique({
       where: { id },
     });
@@ -449,16 +479,22 @@ export class ProjectsService {
 
     const prisma = this.prisma;
 
-    let assetsInput = null;
-    if (data.items) {
-      assetsInput = JSON.parse(data.items);
-      delete data.items;
-    }
-
     let productsInput = null;
     if (data.products) {
       productsInput = data.products;
       delete data.products;
+    }
+
+    let vendorsInput = null;
+    if (data.vendorIds) {
+      vendorsInput = data.vendorIds;
+      delete data.vendorIds;
+    }
+
+    let clientrsInput = null;
+    if (data.clientIds) {
+      clientrsInput = data.clientIds;
+      delete data.clientIds;
     }
 
     const transaction = await prisma.$transaction(async (tx) => {
@@ -478,6 +514,19 @@ export class ProjectsService {
         data.load = load.totalPerProject;
       }
 
+      if (data.deletedDocIds?.length) {
+        await tx.projectDocs.deleteMany({
+          where: {
+            id: { in: data.deletedDocIds },
+            projectId: id,
+          },
+        });
+      }
+
+      if (data.deletedDocIds) {
+        delete data.deletedDocIds
+      }
+
       const result = await tx.project.update({
         where: {
           id,
@@ -486,41 +535,6 @@ export class ProjectsService {
           ...data,
         },
       });
-
-      if (data.items) {
-        if (assetsInput && Array.isArray(assetsInput)) {
-          const assets = await tx.asset.findMany({
-            where: { id: { in: assetsInput.map((id: number) => Number(id)) } },
-            select: { id: true, item_type: true },
-          });
-
-          const foundAssetIds = assets.map((asset) => asset.id);
-          const missingAssets = assetsInput.filter(
-            (id: number) => !foundAssetIds.includes(id),
-          );
-
-          if (missingAssets.length > 0) {
-            throw new BadRequestException(
-              `Assets not found: ${missingAssets.join(', ')}`,
-            );
-          }
-
-          await tx.projectAsset.deleteMany({
-            where: {
-              projectId: id,
-            },
-          });
-
-          const assetMappings = assets.map((asset) => ({
-            projectId: result.id,
-            assetId: asset.id,
-          }));
-
-          await tx.projectAsset.createMany({
-            data: assetMappings,
-          });
-        }
-      }
 
       // Handle products update
       if (productsInput !== null) {
@@ -567,7 +581,142 @@ export class ProjectsService {
         }
       }
 
+      // Handle clients update
+      if (clientrsInput !== null) {
+        if (Array.isArray(clientrsInput) && clientrsInput.length > 0) {
+          const clients = await tx.mD_Clients.findMany({
+            where: { id: { in: clientrsInput.map((id: number) => Number(id)) } },
+            select: { id: true, name: true },
+          });
+
+          const foundClientIds = clients.map((client) => client.id);
+          const missingClients = clientrsInput.filter(
+            (id: number) => !foundClientIds.includes(id),
+          );
+
+          if (missingClients.length > 0) {
+            throw new BadRequestException(
+              `Client not found: ${missingClients.join(', ')}`,
+            );
+          }
+
+          // Delete existing clients relationships
+          await tx.projectClient.deleteMany({
+            where: {
+              projectId: id,
+            },
+          });
+
+          // Create new clients relationships
+          const clientMappings = clients.map((client) => ({
+            projectId: result.id,
+            clientId: client.id,
+          }));
+
+          await tx.projectClient.createMany({
+            data: clientMappings,
+          });
+        } else {
+          // If clientrsInput is empty array, delete all existing relationships
+          await tx.projectClient.deleteMany({
+            where: {
+              projectId: id,
+            },
+          });
+        }
+      }
+
+      // Handle vendor update
+      if (vendorsInput !== null) {
+        if (Array.isArray(vendorsInput) && vendorsInput.length > 0) {
+          const vendors = await tx.supplier.findMany({
+            where: { id: { in: vendorsInput.map((id: number) => Number(id)) } },
+            select: { id: true, supplier_name: true },
+          });
+
+          const foundVendorIds = vendors.map((client) => client.id);
+          const missingVendors = vendorsInput.filter(
+            (id: number) => !foundVendorIds.includes(id),
+          );
+
+          if (missingVendors.length > 0) {
+            throw new BadRequestException(
+              `Vendor not found: ${missingVendors.join(', ')}`,
+            );
+          }
+
+          // Delete existing vendors relationships
+          await tx.projectVendor.deleteMany({
+            where: {
+              projectId: id,
+            },
+          });
+
+          // Create new vendors relationships
+          const vendorMappings = vendors.map((vendor) => ({
+            projectId: result.id,
+            vendorId: vendor.id,
+          }));
+
+          await tx.projectVendor.createMany({
+            data: vendorMappings,
+          });
+        } else {
+          // If vendorsInput is empty array, delete all existing relationships
+          await tx.projectVendor.deleteMany({
+            where: {
+              projectId: id,
+            },
+          });
+        }
+      }
+
       await this.calculateWeightPersonPerProject(id);
+
+      // Tambah dokumen baru
+      if (documents && documents.length > 0) {
+        await this.handleDocuments(
+          documents,
+          result.id,
+          logs?.userId,
+          tx,
+        );
+      }
+
+      //project history
+      if (exist.phase !== result.phase) {
+        await tx.projectHistory.create({
+          data: {
+            projectId: result.id,
+            phase: exist.phase,
+            status: exist.status,
+            value: {
+              name: exist.name,
+              description: exist.account_type,
+              frequency: exist.frequency,
+              phase: exist.phase,
+              project_number: exist.project_number,
+              risk: exist.risk,
+              type_output: exist.type_output,
+              status: exist.status,
+              solution_start: exist.solution_start,
+              solution_end: exist.solution_end,
+              remarks: exist.remarks,
+              mou_date: exist.mou_date,
+              mou_number: exist.mou_number,
+              poc_start: exist.poc_start,
+              poc_end: exist.poc_end,
+              kickoff: exist.kickoff,
+              final_uat: exist.final_uat,
+              go_live: exist.go_live,
+              baso_date: exist.baso_date,
+              baso_number: exist.baso_number,
+              bast_date: exist.bast_date,
+              bast_number: exist.bast_number,
+            } as Prisma.InputJsonValue
+          },
+        })
+      }
 
       if (logs) {
         await this.logService.updateLog(
@@ -585,16 +734,17 @@ export class ProjectsService {
           id: result.id,
         },
         include: {
-          assets: {
-            include: {
-              asset: true,
-            },
-          },
           ProjectProduct: {
             include: {
               product: true,
             },
           },
+          ProjectDocs: {
+            include: {
+              document: true,
+            },
+          },
+          ProjectHistory: true
         },
       });
       return project;
@@ -609,6 +759,45 @@ export class ProjectsService {
     const prisma = this.prisma;
 
     const transaction = await prisma.$transaction(async (tx) => {
+      const docs_relateds = await tx.projectDocs.findMany({
+        where: {
+          projectId: id,
+        },
+        include: {
+          document: true,
+        }
+      });
+
+      for (const docs_related of docs_relateds) {
+        const filePath = path.join(
+          process.cwd(),
+          'public',
+          'assets',
+          'documents',
+          docs_related.document.filepath,
+        );
+
+        try {
+          await fs.unlink(filePath);
+        } catch (err) {
+          logger.error(err);
+        }
+
+        const doc = await tx.documents.delete({
+          where: {
+            id: docs_related.documentId,
+          },
+        });
+
+        if (doc.assetId) {
+          await tx.asset.delete({
+            where: {
+              id: doc.assetId,
+            },
+          });
+        }
+      }
+
       const result = await tx.project.delete({
         where: {
           id,
