@@ -227,6 +227,8 @@ model Project {
   baso_number    String?
   bast_date      DateTime?
   bast_number    String?
+  po_pks_number  String?
+  po_pks_date    DateTime?
 
   client_id Int?
 
@@ -249,7 +251,7 @@ model Project {
 model ProjectCounter {
   id          Int      @id @default(autoincrement())
   phase       String
-  type_output String 
+  type_output String
   year        Int
   counter     Int      @default(0)
   created_at  DateTime @default(now())

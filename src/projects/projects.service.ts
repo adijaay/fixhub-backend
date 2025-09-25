@@ -43,7 +43,7 @@ function getValueWeight(value: number): number {
 }
 
 const riskWeights: Record<string, number> = {
-  SMALL: 0.3,
+  LOW: 0.3,
   MEDIUM: 1,
   HIGH: 2,
 };
