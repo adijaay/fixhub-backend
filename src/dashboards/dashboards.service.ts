@@ -819,10 +819,10 @@ export class DashboardsService {
 
     // Group by Status using Prisma groupBy
     const statusGroups = await prisma.project.groupBy({
-      by: ['status'],
+      by: ['project_status'],
       where: filters,
       _count: {
-        status: true,
+        project_status: true,
       },
       _sum: {
         value: true,
@@ -917,9 +917,9 @@ export class DashboardsService {
 
     // Transform data for donut charts
     const statusChart: DonutChartData[] = statusGroups.map(group => ({
-      label: group.status || 'Unknown',
+      label: group.project_status || 'Unknown',
       value: group._sum.value || 0,
-      count: group._count.status,
+      count: group._count.project_status,
     }));
 
     const phaseChart: DonutChartData[] = phaseGroups.map(group => ({
@@ -987,7 +987,7 @@ export class DashboardsService {
 
     // Mengelompokkan proyek berdasarkan status
     const groupedData = projects.reduce((acc, project) => {
-      const status = project.status;
+      const status = project.project_status;
       if (!acc[status]) {
         acc[status] = 0;
       }
