@@ -229,7 +229,7 @@ export class ProjectsService {
         const productMappings = products.map((product) => ({
           projectId: result.id,
           productId: product.id,
-          status: 'On Going'
+          status: 'on_going'
         }));
 
         await tx.projectProduct.createMany({
@@ -670,7 +670,8 @@ export class ProjectsService {
           data: {
             projectId: result.id,
             phase: exist.phase,
-            status: exist.status,
+            status_phase: exist.phase_status,
+            status_project: exist.project_status,
             value: {
               name: exist.name,
               description: exist.account_type,
@@ -679,7 +680,8 @@ export class ProjectsService {
               project_number: exist.project_number,
               risk: exist.risk,
               type_output: exist.type_output,
-              status: exist.status,
+              project_status: exist.project_status,
+              phase_status: exist.phase_status,
               solution_start: exist.solution_start,
               solution_end: exist.solution_end,
               remarks: exist.remarks,
@@ -694,7 +696,6 @@ export class ProjectsService {
               baso_number: exist.baso_number,
               bast_date: exist.bast_date,
               bast_number: exist.bast_number,
-              project_status: exist.project_status
             } as Prisma.InputJsonValue
           },
         })

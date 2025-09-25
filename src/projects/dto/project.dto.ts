@@ -104,9 +104,6 @@ export class ProjectDTO {
   @IsNumber({}, { each: true })
   products?: number[];
 
-  @IsString()
-  status: string;
-
   @IsOptional()
   @Type(() => Date)
   @IsDate()
@@ -222,8 +219,14 @@ export class ProjectDTO {
   po_pks_date?: Date
 
   @IsString()
-  @IsIn(['cancel', 'ongoing', 'done'], {
-    message: 'project_status must be one of: cancel, ongoing, done'
+  @IsIn(['cancel', 'on_going', 'done', 'suspend'], {
+    message: 'project_status must be one of: cancel, on_going, done'
   })
   project_status: string;
+  
+  @IsString()
+  @IsIn(['cancel', 'on_going', 'done', 'suspend'], {
+    message: 'project_status must be one of: cancel, on_going, done'
+  })
+  phase_status: string;
 }

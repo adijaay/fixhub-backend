@@ -1,5 +1,5 @@
 import { Transform } from "class-transformer";
-import { IsNotEmpty, IsNumber, IsOptional, IsString } from "class-validator";
+import { IsIn, IsNotEmpty, IsNumber, IsOptional, IsString } from "class-validator";
 
 export class CreateProjectDProductsDto {
     @IsNotEmpty()
@@ -24,6 +24,9 @@ export class CreateProjectDProductsDto {
 
     @IsString()
     @IsNotEmpty()
+    @IsIn(['cancel', 'on_going', 'done', 'suspend'], {
+        message: 'project_status must be one of: cancel, on_going, done'
+    })
     status: string;
 
     @IsString()
