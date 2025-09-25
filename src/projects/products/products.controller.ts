@@ -6,6 +6,7 @@ import { Permission } from 'src/utils/permissions';
 import { ProductsService } from './products.service';
 import { Table } from 'src/constants';
 import { CreateProjectDProductsDto } from './dto/create.dto';
+import { UpdateProjectDProductsDto } from './dto/udpate.dto';
 
 @Controller('projects/products')
 export class ProductsController {
@@ -96,7 +97,7 @@ export class ProductsController {
   @Permission(ModuleConstantKey.projects, 'u')
   async update(
     @Query('id') id: number,
-    @Body() data: CreateProjectDProductsDto,
+    @Body() data: UpdateProjectDProductsDto,
     @Request() req: any,
   ) {
     try {
