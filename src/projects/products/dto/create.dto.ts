@@ -27,6 +27,6 @@ export class CreateProjectDProductsDto {
     status: string;
 
     @IsString()
-    @IsNotEmpty()
+    @IsOptional()
     desc: string;
 }
