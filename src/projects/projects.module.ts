@@ -7,6 +7,7 @@ import { UsersModule } from './users/projectusers.module';
 import { RolesModule } from './roles/roles.module';
 import { ProductsModule } from './products/products.module';
 import { DetailsModule } from './details/details.module';
+// import { BulkModule } from './bulk/bulk.module';
 
 @Module({
   controllers: [ProjectsController],
@@ -16,6 +17,8 @@ import { DetailsModule } from './details/details.module';
     LogService,
     UploadService,
   ],
-  imports: [UsersModule, RolesModule, ProductsModule, DetailsModule],
+  imports: [UsersModule, RolesModule, ProductsModule, DetailsModule, 
+    // BulkModule
+    ],
 })
 export class ProjectsModule {}

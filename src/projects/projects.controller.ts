@@ -26,11 +26,41 @@ import { multerConfig } from 'multer.config';
 import { UploadConstantKey } from 'src/constants/upload.constant';
 import { UpdateProjectDTO } from './dto/update-project.dto';
 
+interface GenerateNumberDto {
+  phase: string;
+  type_output: string;
+  count?: number;
+}
+
 @Controller('projects')
 export class ProjectsController {
   constructor(
     private readonly projectsService: ProjectsService,
   ) { }
+
+  // @Post('generate')
+  // async generateNumber(@Body() dto: GenerateNumberDto) {
+  //   const { phase, type_output, count = 1 } = dto;
+
+  //   if (count === 1) {
+  //     const projectNumber = await this.projectsService.generateProjectNumber(phase, type_output);
+  //     return {
+  //       success: true,
+  //       phase,
+  //       type_output,
+  //       project_number: projectNumber,
+  //     };
+  //   }
+
+  //   const numbers = await this.projectsService.generateBatch(phase, type_output, count);
+  //   return {
+  //     success: true,
+  //     phase,
+  //     type_output,
+  //     count: numbers.length,
+  //     project_numbers: numbers,
+  //   };
+  // }
 
   @UseGuards(JwtAuthGuard)
   @HttpCode(200)

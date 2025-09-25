@@ -161,13 +161,36 @@ export class ProjectsService {
       throw new BadRequestException(`Project name '${data.name}' already exists`);
     }
 
+    if (data?.client_id) {
+      const client = await prisma.mD_Clients.findUnique({
+        where: { id: data.client_id },
+        select: { id: true }
+      });
+      if (!client) {
+        throw new BadRequestException(`Client not found`);
+      }
+    }
+
+    if (data.project_number) {
+      const projectNumber = await prisma.project.findFirst({
+        where: {
+          project_number: data.project_number,
+        },
+        select: { id: true }
+      });
+      if (projectNumber) {
+        throw new BadRequestException(`Project number '${data.project_number}' already exists`);
+      }
+    } else {
+      const projectNumber = await this.generateProjectNumber(data.phase, data.type_output);
+      data.project_number = projectNumber;
+    }
+
     const transaction = await prisma.$transaction(async (tx) => {
       const productsInput = data.products || null;
-      const clientsInput = data.clientIds || null;
       const vendorsInput = data.vendorIds || null;
 
       delete data.vendorIds;
-      delete data.clientIds;
       delete data.products;
 
       const result = await tx.project.create({
@@ -206,38 +229,11 @@ export class ProjectsService {
         const productMappings = products.map((product) => ({
           projectId: result.id,
           productId: product.id,
+          status: 'On Going'
         }));
 
         await tx.projectProduct.createMany({
           data: productMappings,
-        });
-      }
-
-      // clients
-      if (clientsInput && Array.isArray(clientsInput) && clientsInput.length > 0) {
-        const clients = await tx.mD_Clients.findMany({
-          where: { id: { in: clientsInput.map((id: number) => Number(id)) } },
-          select: { id: true, name: true },
-        });
-
-        const foundClientIds = clients.map((client) => client.id);
-        const missingClients = clientsInput.filter(
-          (id: number) => !foundClientIds.includes(id),
-        );
-
-        if (missingClients.length > 0) {
-          throw new BadRequestException(
-            `Clients not found: ${missingClients.join(', ')}`,
-          );
-        }
-
-        const clientMappings = clients.map((client) => ({
-          projectId: result.id,
-          clientId: client.id,
-        }));
-
-        await tx.projectClient.createMany({
-          data: clientMappings,
         });
       }
 
@@ -443,7 +439,8 @@ export class ProjectsService {
             document: true,
           },
         },
-        ProjectHistory: true
+        ProjectHistory: true,
+        client: true
       },
     });
 
@@ -491,10 +488,14 @@ export class ProjectsService {
       delete data.vendorIds;
     }
 
-    let clientrsInput = null;
-    if (data.clientIds) {
-      clientrsInput = data.clientIds;
-      delete data.clientIds;
+    if (data?.client_id) {
+      const client = await prisma.mD_Clients.findUnique({
+        where: { id: data.client_id },
+        select: { id: true }
+      });
+      if (!client) {
+        throw new BadRequestException(`Client not found`);
+      }
     }
 
     const transaction = await prisma.$transaction(async (tx) => {
@@ -539,6 +540,7 @@ export class ProjectsService {
       // Handle products update
       if (productsInput !== null) {
         if (Array.isArray(productsInput) && productsInput.length > 0) {
+          // Validate products exist
           const products = await tx.products.findMany({
             where: { id: { in: productsInput.map((id: number) => Number(id)) } },
             select: { id: true, name: true },
@@ -555,74 +557,51 @@ export class ProjectsService {
             );
           }
 
-          // Delete existing product relationships
-          await tx.projectProduct.deleteMany({
-            where: {
-              projectId: id,
-            },
+          // Get existing relationships
+          const existingRelations = await tx.projectProduct.findMany({
+            where: { projectId: id },
+            select: { productId: true },
           });
 
-          // Create new product relationships
-          const productMappings = products.map((product) => ({
-            projectId: result.id,
-            productId: product.id,
-          }));
+          const existingProductIds = existingRelations.map(rel => rel.productId);
+          const inputProductIds = productsInput.map((id: number) => Number(id));
 
-          await tx.projectProduct.createMany({
-            data: productMappings,
-          });
-        } else {
-          // If productsInput is empty array, delete all existing relationships
-          await tx.projectProduct.deleteMany({
-            where: {
-              projectId: id,
-            },
-          });
-        }
-      }
+          // Determine what to create and what to delete
+          const toCreate = inputProductIds.filter(productId => !existingProductIds.includes(productId));
+          const toDelete = existingProductIds.filter(productId => !inputProductIds.includes(productId));
 
-      // Handle clients update
-      if (clientrsInput !== null) {
-        if (Array.isArray(clientrsInput) && clientrsInput.length > 0) {
-          const clients = await tx.mD_Clients.findMany({
-            where: { id: { in: clientrsInput.map((id: number) => Number(id)) } },
-            select: { id: true, name: true },
-          });
-
-          const foundClientIds = clients.map((client) => client.id);
-          const missingClients = clientrsInput.filter(
-            (id: number) => !foundClientIds.includes(id),
-          );
-
-          if (missingClients.length > 0) {
-            throw new BadRequestException(
-              `Client not found: ${missingClients.join(', ')}`,
-            );
+          // Delete removed relationships
+          if (toDelete.length > 0) {
+            await tx.projectProduct.deleteMany({
+              where: {
+                projectId: id,
+                productId: { in: toDelete },
+              },
+            });
           }
 
-          // Delete existing clients relationships
-          await tx.projectClient.deleteMany({
-            where: {
+          // Create new relationships
+          if (toCreate.length > 0) {
+            const productMappings = toCreate.map((productId) => ({
               projectId: id,
-            },
-          });
+              productId: productId,
+            }));
 
-          // Create new clients relationships
-          const clientMappings = clients.map((client) => ({
-            projectId: result.id,
-            clientId: client.id,
-          }));
+            await tx.projectProduct.createMany({
+              data: productMappings,
+            });
+          }
 
-          await tx.projectClient.createMany({
-            data: clientMappings,
-          });
+          // Log what happened
+          console.log(`Project ${id}: Created ${toCreate.length} relationships, Deleted ${toDelete.length} relationships, Kept ${existingProductIds.filter(id => inputProductIds.includes(id)).length} relationships`);
+
         } else {
-          // If clientrsInput is empty array, delete all existing relationships
-          await tx.projectClient.deleteMany({
-            where: {
-              projectId: id,
-            },
+          // If productsInput is empty array, delete all existing relationships
+          const deleteResult = await tx.projectProduct.deleteMany({
+            where: { projectId: id },
           });
+
+          console.log(`Project ${id}: Deleted all ${deleteResult.count} product relationships`);
         }
       }
 
@@ -1119,5 +1098,235 @@ export class ProjectsService {
     });
 
     return projectUsers.reduce((total, user) => total + user.weight, 0);
+  }
+
+  // projectNumber
+
+  private getPhaseAbbreviation(phase: string): string {
+    switch (phase) {
+      case 'Solution_Design_(Presales)_EA':
+        return 'EA';
+      case 'Solution_Design_(Presales)_GA':
+        return 'GA';
+      case 'Solution_Service_Delivery':
+        return 'SSD';
+      case 'PoC':
+        return 'POC';
+      case 'Delivery':
+        return 'DELIV';
+      case 'Operational_Maintenance':
+        return 'OPS';
+      case 'Development_from_Scratch_(including_STG)':
+        return 'DEV';
+      default:
+        return 'EAEA';
+    }
+  }
+  private getTypeOutputAbbreviation(typeOutput: string): string {
+    switch (typeOutput) {
+      case 'COTS':
+        return 'COTS';
+      case 'Solution':
+        return 'SOL';
+      case 'Customation':
+        return 'CUS';
+      case 'COTS_Onpremise':
+        return 'COTSONPREM';
+      case 'Customation_Onpremise':
+        return 'CUSONPREM';
+      default:
+        throw new BadRequestException(`Unknown typeOutput: ${typeOutput}`);
+    }
+  }
+
+  async generateProjectNumber(phase: string, typeOutput: string): Promise<string> {
+    const currentYear = new Date().getFullYear();
+    const yearSuffix = currentYear.toString().slice(-2); // 25 untuk 2025
+
+    const phaseAbbr = this.getPhaseAbbreviation(phase);
+    const typeOutputAbbr = this.getTypeOutputAbbreviation(typeOutput);
+    const prefix = `${phaseAbbr}${yearSuffix}${typeOutputAbbr}`;
+
+    return await this.prisma.$transaction(async (tx) => {
+      const counterRecord = await tx.projectCounter.upsert({
+        where: {
+          phase_type_output_year: {
+            phase: phase,
+            type_output: typeOutput,
+            year: currentYear,
+          },
+        },
+        update: {
+          counter: {
+            increment: 1,
+          },
+          updated_at: new Date(),
+        },
+        create: {
+          phase: phase,
+          type_output: typeOutput,
+          year: currentYear,
+          counter: 1,
+        },
+      });
+
+      const paddedNumber = counterRecord.counter.toString().padStart(3, '0');
+      const projectNumber = `${prefix}${paddedNumber}`;
+
+      return projectNumber;
+    });
+  }
+
+  async getCurrentCounter(phase: string, typeOutput: string, year?: number): Promise<number> {
+    const targetYear = year || new Date().getFullYear();
+
+    const counter = await this.prisma.projectCounter.findUnique({
+      where: {
+        phase_type_output_year: {
+          phase: phase,
+          type_output: typeOutput,
+          year: targetYear,
+        },
+      },
+    });
+
+    return counter?.counter || 0;
+  }
+
+  async getAllCountersByPhase(phase: string, year?: number): Promise<any[]> {
+    const targetYear = year || new Date().getFullYear();
+
+    return await this.prisma.projectCounter.findMany({
+      where: {
+        phase: phase,
+        year: targetYear,
+      },
+      orderBy: {
+        type_output: 'asc',
+      },
+    });
+  }
+
+  async getAllCountersByTypeOutput(typeOutput: string, year?: number): Promise<any[]> {
+    const targetYear = year || new Date().getFullYear();
+
+    return await this.prisma.projectCounter.findMany({
+      where: {
+        type_output: typeOutput,
+        year: targetYear,
+      },
+      orderBy: {
+        phase: 'asc',
+      },
+    });
+  }
+
+  async getAllCounters(year?: number): Promise<any[]> {
+    const targetYear = year || new Date().getFullYear();
+
+    return await this.prisma.projectCounter.findMany({
+      where: {
+        year: targetYear,
+      },
+      orderBy: [
+        { phase: 'asc' },
+        { type_output: 'asc' },
+      ],
+    });
+  }
+
+  async resetCounter(phase: string, typeOutput: string, year?: number): Promise<void> {
+    const targetYear = year || new Date().getFullYear();
+
+    await this.prisma.projectCounter.upsert({
+      where: {
+        phase_type_output_year: {
+          phase: phase,
+          type_output: typeOutput,
+          year: targetYear,
+        },
+      },
+      update: {
+        counter: 0,
+        updated_at: new Date(),
+      },
+      create: {
+        phase: phase,
+        type_output: typeOutput,
+        year: targetYear,
+        counter: 0,
+      },
+    });
+
+  }
+
+  async resetAllCountersForPhase(phase: string, year?: number): Promise<number> {
+    const targetYear = year || new Date().getFullYear();
+
+    const result = await this.prisma.projectCounter.updateMany({
+      where: {
+        phase: phase,
+        year: targetYear
+      },
+      data: {
+        counter: 0,
+        updated_at: new Date(),
+      },
+    });
+
+    return result.count;
+  }
+
+  async generateBatch(phase: string, typeOutput: string, count: number): Promise<string[]> {
+    const numbers: string[] = [];
+
+    for (let i = 0; i < count; i++) {
+      const number = await this.generateProjectNumber(phase, typeOutput);
+      numbers.push(number);
+    }
+
+    return numbers;
+  }
+
+  async getProjectStats(year?: number): Promise<any> {
+    const targetYear = year || new Date().getFullYear();
+
+    const counters = await this.prisma.projectCounter.findMany({
+      where: { year: targetYear },
+    });
+
+    // Group by phase
+    const byPhase = counters.reduce((acc, counter) => {
+      if (!acc[counter.phase]) {
+        acc[counter.phase] = [];
+      }
+      acc[counter.phase].push({
+        type_output: counter.type_output,
+        counter: counter.counter,
+      });
+      return acc;
+    }, {} as Record<string, any[]>);
+
+    // Group by type_output
+    const byTypeOutput = counters.reduce((acc, counter) => {
+      if (!acc[counter.type_output]) {
+        acc[counter.type_output] = [];
+      }
+      acc[counter.type_output].push({
+        phase: counter.phase,
+        counter: counter.counter,
+      });
+      return acc;
+    }, {} as Record<string, any[]>);
+
+    const totalCounters = counters.reduce((sum, c) => sum + c.counter, 0);
+
+    return {
+      year: targetYear,
+      total_combinations: counters.length,
+      total_counters: totalCounters,
+      by_phase: byPhase,
+      by_type_output: byTypeOutput,
+    };
   }
 }

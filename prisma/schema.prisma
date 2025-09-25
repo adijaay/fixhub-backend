@@ -227,8 +227,11 @@ model Project {
   baso_number    String?
   bast_date      DateTime?
   bast_number    String?
-  created_at     DateTime  @default(now())
-  updated_at     DateTime? @updatedAt
+
+  client_id Int?
+
+  created_at DateTime  @default(now())
+  updated_at DateTime? @updatedAt
 
   ProjectUser        ProjectUser[]
   ProjectProduct     ProjectProduct[]
@@ -238,8 +241,22 @@ model Project {
   ProjectDetailsDocs ProjectDetailsDocs[]
   ProjectClient      ProjectClient[]
   ProjectVendor      ProjectVendor[]
+  client             MD_Clients?          @relation(fields: [client_id], references: [id], onDelete: SetNull)
 
   @@map("projects")
+}
+
+model ProjectCounter {
+  id          Int      @id @default(autoincrement())
+  phase       String
+  type_output String 
+  year        Int
+  counter     Int      @default(0)
+  created_at  DateTime @default(now())
+  updated_at  DateTime @updatedAt
+
+  @@unique([phase, type_output, year])
+  @@map("project_counters")
 }
 
 model ProjectDocs {
@@ -321,6 +338,8 @@ model ProjectProduct {
   id         Int       @id @default(autoincrement())
   projectId  Int
   productId  Int
+  desc       String?
+  status     String?
   created_at DateTime  @default(now())
   updated_at DateTime? @updatedAt
 
@@ -920,6 +939,7 @@ model MD_Clients {
   created_at    DateTime        @default(now())
   updated_at    DateTime?       @updatedAt
   ProjectClient ProjectClient[]
+  Project       Project[]
 
   @@map("md_clients")
 }
