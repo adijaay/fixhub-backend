@@ -71,9 +71,10 @@ export class UpdateProjectDTO {
     })
     project_status: string;
 
+    @IsOptional()
     @IsString()
     @IsIn(['cancel', 'on_going', 'done', 'suspend'], {
-        message: 'project_status must be one of: cancel, on_going, done, suspend'
+        message: 'phase_status must be one of: cancel, on_going, done, suspend'
     })
     @Transform(({ value }) => {
         if (typeof value !== 'string') return value;
