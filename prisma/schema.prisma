@@ -246,6 +246,19 @@ model Project {
   @@map("projects")
 }
 
+model ProjectCounter {
+  id          Int      @id @default(autoincrement())
+  phase       String
+  type_output String 
+  year        Int
+  counter     Int      @default(0)
+  created_at  DateTime @default(now())
+  updated_at  DateTime @updatedAt
+
+  @@unique([phase, type_output, year])
+  @@map("project_counters")
+}
+
 model ProjectDocs {
   id         Int      @id @default(autoincrement())
   projectId  Int
