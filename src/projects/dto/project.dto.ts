@@ -204,7 +204,7 @@ export class ProjectDTO {
 
   @IsOptional()
   @Type(() => Number)
-  @IsNumber({}, { message: 'category_id must be a valid number' })
+  @IsNumber({}, { message: 'client_id must be a valid number' })
   client_id?: number;
 
   @IsOptional()
