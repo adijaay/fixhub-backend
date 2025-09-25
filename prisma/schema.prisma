@@ -212,7 +212,8 @@ model Project {
   risk           String?
   frequency      String?
   load           Float?
-  status         String?
+  phase_status   String?
+  // status         String?
   project_status String?
   solution_start DateTime?
   solution_end   DateTime?
@@ -276,13 +277,14 @@ model ProjectDocs {
 }
 
 model ProjectHistory {
-  id         Int       @id @default(autoincrement())
-  projectId  Int
-  value      Json?
-  phase      String?
-  status     String?
-  created_at DateTime  @default(now())
-  updated_at DateTime? @updatedAt
+  id             Int       @id @default(autoincrement())
+  projectId      Int
+  value          Json?
+  phase          String?
+  status_phase   String?
+  status_project String?
+  created_at     DateTime  @default(now())
+  updated_at     DateTime? @updatedAt
 
   project Project @relation(fields: [projectId], references: [id], onDelete: Cascade)
 

@@ -61,15 +61,26 @@ export class UpdateProjectDTO {
     @IsNumber({}, { each: true })
     products?: number[];
 
+    @IsString()
+    @IsIn(['cancel', 'on_going', 'done', 'suspend'], {
+        message: 'project_status must be one of: cancel, on_going, done, suspend'
+    })
+    @Transform(({ value }) => {
+        if (typeof value !== 'string') return value;
+        return value.toLowerCase().trim();
+    })
+    project_status: string;
+
     @IsOptional()
     @IsString()
-    status: string;
-
-    @IsIn(['cancel', 'ongoing', 'done'], {
-        message: 'project_status must be one of: cancel, ongoing, done'
+    @IsIn(['cancel', 'on_going', 'done', 'suspend'], {
+        message: 'phase_status must be one of: cancel, on_going, done, suspend'
     })
-    @IsString()
-    project_status: string;
+    @Transform(({ value }) => {
+        if (typeof value !== 'string') return value;
+        return value.toLowerCase().trim();
+    })
+    phase_status: string;
 
     @IsOptional()
     @Type(() => Date)
