@@ -218,13 +218,11 @@ export class ProjectDTO {
   @IsDate()
   po_pks_date?: Date
 
-  @IsString()
   @IsIn(['cancel', 'on_going', 'done', 'suspend'], {
     message: 'project_status must be one of: cancel, on_going, done'
   })
   project_status: string;
   
-  @IsString()
   @IsIn(['cancel', 'on_going', 'done', 'suspend'], {
     message: 'project_status must be one of: cancel, on_going, done'
   })
