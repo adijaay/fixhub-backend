@@ -161,13 +161,21 @@ export class ProjectsService {
       throw new BadRequestException(`Project name '${data.name}' already exists`);
     }
 
+    if (data?.client_id) {
+      const client = await prisma.mD_Clients.findUnique({
+        where: { id: data.client_id },
+        select: { id: true }
+      });
+      if (!client) {
+        throw new BadRequestException(`Client not found`);
+      }
+    }
+
     const transaction = await prisma.$transaction(async (tx) => {
       const productsInput = data.products || null;
-      const clientsInput = data.clientIds || null;
       const vendorsInput = data.vendorIds || null;
 
       delete data.vendorIds;
-      delete data.clientIds;
       delete data.products;
 
       const result = await tx.project.create({
@@ -206,38 +214,11 @@ export class ProjectsService {
         const productMappings = products.map((product) => ({
           projectId: result.id,
           productId: product.id,
+          status: 'On Going'
         }));
 
         await tx.projectProduct.createMany({
           data: productMappings,
-        });
-      }
-
-      // clients
-      if (clientsInput && Array.isArray(clientsInput) && clientsInput.length > 0) {
-        const clients = await tx.mD_Clients.findMany({
-          where: { id: { in: clientsInput.map((id: number) => Number(id)) } },
-          select: { id: true, name: true },
-        });
-
-        const foundClientIds = clients.map((client) => client.id);
-        const missingClients = clientsInput.filter(
-          (id: number) => !foundClientIds.includes(id),
-        );
-
-        if (missingClients.length > 0) {
-          throw new BadRequestException(
-            `Clients not found: ${missingClients.join(', ')}`,
-          );
-        }
-
-        const clientMappings = clients.map((client) => ({
-          projectId: result.id,
-          clientId: client.id,
-        }));
-
-        await tx.projectClient.createMany({
-          data: clientMappings,
         });
       }
 
@@ -491,10 +472,14 @@ export class ProjectsService {
       delete data.vendorIds;
     }
 
-    let clientrsInput = null;
-    if (data.clientIds) {
-      clientrsInput = data.clientIds;
-      delete data.clientIds;
+    if (data?.client_id) {
+      const client = await prisma.mD_Clients.findUnique({
+        where: { id: data.client_id },
+        select: { id: true }
+      });
+      if (!client) {
+        throw new BadRequestException(`Client not found`);
+      }
     }
 
     const transaction = await prisma.$transaction(async (tx) => {
@@ -574,51 +559,6 @@ export class ProjectsService {
         } else {
           // If productsInput is empty array, delete all existing relationships
           await tx.projectProduct.deleteMany({
-            where: {
-              projectId: id,
-            },
-          });
-        }
-      }
-
-      // Handle clients update
-      if (clientrsInput !== null) {
-        if (Array.isArray(clientrsInput) && clientrsInput.length > 0) {
-          const clients = await tx.mD_Clients.findMany({
-            where: { id: { in: clientrsInput.map((id: number) => Number(id)) } },
-            select: { id: true, name: true },
-          });
-
-          const foundClientIds = clients.map((client) => client.id);
-          const missingClients = clientrsInput.filter(
-            (id: number) => !foundClientIds.includes(id),
-          );
-
-          if (missingClients.length > 0) {
-            throw new BadRequestException(
-              `Client not found: ${missingClients.join(', ')}`,
-            );
-          }
-
-          // Delete existing clients relationships
-          await tx.projectClient.deleteMany({
-            where: {
-              projectId: id,
-            },
-          });
-
-          // Create new clients relationships
-          const clientMappings = clients.map((client) => ({
-            projectId: result.id,
-            clientId: client.id,
-          }));
-
-          await tx.projectClient.createMany({
-            data: clientMappings,
-          });
-        } else {
-          // If clientrsInput is empty array, delete all existing relationships
-          await tx.projectClient.deleteMany({
             where: {
               projectId: id,
             },

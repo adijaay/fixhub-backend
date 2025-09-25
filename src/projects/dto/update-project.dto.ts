@@ -174,4 +174,9 @@ export class UpdateProjectDTO {
     @IsArray()
     @IsNumber({}, { each: true })
     deletedDocIds?: number[];
+
+    @IsOptional()
+    @Type(() => Number)
+    @IsNumber({}, { message: 'category_id must be a valid number' })
+    client_id?: number;
 }

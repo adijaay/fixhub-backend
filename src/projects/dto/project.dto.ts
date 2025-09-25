@@ -201,4 +201,9 @@ export class ProjectDTO {
   @IsArray()
   @IsNumber({}, { each: true })
   vendorIds?: number[];
+
+  @IsOptional()
+  @Type(() => Number)
+  @IsNumber({}, { message: 'category_id must be a valid number' })
+  client_id?: number;
 }
