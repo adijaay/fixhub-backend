@@ -34,7 +34,7 @@ export enum ValueProject {
 }
 
 export enum RiskLevelProject {
-  SMALL = 'SMALL',
+  LOW = 'LOW',
   MEDIUM = 'MEDIUM',
   HIGH = 'HIGH',
 }
@@ -82,7 +82,7 @@ export class ProjectDTO {
   phase?: PhaseProject;
 
   @IsOptional()
-  @IsEnum(RiskLevelProject, { message: 'risk must be SMALL, MEDIUM, or HIGH' })
+  @IsEnum(RiskLevelProject, { message: 'risk must be LOW, MEDIUM, or HIGH' })
   risk?: RiskLevelProject;
 
   @IsOptional()
@@ -206,4 +206,13 @@ export class ProjectDTO {
   @Type(() => Number)
   @IsNumber({}, { message: 'category_id must be a valid number' })
   client_id?: number;
+
+  @IsOptional()
+  @IsString()
+  po_pks_number?: string
+
+  @IsOptional()
+  @Type(() => Date)
+  @IsDate()
+  po_pks_date?: Date
 }
