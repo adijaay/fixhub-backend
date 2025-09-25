@@ -38,29 +38,29 @@ export class ProjectsController {
     private readonly projectsService: ProjectsService,
   ) { }
 
-  @Post('generate')
-  async generateNumber(@Body() dto: GenerateNumberDto) {
-    const { phase, type_output, count = 1 } = dto;
+  // @Post('generate')
+  // async generateNumber(@Body() dto: GenerateNumberDto) {
+  //   const { phase, type_output, count = 1 } = dto;
 
-    if (count === 1) {
-      const projectNumber = await this.projectsService.generateProjectNumber(phase, type_output);
-      return {
-        success: true,
-        phase,
-        type_output,
-        project_number: projectNumber,
-      };
-    }
+  //   if (count === 1) {
+  //     const projectNumber = await this.projectsService.generateProjectNumber(phase, type_output);
+  //     return {
+  //       success: true,
+  //       phase,
+  //       type_output,
+  //       project_number: projectNumber,
+  //     };
+  //   }
 
-    const numbers = await this.projectsService.generateBatch(phase, type_output, count);
-    return {
-      success: true,
-      phase,
-      type_output,
-      count: numbers.length,
-      project_numbers: numbers,
-    };
-  }
+  //   const numbers = await this.projectsService.generateBatch(phase, type_output, count);
+  //   return {
+  //     success: true,
+  //     phase,
+  //     type_output,
+  //     count: numbers.length,
+  //     project_numbers: numbers,
+  //   };
+  // }
 
   @UseGuards(JwtAuthGuard)
   @HttpCode(200)
