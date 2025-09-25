@@ -61,13 +61,23 @@ export class UpdateProjectDTO {
     @IsNumber({}, { each: true })
     products?: number[];
 
+    @IsString()
+    @Transform(({ value }) => {
+        if (typeof value !== 'string') return value;
+        return value.toLowerCase().trim(); // Normalize to lowercase and trim
+    })
     @IsIn(['cancel', 'on_going', 'done', 'suspend'], {
-        message: 'project_status must be one of: cancel, on_going, done'
+        message: 'project_status must be one of: cancel, on_going, done, suspend' // Fixed message
     })
     project_status: string;
 
+    @IsString()
+    @Transform(({ value }) => {
+        if (typeof value !== 'string') return value;
+        return value.toLowerCase().trim(); // Normalize to lowercase and trim
+    })
     @IsIn(['cancel', 'on_going', 'done', 'suspend'], {
-        message: 'project_status must be one of: cancel, on_going, done'
+        message: 'project_status must be one of: cancel, on_going, done, suspend' // Fixed message
     })
     phase_status: string;
 
