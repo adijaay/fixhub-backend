@@ -1,4 +1,4 @@
-import { IsOptional, IsString, IsDate, IsNumber, IsEnum, IsArray } from 'class-validator';
+import { IsOptional, IsString, IsDate, IsNumber, IsEnum, IsArray, IsIn } from 'class-validator';
 import { Type, Transform } from 'class-transformer';
 
 // ENUMS
@@ -221,7 +221,9 @@ export class ProjectDTO {
   @IsDate()
   po_pks_date?: Date
 
-  @IsOptional()
   @IsString()
+  @IsIn(['cancel', 'ongoing', 'done'], {
+    message: 'project_status must be one of: cancel, ongoing, done'
+  })
   project_status: string;
 }

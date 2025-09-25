@@ -1,4 +1,4 @@
-import { IsOptional, IsString, IsDate, IsNumber, IsEnum, IsArray } from 'class-validator';
+import { IsOptional, IsString, IsDate, IsNumber, IsEnum, IsArray, IsIn } from 'class-validator';
 import { Type, Transform } from 'class-transformer';
 import { AccountTypeProject, FrequencyProject, PhaseProject, RiskLevelProject, TypeOutputProject } from './project.dto';
 
@@ -65,7 +65,9 @@ export class UpdateProjectDTO {
     @IsString()
     status: string;
 
-    @IsOptional()
+    @IsIn(['cancel', 'ongoing', 'done'], {
+        message: 'project_status must be one of: cancel, ongoing, done'
+    })
     @IsString()
     project_status: string;
 
