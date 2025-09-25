@@ -66,6 +66,10 @@ export class UpdateProjectDTO {
     status: string;
 
     @IsOptional()
+    @IsString()
+    project_status: string;
+
+    @IsOptional()
     @Type(() => Date)
     @IsDate()
     solution_start?: Date;
@@ -177,7 +181,12 @@ export class UpdateProjectDTO {
     deletedDocIds?: number[];
 
     @IsOptional()
-    @Type(() => Number)
+    @Transform(({ value }) => {
+        if (value === '' || value === undefined) {
+            return null;
+        }
+        return Number(value);
+    })
     @IsNumber({}, { message: 'client_id must be a valid number' })
     client_id?: number;
 

@@ -203,7 +203,12 @@ export class ProjectDTO {
   vendorIds?: number[];
 
   @IsOptional()
-  @Type(() => Number)
+  @Transform(({ value }) => {
+    if (value === '' || value === undefined) {
+      return null;
+    }
+    return Number(value);
+  })
   @IsNumber({}, { message: 'client_id must be a valid number' })
   client_id?: number;
 
@@ -215,4 +220,8 @@ export class ProjectDTO {
   @Type(() => Date)
   @IsDate()
   po_pks_date?: Date
+
+  @IsOptional()
+  @IsString()
+  project_status: string;
 }

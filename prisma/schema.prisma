@@ -213,6 +213,7 @@ model Project {
   frequency      String?
   load           Float?
   status         String?
+  project_status String?
   solution_start DateTime?
   solution_end   DateTime?
   remarks        String?

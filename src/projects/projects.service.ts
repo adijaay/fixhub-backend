@@ -488,13 +488,15 @@ export class ProjectsService {
       delete data.vendorIds;
     }
 
-    if (data?.client_id) {
-      const client = await prisma.mD_Clients.findUnique({
+    if (data.client_id !== undefined && data.client_id !== null) {
+      console.log(data.client_id);
+      const clientExists = await prisma.mD_Clients.findUnique({
         where: { id: data.client_id },
-        select: { id: true }
+        select: { id: true },
       });
-      if (!client) {
-        throw new BadRequestException(`Client not found`);
+
+      if (!clientExists) {
+        throw new BadRequestException(`Client with ID ${data.client_id} not found`);
       }
     }
 
