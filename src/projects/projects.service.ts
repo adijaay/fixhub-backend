@@ -424,7 +424,8 @@ export class ProjectsService {
             document: true,
           },
         },
-        ProjectHistory: true
+        ProjectHistory: true,
+        client: true
       },
     });
 
