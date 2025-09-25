@@ -316,7 +316,7 @@ export class UsersProjectService {
           role: entry.role,
         });
 
-        console.log('calcWeight: ', calcWeight);
+        // console.log('calcWeight: ', calcWeight);
         entry.weight = calcWeight;
 
         // UPSERT: Create new atau update existing
@@ -357,7 +357,12 @@ export class UsersProjectService {
     const prismaClient = tx || this.prisma;
 
     const projectUsers = await prismaClient.projectUser.findMany({
-      where: { userId },
+      where: {
+        userId,
+        project: {
+          project_status: 'ongoing'
+        }
+      },
       select: {
         weight: true,
       },

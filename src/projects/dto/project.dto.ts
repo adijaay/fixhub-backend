@@ -1,4 +1,4 @@
-import { IsOptional, IsString, IsDate, IsNumber, IsEnum, IsArray } from 'class-validator';
+import { IsOptional, IsString, IsDate, IsNumber, IsEnum, IsArray, IsIn } from 'class-validator';
 import { Type, Transform } from 'class-transformer';
 
 // ENUMS
@@ -203,8 +203,13 @@ export class ProjectDTO {
   vendorIds?: number[];
 
   @IsOptional()
-  @Type(() => Number)
-  @IsNumber({}, { message: 'category_id must be a valid number' })
+  @Transform(({ value }) => {
+    if (value === '' || value === undefined) {
+      return null;
+    }
+    return Number(value);
+  })
+  @IsNumber({}, { message: 'client_id must be a valid number' })
   client_id?: number;
 
   @IsOptional()
@@ -215,4 +220,10 @@ export class ProjectDTO {
   @Type(() => Date)
   @IsDate()
   po_pks_date?: Date
+
+  @IsString()
+  @IsIn(['cancel', 'ongoing', 'done'], {
+    message: 'project_status must be one of: cancel, ongoing, done'
+  })
+  project_status: string;
 }

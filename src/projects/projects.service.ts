@@ -488,13 +488,15 @@ export class ProjectsService {
       delete data.vendorIds;
     }
 
-    if (data?.client_id) {
-      const client = await prisma.mD_Clients.findUnique({
+    if (data.client_id !== undefined && data.client_id !== null) {
+      console.log(data.client_id);
+      const clientExists = await prisma.mD_Clients.findUnique({
         where: { id: data.client_id },
-        select: { id: true }
+        select: { id: true },
       });
-      if (!client) {
-        throw new BadRequestException(`Client not found`);
+
+      if (!clientExists) {
+        throw new BadRequestException(`Client with ID ${data.client_id} not found`);
       }
     }
 
@@ -692,6 +694,7 @@ export class ProjectsService {
               baso_number: exist.baso_number,
               bast_date: exist.bast_date,
               bast_number: exist.bast_number,
+              project_status: exist.project_status
             } as Prisma.InputJsonValue
           },
         })
@@ -1012,7 +1015,7 @@ export class ProjectsService {
         where: {
           projectId: projectId,
           user: {
-            isManualAvail: true // Hanya user yang diizinkan automatic update
+            isManualAvail: false
           }
         },
         select: {
@@ -1027,6 +1030,8 @@ export class ProjectsService {
         },
         distinct: ['userId'],
       });
+
+      console.log(projectUsers);
 
       const users = projectUsers.map(pu => pu.user);
 
@@ -1091,7 +1096,12 @@ export class ProjectsService {
 
   private async calculateTotalLoadUser(userId: number) {
     const projectUsers = await this.prisma.projectUser.findMany({
-      where: { userId },
+      where: {
+        userId,
+        project: {
+          project_status: 'ongoing'
+        }
+      },
       select: {
         weight: true,
       },
