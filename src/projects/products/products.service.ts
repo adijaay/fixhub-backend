@@ -13,6 +13,10 @@ export class ProductsService {
         return this.prisma.projectProduct.findUnique({
             where: {
                 id: id,
+            },
+            include: {
+                product: true,
+                project: true
             }
         });
     }
