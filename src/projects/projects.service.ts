@@ -694,6 +694,7 @@ export class ProjectsService {
               baso_number: exist.baso_number,
               bast_date: exist.bast_date,
               bast_number: exist.bast_number,
+              project_status: exist.project_status
             } as Prisma.InputJsonValue
           },
         })
@@ -1014,7 +1015,7 @@ export class ProjectsService {
         where: {
           projectId: projectId,
           user: {
-            isManualAvail: true // Hanya user yang diizinkan automatic update
+            isManualAvail: false
           }
         },
         select: {
@@ -1029,6 +1030,8 @@ export class ProjectsService {
         },
         distinct: ['userId'],
       });
+
+      console.log(projectUsers);
 
       const users = projectUsers.map(pu => pu.user);
 
@@ -1093,7 +1096,12 @@ export class ProjectsService {
 
   private async calculateTotalLoadUser(userId: number) {
     const projectUsers = await this.prisma.projectUser.findMany({
-      where: { userId },
+      where: {
+        userId,
+        project: {
+          project_status: 'ongoing'
+        }
+      },
       select: {
         weight: true,
       },
