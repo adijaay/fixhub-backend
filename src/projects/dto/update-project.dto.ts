@@ -43,7 +43,7 @@ export class UpdateProjectDTO {
     risk?: RiskLevelProject;
 
     @IsOptional()
-    @IsEnum(FrequencyProject, { message: 'frequency must be lte10, gt10, gt16, gt24' })
+    @IsEnum(FrequencyProject, { message: 'frequency must be lte10, gt10, gt16, gt24, gt32, gte40' })
     frequency?: FrequencyProject;
 
     @IsOptional()

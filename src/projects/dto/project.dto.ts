@@ -44,6 +44,8 @@ export enum FrequencyProject {
   GT10 = 'gt10',
   GT16 = 'gt16',
   GT24 = 'gt24',
+  GT32 = 'gt32',
+  GT40 = 'gte40',
 }
 
 export class ProjectDTO {
@@ -86,7 +88,7 @@ export class ProjectDTO {
   risk?: RiskLevelProject;
 
   @IsOptional()
-  @IsEnum(FrequencyProject, { message: 'frequency must be lte10, gt10, gt16, gt24' })
+  @IsEnum(FrequencyProject, { message: 'frequency must be lte10, gt10, gt16, gt24, gt32, gte40' })
   frequency?: FrequencyProject;
 
   @IsOptional()

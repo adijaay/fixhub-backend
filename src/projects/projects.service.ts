@@ -53,6 +53,8 @@ const frequencyWeights: Record<string, number> = {
   gt10: 0.2,    // > 10 jam/minggu
   gt16: 0.4,    // > 16 jam/minggu
   gt24: 2,      // > 24 jam/minggu
+  gt32: 3,      // > 32 jam/minggu
+  gte40: 4,      // > 40 jam/minggu
 };
 
 type LoadProject = {
@@ -969,7 +971,7 @@ export class ProjectsService {
       else {
         weight = roleWeights[role] || 0;
       }
-
+      console.log(`Role: ${role}, Weight: ${weight}`);
       return weight * projectLoad;
     };
 
@@ -1032,8 +1034,6 @@ export class ProjectsService {
         distinct: ['userId'],
       });
 
-      console.log(projectUsers);
-
       const users = projectUsers.map(pu => pu.user);
 
       if (users.length === 0) {
@@ -1053,7 +1053,7 @@ export class ProjectsService {
           const totalLoad = await this.calculateTotalLoadUser(user.id);
 
           // Calculate new availability based on total load
-          const newAvailability = this.calculateAvailabilityFromLoad(totalLoad);
+          const newAvailability = await this.calculateAvailabilityFromLoad(user.id);
 
           // Only update if availability changed
           if (newAvailability !== user.availability) {
@@ -1090,9 +1090,15 @@ export class ProjectsService {
     }
   }
 
-  private calculateAvailabilityFromLoad(totalLoad: number): number {
-    const availability = Math.max(0, 100 - Math.round(totalLoad / 20));
-    return availability;
+  // private calculateAvailabilityFromLoad(totalLoad: number): number {
+  //   const availability = Math.max(0, 100 - Math.round(totalLoad / 20));
+  //   return availability;
+  // }
+
+
+  async calculateAvailabilityFromLoad(totalLoad: number) {
+    const totalLoadPersentase = await this.calculateTotalLoadUser(totalLoad);
+    return (totalLoadPersentase / 20) * 100;
   }
 
   private async calculateTotalLoadUser(userId: number) {
@@ -1100,7 +1106,7 @@ export class ProjectsService {
       where: {
         userId,
         project: {
-          project_status: 'ongoing'
+          project_status: 'on_going'
         }
       },
       select: {

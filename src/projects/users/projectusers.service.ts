@@ -360,7 +360,7 @@ export class UsersProjectService {
       where: {
         userId,
         project: {
-          project_status: 'ongoing'
+          project_status: 'on_going'
         }
       },
       select: {
