@@ -1148,9 +1148,9 @@ export class ProjectsService {
       case 'Customation':
         return 'CUS';
       case 'COTS_Onpremise':
-        return 'COTSONPREM';
+        return 'PREM';
       case 'Customation_Onpremise':
-        return 'CUSONPREM';
+        return 'CUSPREM';
       default:
         throw new BadRequestException(`Unknown typeOutput: ${typeOutput}`);
     }
