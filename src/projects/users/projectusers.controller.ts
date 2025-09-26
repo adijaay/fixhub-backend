@@ -6,6 +6,7 @@ import { handleError } from 'src/utils';
 import { ProjectUsersDTO } from './dto/projectusers.dto';
 import { Table } from 'src/constants';
 import { PrismaService } from 'src/prisma';
+import { ModuleConstantKey } from 'src/constants/modules.constant';
 
 @Controller('projects/users')
 export class UsersController {
@@ -82,7 +83,7 @@ export class UsersController {
   @Permission('projects', 'u')
   async updateMany(
     @Query('id') id: number,
-    @Body() data: ProjectUsersDTO[], 
+    @Body() data: ProjectUsersDTO[],
     @Request() req) {
     try {
       const currentUserId = req.user.user_id;
@@ -235,4 +236,18 @@ export class UsersController {
       total: weight,
     }
   }
+
+  @Post('update-availability-bulk')
+  @UseGuards(JwtAuthGuard)
+  @Permission(ModuleConstantKey.users, 'u')
+  async updateAvailabilityBulk() {
+    const result = await this.usersProjectService.updateUserAvailability();
+
+    return {
+      statusCode: 200,
+      message: 'Project User updated successfully',
+      data: result,
+    };
+  }
+
 }

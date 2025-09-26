@@ -1,6 +1,6 @@
 import { Injectable, NotFoundException } from '@nestjs/common';
 import { PrismaService } from 'src/prisma';
-import { LogService } from 'src/utils';
+import { logger, LogService } from 'src/utils';
 import { ProjectUsersDTO } from './dto/projectusers.dto';
 import { PhaseProject } from '../dto/project.dto';
 
@@ -475,5 +475,92 @@ export class UsersProjectService {
     }
 
     return weight * projectLoad;
+  }
+
+  async updateUserAvailability() {
+    logger.info('Starting bulk user availability update...');
+
+    try {
+      const startTime = Date.now();
+
+      // Get all users yang perlu di-update
+      const users = await this.prisma.user.findMany({
+        where: {
+          isManualAvail: false,
+        },
+        select: {
+          id: true,
+          name: true,
+          availability: true,
+        },
+      });
+
+      logger.info(`Found ${users.length} users to process for availability update`);
+
+      let updatedCount = 0;
+      let skippedCount = 0;
+
+      // Process users in batches
+      const batchSize = 50;
+      for (let i = 0; i < users.length; i += batchSize) {
+        const batch = users.slice(i, i + batchSize);
+        const results = await this.processAvailabilityBatch(batch);
+        updatedCount += results.updated;
+        skippedCount += results.skipped;
+
+        logger.info(`Processed batch ${Math.ceil((i + 1) / batchSize)} of ${Math.ceil(users.length / batchSize)}`);
+      }
+
+      const endTime = Date.now();
+      const duration = (endTime - startTime) / 1000;
+
+      logger.info(
+        `User availability update completed. Updated: ${updatedCount}, Skipped: ${skippedCount}, Duration: ${duration}s`
+      );
+
+    } catch (error) {
+      logger.error({
+        message: 'Error during bulk user availability update',
+        error: error.message,
+      });
+    }
+  }
+
+  private async processAvailabilityBatch(users: Array<{ id: number; name: string; availability: number }>) {
+    let updated = 0;
+    let skipped = 0;
+
+    const updatePromises = users.map(async (user) => {
+      try {
+        // GUNAKAN method service yang sudah benar, bukan calculateTotalLoadUser + calculateAvailabilityFromLoad
+        const newAvailability = await this.calculateTotalLoadUserPersentase(user.id);
+
+        // Handle null values explicitly
+        const currentAvailability = user.availability ?? 0;
+
+        // Only update if availability changed
+        if (newAvailability !== currentAvailability) {
+          await this.prisma.user.update({
+            where: { id: user.id },
+            data: { availability: newAvailability },
+          });
+
+          logger.info(
+            `Updated user availability: ${user.name} (ID: ${user.id}) - Availability: ${currentAvailability} -> ${newAvailability}`
+          );
+          updated++;
+        } else {
+          skipped++;
+        }
+      } catch (error) {
+        logger.error({
+          message: `Error updating availability for user ${user.id}`,
+          error: error.message,
+        });
+      }
+    });
+
+    await Promise.all(updatePromises);
+    return { updated, skipped };
   }
 }
