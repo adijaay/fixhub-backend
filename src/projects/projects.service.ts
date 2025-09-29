@@ -144,16 +144,16 @@ export class ProjectsService {
     });
 
     // eslint-disable-next-line @typescript-eslint/no-unused-vars
-    const formattedItems = items.map(({ ...rest }) => ({
-      ...rest,
-    }));
+    // const formattedItems = items.map(({ ...rest }) => ({
+    //   ...rest,
+    // }));
 
     return {
       total_items: totalItems,
       total_pages: totalPages,
       current_page: page,
       per_page: perPage,
-      data: formattedItems,
+      data: items,
     };
   }
 
