@@ -58,8 +58,8 @@ export class UsersController {
 
   @UseGuards(JwtAuthGuard)
   @HttpCode(200)
-  @Post()
-  @Permission('users/sto', 'r')
+  @Post('sto')
+  @Permission('users', 'r')
   async stoAll(@Body() data?: any) {
     try {
       const users = await this.usersService.allSto(data);
