@@ -146,6 +146,118 @@ export class UsersService {
     };
   }
 
+  async allSto(data?: any) {
+    const where: any = {};
+
+    where.deleted_at = null;
+    where.isActive = data?.isActive ?? false;
+
+    if (data.deleted === true || data.deleted === 'true') {
+      where.deleted_at = { not: null };
+    }
+
+    if (data.search) {
+      where.OR = [
+        { name: { contains: data.search.toLowerCase() } },
+        { email: { contains: data.search } },
+        { np: { contains: data.search } },
+      ];
+    }
+
+    if (data.department_id) {
+      where.department_id = Number(data.department_id);
+    }
+
+    if (data.startDate && data.endDate) {
+      where.created_at = {
+        gte: new Date(data.startDate),
+        lte: new Date(
+          new Date(data.endDate).setDate(new Date(data.endDate).getDate() + 1),
+        ),
+      };
+    }
+
+    if (data.positionId) {
+      where.positionId = {
+        contains: data.positionId,
+      };
+    }
+
+    if (data.details && typeof data.details === "object") {
+      where.AND = Object.entries(data.details).map(([key, value]) => {
+        if (value === null) {
+          // Kondisi 3: cari user yang tidak punya key tersebut
+          return {
+            User_Detail: {
+              none: { key },
+            },
+          };
+        } else if (value === "*" || value === "ANY") {
+          // Kondisi 1: cari user yang punya key dengan value apapun
+          return {
+            User_Detail: {
+              some: { key },
+            },
+          };
+        } else {
+          // Kondisi 2: cari user yang punya key + value tertentu
+          return {
+            User_Detail: {
+              some: { key, value: String(value) },
+            },
+          };
+        }
+      });
+    }
+
+    const page = Number(data.page) || 1;
+    const perPage = Number(data.per_page) || 10;
+
+    const sortBy = data.sortBy || 'id';
+    const order = data.order === 'desc' ? 'desc' : 'asc';
+
+    const skip = (page - 1) * perPage;
+
+    const totalItems = await this.prisma.user.count({
+      where,
+    });
+
+    const totalPages = Math.ceil(totalItems / perPage);
+
+    const items = await this.prisma.user.findMany({
+      where,
+      include: {
+        Role: true,
+        department: {
+          include: {
+            parent: true
+          }
+        },
+        User_Detail: true,
+        Position: true,
+      },
+      skip: skip,
+      take: perPage,
+      orderBy: {
+        [sortBy]: order,
+      },
+    });
+
+    // eslint-disable-next-line @typescript-eslint/no-unused-vars
+    const itemsWithRoleName = items.map(({ password, Role, ...item }) => ({
+      ...item,
+      roleName: Role?.name ?? null,
+    }));
+
+    return {
+      total_items: totalItems,
+      total_pages: totalPages,
+      current_page: page,
+      per_page: perPage,
+      data: itemsWithRoleName,
+    };
+  }
+
   async create(data: CreateUserDto, image?: Express.Multer.File, logs?: any) {
     const existingUser = await this.prisma.user.findFirst({
       where: {
