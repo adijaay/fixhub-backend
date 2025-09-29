@@ -1168,7 +1168,12 @@ export class UsersService {
 
   async calculateTotalLoadUser(userId: number) {
     const projectUsers = await this.prisma.projectUser.findMany({
-      where: { userId },
+      where: {
+        userId,
+        project: {
+          project_status: 'on_going'
+        }
+      },
       select: {
         weight: true,
       },
