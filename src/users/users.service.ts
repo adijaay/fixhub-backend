@@ -52,6 +52,10 @@ export class UsersService {
       ];
     }
 
+    if (data.department_id) {
+      where.department_id = Number(data.department_id);
+    }
+
     if (data.startDate && data.endDate) {
       where.created_at = {
         gte: new Date(data.startDate),
