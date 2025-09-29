@@ -58,6 +58,23 @@ export class UsersController {
 
   @UseGuards(JwtAuthGuard)
   @HttpCode(200)
+  @Post()
+  @Permission('users/sto', 'r')
+  async stoAll(@Body() data?: any) {
+    try {
+      const users = await this.usersService.allSto(data);
+      return {
+        statusCode: 200,
+        message: 'Users fetched successfully',
+        data: users,
+      };
+    } catch (error) {
+      handleError(error, 'Error getting users');
+    }
+  }
+
+  @UseGuards(JwtAuthGuard)
+  @HttpCode(200)
   @Post('all')
   // @Permission('users', 'r')
   async optionAll(@Body() data?: any) {
