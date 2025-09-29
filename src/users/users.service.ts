@@ -6,6 +6,7 @@ import { CreateUserDto, UpdateUserDto } from './dto';
 import * as fs from 'fs';
 import * as XLSX from 'xlsx';
 import { UsersProjectService } from 'src/projects/users/projectusers.service';
+import { UpdateUseratSTODto } from './dto/update-sto.dto';
 
 interface XlsxUserData {
   name: string;
@@ -447,6 +448,59 @@ export class UsersService {
 
   async getImgUrl(image: string) {
     return '/image/' + image;
+  }
+
+  async updateFromSTO(
+    id: number,
+    data: UpdateUseratSTODto,
+    logs?: any,
+  ) {
+    const prisma = this.prisma;
+
+    if (data.positionId) {
+      const position = await this.prisma.position.findFirst({
+        where: {
+          id: data.positionId,
+        },
+      });
+
+      if (!position) {
+        throw new BadRequestException('Position not found');
+      }
+    }
+
+    if (data.isManualAvail == true) {
+      data.availability = data.availability;
+    } else {
+      const availUser = await this.calculateTotalLoadUserPersentase(id);
+      data.availability = availUser;
+    }
+
+    const transaction = await prisma.$transaction(async (tx) => {
+      const result = await tx.user.update({
+        where: {
+          id: id,
+        },
+        data,
+      });
+
+      // eslint-disable-next-line @typescript-eslint/no-unused-vars
+      const { password, ...user } = result;
+
+      if (logs) {
+        await this.logService.updateLog(
+          logs.item_id,
+          logs.item_type,
+          logs.old_value,
+          user,
+          logs.userId,
+          tx,
+        );
+      }
+
+      return result;
+    });
+    return transaction;
   }
 
   async findByFilepath(filepath: string) {
