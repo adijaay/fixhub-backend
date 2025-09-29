@@ -34,6 +34,7 @@ import { UpdateUserDto } from './dto';
 import { CreateUserDto } from './dto/create-user.dto';
 import { ChangePasswordDto } from './permissions-users/dto/change-password.dto';
 import { UsersService } from './users.service';
+import { UpdateUseratSTODto } from './dto/update-sto.dto';
 
 @Controller('users')
 export class UsersController {
@@ -232,6 +233,61 @@ export class UsersController {
         userId,
         data,
         image,
+        log,
+      );
+
+      // eslint-disable-next-line @typescript-eslint/no-unused-vars
+      const { password: __, ...rest } = updatedUser;
+
+      return {
+        statusCode: 200,
+        message: 'User updated successfully',
+        data: rest,
+      };
+    } catch (error) {
+      return handleError(error, 'Error updating user');
+    }
+  }
+
+  @UseGuards(JwtAuthGuard)
+  @Put()
+  @Permission('users', 'u')
+  async updateFromSTO(
+    @Query('id') id: number,
+    @Body() data: UpdateUseratSTODto,
+    @Request() req,
+  ) {
+    try {
+      if (!id) {
+        throw new BadRequestException('id is required');
+      }
+
+      if (!data) {
+        throw new BadRequestException('data is required');
+      }
+
+      const userId = Number(id);
+      const user = await this.usersService.findOne(userId);
+      if (!user) {
+        return {
+          statusCode: 404,
+          message: 'User not found',
+        };
+      }
+      const currentUserId = req.user.user_id;
+
+      const { password: _, ...restUser } = user;
+
+      const log = {
+        item_id: userId,
+        item_type: Table.user,
+        old_value: restUser,
+        userId: currentUserId,
+      };
+
+      const updatedUser = await this.usersService.updateFromSTO(
+        userId,
+        data,
         log,
       );
 
