@@ -99,6 +99,14 @@ export class ProjectsService {
       where.account_type = data.account_type;
     }
 
+    if (data.project_status){
+      where.project_status = data.project_status;
+    }
+
+    if (data.phase_status){
+      where.phase_status = data.phase_status;
+    }
+
     if (data.type_output) {
       where.type_output = data.type_output;
     }
