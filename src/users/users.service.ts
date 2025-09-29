@@ -151,7 +151,7 @@ export class UsersService {
     const where: any = {};
 
     where.deleted_at = null;
-    where.isActive = data?.isActive ?? false;
+    where.isActive = data?.isActive ?? true;
 
     if (data.deleted === true || data.deleted === 'true') {
       where.deleted_at = { not: null };
