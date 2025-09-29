@@ -250,7 +250,7 @@ export class UsersController {
   }
 
   @UseGuards(JwtAuthGuard)
-  @Put()
+  @Put('sto')
   @Permission('users', 'u')
   async updateFromSTO(
     @Query('id') id: number,
