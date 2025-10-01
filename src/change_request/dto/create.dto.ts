@@ -1,8 +1,18 @@
 import { Transform, Type } from "class-transformer";
-import { IsArray, IsBoolean, IsDateString, IsString, ValidateNested } from "class-validator";
+import {
+    IsArray,
+    IsBoolean,
+    IsDateString,
+    IsString,
+    ValidateNested,
+    IsNotEmpty,
+    IsOptional,
+    IsDate
+} from "class-validator";
 
 class SubTaskDto {
     @IsString()
+    @IsNotEmpty()
     text: string;
 
     @IsBoolean()
@@ -11,6 +21,7 @@ class SubTaskDto {
 
 class ApprovalDto {
     @IsString()
+    @IsNotEmpty()
     role: string;
 
     @IsBoolean()
@@ -22,29 +33,32 @@ export class CreateChangeRequestDto {
     title: string;
 
     @IsString()
-    description: string
+    description: string;
 
     @IsString()
-    priority: string
+    priority: string;
 
     @IsString()
-    environment: string
+    environment: string;
 
     @IsString()
-    type: string
-
-    @IsDateString()
-    @Transform(({ value }) =>
-        value === 'null' || value === '' || value === undefined ? undefined : value,
-    )
-    deadline: Date;
+    type: string;
 
     @IsString()
     status: string;
 
+    // @IsDateString()
+    @IsDate()
+    @IsOptional()
+    @Transform(({ value }) =>
+        value === 'null' || value === '' || value === undefined ? undefined : value,
+    )
+    deadline?: Date;
+
     @IsArray()
-    @ValidateNested({ each: true })
+    // @ValidateNested({ each: true })
     @Type(() => SubTaskDto)
+    @IsOptional()
     @Transform(({ value }) => {
         if (typeof value === 'string') {
             try {
@@ -53,13 +67,14 @@ export class CreateChangeRequestDto {
                 return [];
             }
         }
-        return value;
+        return Array.isArray(value) ? value : [];
     })
     subTasks?: SubTaskDto[];
 
     @IsArray()
-    @ValidateNested({ each: true })
+    // @ValidateNested({ each: true })
     @Type(() => ApprovalDto)
+    @IsOptional()
     @Transform(({ value }) => {
         if (typeof value === 'string') {
             try {
@@ -68,9 +83,10 @@ export class CreateChangeRequestDto {
                 return [];
             }
         }
-        return value;
+        return Array.isArray(value) ? value : [];
     })
     approvals?: ApprovalDto[];
 
+    @IsOptional()
     created_by_id?: number;
 }
