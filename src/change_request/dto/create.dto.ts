@@ -6,7 +6,8 @@ import {
     IsString,
     ValidateNested,
     IsNotEmpty,
-    IsOptional
+    IsOptional,
+    IsDate
 } from "class-validator";
 
 class SubTaskDto {
@@ -46,12 +47,8 @@ export class CreateChangeRequestDto {
     @IsString()
     status: string;
 
-    // Add the missing isPublic property
-    @IsBoolean()
-    @IsOptional()
-    isPublic?: boolean;
-
-    @IsDateString()
+    // @IsDateString()
+    @IsDate()
     @IsOptional()
     @Transform(({ value }) =>
         value === 'null' || value === '' || value === undefined ? undefined : value,
@@ -59,7 +56,7 @@ export class CreateChangeRequestDto {
     deadline?: Date;
 
     @IsArray()
-    @ValidateNested({ each: true })
+    // @ValidateNested({ each: true })
     @Type(() => SubTaskDto)
     @IsOptional()
     @Transform(({ value }) => {
@@ -75,7 +72,7 @@ export class CreateChangeRequestDto {
     subTasks?: SubTaskDto[];
 
     @IsArray()
-    @ValidateNested({ each: true })
+    // @ValidateNested({ each: true })
     @Type(() => ApprovalDto)
     @IsOptional()
     @Transform(({ value }) => {

@@ -1,5 +1,5 @@
 import { Transform, Type } from "class-transformer";
-import { IsArray, IsBoolean, IsDateString, IsNotEmpty, IsNumber, IsOptional, IsString, ValidateNested } from "class-validator";
+import { IsArray, IsBoolean, IsDate, IsDateString, IsNotEmpty, IsNumber, IsOptional, IsString, ValidateNested } from "class-validator";
 
 class SubTaskDto {
     @IsString()
@@ -34,7 +34,7 @@ export class UpdateChangeRequestDto {
     @IsString()
     type: string
 
-    @IsDateString()
+    @IsDate()
     @Transform(({ value }) =>
         value === 'null' || value === '' || value === undefined ? undefined : value,
     )
@@ -44,7 +44,7 @@ export class UpdateChangeRequestDto {
     status: string;
 
     @IsArray()
-    @ValidateNested({ each: true })
+    // @ValidateNested({ each: true })
     @Type(() => SubTaskDto)
     @Transform(({ value }) => {
         if (typeof value === 'string') {
@@ -59,7 +59,7 @@ export class UpdateChangeRequestDto {
     subTasks?: SubTaskDto[];
 
     @IsArray()
-    @ValidateNested({ each: true })
+    // @ValidateNested({ each: true })
     @Type(() => ApprovalDto)
     @Transform(({ value }) => {
         if (typeof value === 'string') {
