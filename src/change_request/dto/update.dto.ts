@@ -1,5 +1,5 @@
 import { Transform, Type } from "class-transformer";
-import { IsArray, IsBoolean, IsDateString, IsNumber, IsOptional, IsString, ValidateNested } from "class-validator";
+import { IsArray, IsBoolean, IsDateString, IsNotEmpty, IsNumber, IsOptional, IsString, ValidateNested } from "class-validator";
 
 class SubTaskDto {
     @IsString()
@@ -9,8 +9,9 @@ class SubTaskDto {
     completed: boolean;
 }
 
-class ApprovalDto {
+export class ApprovalDto {
     @IsString()
+    @IsNotEmpty()
     role: string;
 
     @IsBoolean()

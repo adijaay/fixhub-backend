@@ -85,58 +85,56 @@ export class ChangeRequestService {
   async create(data: any, documents?: Express.Multer.File[], logs?: any) {
     const prisma = this.prisma;
 
+    // Validate and sanitize data before using it
+    const sanitizedData = {
+      ...data,
+      subTasks: Array.isArray(data.subTasks)
+        ? data.subTasks.filter(task => task && task.text !== undefined && task.text !== null)
+        : [],
+      approvals: Array.isArray(data.approvals)
+        ? data.approvals.filter(approval => approval && approval.role !== undefined && approval.role !== null)
+        : []
+    };
+
+    console.log('Sanitized subTasks:', sanitizedData.subTasks); // Debug log
+
     const transaction = await prisma.$transaction(async (tx) => {
       try {
         const result = await tx.change_Request.create({
           data: {
-            title: data.title,
-            description: data.description,
-            priority: data.priority || 'low',
-            environment: data.environment || 'development',
-            type: data.type || 'bug',
-            deadline: data.deadline ? new Date(data.deadline) : null,
-            status: data.status || 'pending',
-            userId: data.created_by_id,
-            SubTask: data.subTasks
+            title: sanitizedData.title,
+            description: sanitizedData.description,
+            priority: sanitizedData.priority || 'low',
+            environment: sanitizedData.environment || 'development',
+            type: sanitizedData.type || 'bug',
+            deadline: sanitizedData.deadline ? new Date(sanitizedData.deadline) : null,
+            status: sanitizedData.status || 'pending',
+            userId: sanitizedData.created_by_id,
+            SubTask: sanitizedData.subTasks.length > 0
               ? {
-                create: data.subTasks.map((task) => ({
-                  text: task.text,
+                create: sanitizedData.subTasks.map((task) => ({
+                  text: task.text || '',
                   completed: !!task.completed,
                 })),
               }
               : undefined,
-            ApprovalChangeRequest: data.approvals
+            ApprovalChangeRequest: sanitizedData.approvals.length > 0
               ? {
-                create: data.approvals.map((approval) => ({
-                  role: approval.role,
+                create: sanitizedData.approvals.map((approval) => ({
+                  role: approval.role || '',
                   approved: !!approval.approved,
                 })),
               }
               : undefined,
           },
-          // include: {
-          //   SubTask: true,
-          //   ApprovalChangeRequest: true,
-          //   CRMS_DocsRelated: { include: { document: true } },
-          // },
         });
 
         if (documents && documents.length > 0) {
-          await this.handleDocuments(
-            documents,
-            result.id,
-            logs?.userId,
-            tx
-          );
+          await this.handleDocuments(documents, result.id, logs?.userId, tx);
         }
 
         if (logs) {
-          await this.logService.createLog(
-            logs.item_type,
-            result,
-            logs.userId,
-            tx,
-          );
+          await this.logService.createLog(logs.item_type, result, logs.userId, tx);
         }
 
         const fullResult = await tx.change_Request.findUnique({
