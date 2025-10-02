@@ -391,7 +391,11 @@ export class UsersService {
         User_Detail: true,
         ProjectUser: {
           include: {
-            project: true
+            project: {
+              select: {
+                name: true
+              }
+            }
           }
         }
       },
