@@ -389,6 +389,11 @@ export class UsersService {
         },
         Position: true,
         User_Detail: true,
+        ProjectUser: {
+          include: {
+            project: true
+          }
+        }
       },
     });
 
