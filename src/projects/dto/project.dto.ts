@@ -1,6 +1,29 @@
 import { IsOptional, IsString, IsDate, IsNumber, IsEnum, IsArray, IsIn } from 'class-validator';
 import { Type, Transform } from 'class-transformer';
 
+export class ProjectTerminDTO {
+  @IsOptional()
+  @IsString()
+  name?: string;
+
+  @IsOptional()
+  value?: number;
+
+  @IsOptional()
+  @IsString()
+  status?: string;
+
+  @IsOptional()
+  @Type(() => Date)
+  @IsDate()
+  start_date?: Date;
+
+  @IsOptional()
+  @Type(() => Date)
+  @IsDate()
+  end_date?: Date;
+}
+
 // ENUMS
 export enum AccountTypeProject {
   Enterprise = 'Enterprise',
@@ -224,9 +247,25 @@ export class ProjectDTO {
     message: 'project_status must be one of: cancel, on_going, done'
   })
   project_status: string;
-  
+
+  @IsOptional()
   @IsIn(['cancel', 'on_going', 'done', 'suspend'], {
-    message: 'project_status must be one of: cancel, on_going, done'
+    message: 'phase_status must be one of: cancel, on_going, done'
   })
   phase_status: string;
+
+  @IsOptional()
+  @Transform(({ value }) => {
+    if (typeof value === 'string') {
+      try {
+        return JSON.parse(value);
+      } catch {
+        return [];
+      }
+    }
+    return value;
+  })
+  @IsArray()
+  @Type(() => ProjectTerminDTO)
+  projectTermins?: ProjectTerminDTO[];
 }
