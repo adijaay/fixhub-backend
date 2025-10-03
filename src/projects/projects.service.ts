@@ -697,7 +697,7 @@ export class ProjectsService {
         if (Array.isArray(projectTerminsInput) && projectTerminsInput.length > 0) {
           // Validate dan filter termins yang valid
           const validTermins = projectTerminsInput.filter(termin =>
-            termin && (termin.name || termin.termin_date || termin.amount)
+            termin && (termin.name || termin.start_date || termin.value || termin.status || termin.end_date)
           );
 
           if (validTermins.length > 0) {
@@ -758,13 +758,10 @@ export class ProjectsService {
               const terminMappings = terminsToCreate.map((termin, index) => ({
                 projectId: id,
                 name: termin.name || `Termin ${existingTermins.length + index + 1}`,
-                termin_date: termin.termin_date ? new Date(termin.termin_date) : null,
-                amount: termin.amount || null,
+                start_date: termin.start_date ? new Date(termin.start_date) : null,
+                end_date: termin.end_date ? new Date(termin.end_date) : null,
+                value: termin.value || null,
                 status: termin.status || 'pending',
-                invoice_number: termin.invoice_number || null,
-                invoice_date: termin.invoice_date ? new Date(termin.invoice_date) : null,
-                payment_date: termin.payment_date ? new Date(termin.payment_date) : null,
-                remarks: termin.remarks || null,
               }));
 
               await tx.projectTermin.createMany({
