@@ -860,7 +860,8 @@ export class ProjectsService {
               document: true,
             },
           },
-          ProjectHistory: true
+          ProjectHistory: true,
+          ProjectTermin: true
         },
       });
       return project;
