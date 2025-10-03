@@ -522,7 +522,6 @@ export class ProjectsService {
       delete data.vendorIds;
     }
 
-    // Tambahkan handling untuk project termins
     let projectTerminsInput = null;
     if (data.projectTermins) {
       projectTerminsInput = data.projectTermins;
@@ -580,14 +579,117 @@ export class ProjectsService {
         },
       });
 
-      // Handle products update (existing code)
+      // Handle products update
       if (productsInput !== null) {
-        // ... existing products handling code ...
+        if (Array.isArray(productsInput) && productsInput.length > 0) {
+          // Validate products exist
+          const products = await tx.products.findMany({
+            where: { id: { in: productsInput.map((id: number) => Number(id)) } },
+            select: { id: true, name: true },
+          });
+
+          const foundProductIds = products.map((product) => product.id);
+          const missingProducts = productsInput.filter(
+            (id: number) => !foundProductIds.includes(id),
+          );
+
+          if (missingProducts.length > 0) {
+            throw new BadRequestException(
+              `Products not found: ${missingProducts.join(', ')}`,
+            );
+          }
+
+          // Get existing relationships
+          const existingRelations = await tx.projectProduct.findMany({
+            where: { projectId: id },
+            select: { productId: true },
+          });
+
+          const existingProductIds = existingRelations.map(rel => rel.productId);
+          const inputProductIds = productsInput.map((id: number) => Number(id));
+
+          // Determine what to create and what to delete
+          const toCreate = inputProductIds.filter(productId => !existingProductIds.includes(productId));
+          const toDelete = existingProductIds.filter(productId => !inputProductIds.includes(productId));
+
+          // Delete removed relationships
+          if (toDelete.length > 0) {
+            await tx.projectProduct.deleteMany({
+              where: {
+                projectId: id,
+                productId: { in: toDelete },
+              },
+            });
+          }
+
+          // Create new relationships
+          if (toCreate.length > 0) {
+            const productMappings = toCreate.map((productId) => ({
+              projectId: id,
+              productId: productId,
+            }));
+
+            await tx.projectProduct.createMany({
+              data: productMappings,
+            });
+          }
+
+          // Log what happened
+          console.log(`Project ${id}: Created ${toCreate.length} relationships, Deleted ${toDelete.length} relationships, Kept ${existingProductIds.filter(id => inputProductIds.includes(id)).length} relationships`);
+
+        } else {
+          // If productsInput is empty array, delete all existing relationships
+          const deleteResult = await tx.projectProduct.deleteMany({
+            where: { projectId: id },
+          });
+
+          console.log(`Project ${id}: Deleted all ${deleteResult.count} product relationships`);
+        }
       }
 
-      // Handle vendor update (existing code)
+      // Handle vendor update
       if (vendorsInput !== null) {
-        // ... existing vendors handling code ...
+        if (Array.isArray(vendorsInput) && vendorsInput.length > 0) {
+          const vendors = await tx.supplier.findMany({
+            where: { id: { in: vendorsInput.map((id: number) => Number(id)) } },
+            select: { id: true, supplier_name: true },
+          });
+
+          const foundVendorIds = vendors.map((client) => client.id);
+          const missingVendors = vendorsInput.filter(
+            (id: number) => !foundVendorIds.includes(id),
+          );
+
+          if (missingVendors.length > 0) {
+            throw new BadRequestException(
+              `Vendor not found: ${missingVendors.join(', ')}`,
+            );
+          }
+
+          // Delete existing vendors relationships
+          await tx.projectVendor.deleteMany({
+            where: {
+              projectId: id,
+            },
+          });
+
+          // Create new vendors relationships
+          const vendorMappings = vendors.map((vendor) => ({
+            projectId: result.id,
+            vendorId: vendor.id,
+          }));
+
+          await tx.projectVendor.createMany({
+            data: vendorMappings,
+          });
+        } else {
+          // If vendorsInput is empty array, delete all existing relationships
+          await tx.projectVendor.deleteMany({
+            where: {
+              projectId: id,
+            },
+          });
+        }
       }
 
       // Handle Project Termins update - TAMBAHKAN INI
@@ -672,9 +774,9 @@ export class ProjectsService {
 
             // console.log(`Project ${id}: Updated ${terminsToUpdate.length} termins, Created ${terminsToCreate.length} termins, Deleted ${terminsToDelete.length} termins`);
 
-          } 
+          }
           // else {
-            // console.log(`Project ${id}: No valid termins provided`);
+          // console.log(`Project ${id}: No valid termins provided`);
           // }
         } else {
           // If projectTerminsInput is empty array, delete all existing termins
@@ -682,7 +784,7 @@ export class ProjectsService {
             where: { projectId: id },
           });
 
-          console.log(`Project ${id}: Deleted all ${deleteResult.count} project termins`);
+          // console.log(`Project ${id}: Deleted all ${deleteResult.count} project termins`);
         }
       }
 
@@ -698,9 +800,41 @@ export class ProjectsService {
         );
       }
 
-      //project history (existing code)
+      //project history
       if (exist.phase !== result.phase) {
-        // ... existing project history code ...
+        await tx.projectHistory.create({
+          data: {
+            projectId: result.id,
+            phase: exist.phase,
+            status_phase: exist.phase_status,
+            status_project: exist.project_status,
+            value: {
+              name: exist.name,
+              description: exist.account_type,
+              frequency: exist.frequency,
+              phase: exist.phase,
+              project_number: exist.project_number,
+              risk: exist.risk,
+              type_output: exist.type_output,
+              project_status: exist.project_status,
+              phase_status: exist.phase_status,
+              solution_start: exist.solution_start,
+              solution_end: exist.solution_end,
+              remarks: exist.remarks,
+              mou_date: exist.mou_date,
+              mou_number: exist.mou_number,
+              poc_start: exist.poc_start,
+              poc_end: exist.poc_end,
+              kickoff: exist.kickoff,
+              final_uat: exist.final_uat,
+              go_live: exist.go_live,
+              baso_date: exist.baso_date,
+              baso_number: exist.baso_number,
+              bast_date: exist.bast_date,
+              bast_number: exist.bast_number,
+            } as Prisma.InputJsonValue
+          },
+        })
       }
 
       if (logs) {
@@ -729,8 +863,7 @@ export class ProjectsService {
               document: true,
             },
           },
-          ProjectHistory: true,
-          ProjectTermin: true, // Tambahkan ini
+          ProjectHistory: true
         },
       });
       return project;

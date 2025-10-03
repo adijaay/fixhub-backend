@@ -3,6 +3,10 @@ import { Type, Transform } from 'class-transformer';
 
 export class ProjectTerminDTO {
   @IsOptional()
+  @IsNumber({}, { message: 'id must be a valid number' })
+  id?: number;
+
+  @IsOptional()
   @IsString()
   name?: string;
 
