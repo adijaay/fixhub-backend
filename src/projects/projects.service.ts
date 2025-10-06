@@ -157,6 +157,14 @@ export class ProjectsService {
     };
   }
 
+  private calculateMonthsDifference(startDate: Date, endDate: Date): number {
+    const monthDiff = endDate.getMonth() - startDate.getMonth() +
+      (12 * (endDate.getFullYear() - startDate.getFullYear()));
+
+    // Ensure minimum of 1 month to avoid division by zero
+    return Math.max(1, Math.abs(monthDiff));
+  }
+
   async create(data: any, documents?: Express.Multer.File[], logs?: any) {
     const prisma = this.prisma;
 
@@ -308,8 +316,15 @@ export class ProjectsService {
       }
 
       if (!data.load) {
+        const monthsDifference = this.calculateMonthsDifference(
+          new Date(result.start_date),
+          new Date(result.end_date)
+        );
+
+        const valuePerMonth = result.value / monthsDifference;
+
         const dataLoad: LoadProject = {
-          value: result.value,
+          value: valuePerMonth,
           account_type: result.account_type,
           type_output: result.type_output,
           phase: result.phase,
@@ -545,8 +560,19 @@ export class ProjectsService {
       if (data.load) {
         data.load = data.load;
       } else {
+        const start_date = data.start_date ? new Date(data.start_date) : exist.start_date;
+        const end_date = data.end_date ? new Date(data.end_date) : exist.end_date;
+
+        const monthsDifference = this.calculateMonthsDifference(
+          new Date(start_date),
+          new Date(end_date)
+        );
+
+        const value = data.value !== undefined ? data.value : exist.value;
+
+        const valuePerMonth = value / monthsDifference;
         const dataLoad: LoadProject = {
-          value: data.value || exist.value,
+          value: valuePerMonth,
           account_type: data.account_type || exist.account_type,
           type_output: data.type_output || exist.type_output,
           phase: data.phase || exist.phase,
@@ -636,7 +662,7 @@ export class ProjectsService {
           }
 
           // Log what happened
-          console.log(`Project ${id}: Created ${toCreate.length} relationships, Deleted ${toDelete.length} relationships, Kept ${existingProductIds.filter(id => inputProductIds.includes(id)).length} relationships`);
+          // console.log(`Project ${id}: Created ${toCreate.length} relationships, Deleted ${toDelete.length} relationships, Kept ${existingProductIds.filter(id => inputProductIds.includes(id)).length} relationships`);
 
         } else {
           // If productsInput is empty array, delete all existing relationships
@@ -644,7 +670,7 @@ export class ProjectsService {
             where: { projectId: id },
           });
 
-          console.log(`Project ${id}: Deleted all ${deleteResult.count} product relationships`);
+          // console.log(`Project ${id}: Deleted all ${deleteResult.count} product relationships`);
         }
       }
 
