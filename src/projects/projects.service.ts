@@ -474,7 +474,8 @@ export class ProjectsService {
           },
         },
         ProjectHistory: true,
-        client: true
+        client: true,
+        ProjectTermin: true
       },
     });
 
