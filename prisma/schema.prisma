@@ -217,6 +217,8 @@ model Project {
   project_status String?
   solution_start DateTime?
   solution_end   DateTime?
+  delivery_start DateTime?
+  delivery_end   DateTime?
   remarks        String?
   mou_date       DateTime?
   mou_number     String?

@@ -136,6 +136,16 @@ export class ProjectDTO {
   @IsOptional()
   @Type(() => Date)
   @IsDate()
+  delivery_start?: Date;
+
+  @IsOptional()
+  @Type(() => Date)
+  @IsDate()
+  delivery_end?: Date;
+
+  @IsOptional()
+  @Type(() => Date)
+  @IsDate()
   solution_start?: Date;
 
   @IsOptional()

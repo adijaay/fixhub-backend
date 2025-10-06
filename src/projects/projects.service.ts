@@ -530,7 +530,7 @@ export class ProjectsService {
     }
 
     if (data.client_id !== undefined && data.client_id !== null) {
-      console.log(data.client_id);
+      // console.log(data.client_id);
       const clientExists = await prisma.mD_Clients.findUnique({
         where: { id: data.client_id },
         select: { id: true },
