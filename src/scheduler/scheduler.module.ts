@@ -7,6 +7,7 @@ import { DataLogsService } from 'src/datalogs/logs.service';
 import { EmailModule } from 'src/email/email.module';
 import { ProjectsService } from 'src/projects/projects.service';
 import { UsersProjectService } from 'src/projects/users/projectusers.service';
+import { WeightService } from 'src/projects/weights/weights.service';
 import { LogService, UploadService } from 'src/utils';
 import { SchedulerService } from './scheduler.service';
 
@@ -21,7 +22,8 @@ import { SchedulerService } from './scheduler.service';
     SchedulerService,
     ProjectsService,
     DataLogsService,
-    UsersProjectService
+    UsersProjectService,
+    WeightService
   ],
   imports: [EmailModule],
 })

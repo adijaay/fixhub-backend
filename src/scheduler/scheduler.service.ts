@@ -11,6 +11,7 @@ import { DataLogsService } from 'src/datalogs/logs.service';
 import { PrismaService } from 'src/prisma';
 import { ProjectsService } from 'src/projects/projects.service';
 import { UsersProjectService } from 'src/projects/users/projectusers.service';
+import { WeightService } from 'src/projects/weights/weights.service';
 import { EmailService } from 'src/utils';
 import { createLogger, format, transports } from 'winston';
 import 'winston-daily-rotate-file';
@@ -59,6 +60,20 @@ const logger = createLogger({
   ],
 });
 
+type ProjectRow = {
+  id: number;
+  value: number | null;
+  load: number | null;
+  account_type: string | null;
+  type_output: string | null;
+  phase: string | null;
+  risk: string | null;
+  frequency: string | null;
+  start_date: Date | null;
+  end_date: Date | null;
+  project_status: string | null;
+};
+
 @Injectable()
 export class SchedulerService {
   private readonly logger = new Logger(SchedulerService.name);
@@ -71,7 +86,8 @@ export class SchedulerService {
     private readonly projectService: ProjectsService,
     private prisma: PrismaService,
     private readonly projectUsersService: UsersProjectService,
-    private readonly datalogsService: DataLogsService
+    private readonly datalogsService: DataLogsService,
+    private readonly weightService: WeightService,
   ) { }
 
   // @Cron('*/2 * * * *') // Berjalan setiap 2 menit
@@ -368,6 +384,7 @@ export class SchedulerService {
     }
   }
 
+
   private async processAvailabilityBatch(users: Array<{ id: number; name: string; availability: number }>) {
     let updated = 0;
     let skipped = 0;
@@ -612,5 +629,102 @@ export class SchedulerService {
         stack: error.stack
       });
     }
+  }
+
+  @Cron(CronExpression.EVERY_MINUTE)
+  async recomputeProjectLoads() {
+    loggerRotate.info('Recompute Project.load started');
+    const BATCH = 200;
+    let cursor: number | null = null;
+    let processed = 0;
+    let skipped = 0;
+    let updated = 0;
+
+    for (; ;) {
+      const projects: ProjectRow[] = await this.prisma.project.findMany({
+        where: { project_status: { in: ['on_going', 'suspend'] } },
+        select: {
+          id: true,
+          value: true,
+          load: true,
+          account_type: true,
+          type_output: true,
+          phase: true,
+          risk: true,
+          frequency: true,
+          start_date: true,
+          end_date: true,
+          project_status: true,
+        },
+        orderBy: { id: 'asc' },
+        ...(cursor ? { skip: 1, cursor: { id: cursor } } : {}),
+        take: BATCH,
+      });
+      if (projects.length === 0) break;
+      cursor = projects[projects.length - 1].id;
+
+      const tx = [];
+      for (const p of projects) {
+        const totalPerProject = await this.computeTotalPerProject(p); // domain logic
+        const newLoad = Number(totalPerProject.toFixed(2));
+        // Skip update jika tidak ada perubahan
+        if (p.load === newLoad) {
+          skipped += 1;
+          continue;
+        }
+        tx.push(
+          this.prisma.project.update({
+            where: { id: p.id },
+            data: { load: newLoad },
+            // optional: select minimal field untuk mengurangi payload
+            select: { id: true },
+          }),
+        );
+      }
+
+      if (tx.length > 0) {
+        await this.prisma.$transaction(tx);
+        updated += tx.length;
+      }
+
+      processed += projects.length;
+      loggerRotate.info(`Processed ${processed}, updated ${updated}, skipped ${skipped}`);
+    }
+
+    loggerRotate.info('Recompute Project.load finished');
+  }
+
+
+  private async computeTotalPerProject(p: ProjectRow): Promise<number> {
+    const account_type = p.account_type ?? 'Enterprise';
+    const type_output = p.type_output ?? 'COTS';
+    const phase = p.phase ?? 'PoC';
+    const risk = p.risk ?? 'LOW';
+    const frequency = p.frequency ?? 'lte10';
+
+    const months = this.diffMonthsSafe(p.start_date, p.end_date);
+    const valuePerMonth = p.value ? p.value / Math.max(1, months) : 0;
+
+    const accountWeight = await this.weightService.getWeight('account_type', account_type, 0);
+    const typeOutputWeight = await this.weightService.getWeight('type_output', type_output, 0);
+    const phaseWeight = await this.weightService.getWeight('phase', phase, 0);
+    const valueWeight = await this.weightService.getValueWeight(valuePerMonth);
+    const riskWeight = await this.weightService.getWeight('risk', risk, 0);
+    const frequencyWeight = await this.weightService.getWeight('frequency', frequency, 0);
+
+    const total = accountWeight + typeOutputWeight + phaseWeight + valueWeight + riskWeight + frequencyWeight;
+    const divider = await this.weightService.getWeight('settings', 'divider', 12); // default 12 jika belum ada
+    const totalPerProject = total / (divider || 1);
+
+    return totalPerProject;
+  }
+
+  private diffMonthsSafe(start?: Date | null, end?: Date | null): number {
+    if (!start || !end) return 1;
+    let months =
+      (end.getFullYear() - start.getFullYear()) * 12 +
+      (end.getMonth() - start.getMonth());
+    if (end.getDate() >= start.getDate()) months += 1;
+    return Math.max(1, months);
   }
 }

@@ -225,4 +225,26 @@ export class ProjectsController {
       total: weight,
     }
   }
+
+  @Post('test-load-project')
+  async testLoadProject(@Body() data) {
+    const projectId = Number(data.projectId) || data.projectId;
+    const project = await this.projectsService.findOne(projectId);
+
+    if (!project) {
+      throw new NotFoundException('Project not found');
+    }
+
+    const loadProject = {
+      value: project.value,
+      account_type: project.account_type,
+      type_output: project.type_output,
+      phase: project.phase,
+      risk: project.risk,
+      frequency: project.frequency,
+      start_date: project.start_date,
+      end_date: project.end_date
+    }
+    return await this.projectsService.calculateLoadProject(loadProject);
+  }
 }

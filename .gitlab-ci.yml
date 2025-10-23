@@ -47,6 +47,8 @@ db-dev:
     # - npx prisma migrate dev --name auto-dev
     - echo "🚀 Running dev database migration"
     - npx prisma migrate deploy
+    - echo "🚀 Running dev database seed"
+    - npx prisma db seed
 
 build-dev:
   stage: build
