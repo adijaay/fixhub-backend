@@ -4,6 +4,8 @@ import { ModuleConstantKey } from 'src/constants/modules.constant';
 import { handleError } from 'src/utils';
 import { Permission } from 'src/utils/permissions';
 import { WeightService } from './weights.service';
+import { UpdateWeightDto } from './dto/update-weight.dto';
+import { Table } from 'src/constants';
 
 @Controller('projects/weights')
 export class WeightsController {
@@ -33,15 +35,23 @@ export class WeightsController {
   @Permission(ModuleConstantKey.projects, 'u')
   async update(
     @Query('id') id: number,
-    @Body() data: any,
+    @Body() data: UpdateWeightDto,
     @Request() req: any,
   ) {
     try {
       if (!id) {
         throw new BadRequestException('id is required');
       }
-      
-      const result = await this.weightsService.update(id, data, req.user.user_id);
+
+      const currentUserId = req.user.user_id;
+
+      const log = {
+        item_id: id,
+        item_type: Table.project,
+        userId: currentUserId,
+      };
+
+      const result = await this.weightsService.update(id, data, log);
       return {
         statusCode: 200,
         message: 'project weight updated successfully',
