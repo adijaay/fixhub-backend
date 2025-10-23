@@ -449,4 +449,168 @@ export class SchedulerService {
     }
   }
 
+  // Optional: Hourly check untuk project product status sync
+  // @Cron('0 * * * *')
+  // async syncProjectProductStatus() {
+  //   try {
+  //     const startTime = new Date();
+
+  //     // Find projects with status "done" that have product entries with non-done status
+  //     const projectsWithInconsistentProducts = await this.prisma.project.findMany({
+  //       where: {
+  //         project_status: 'done',
+  //         ProjectProduct: {
+  //           some: {
+  //             status: {
+  //               not: 'done'
+  //             }
+  //           }
+  //         }
+  //       },
+  //       select: {
+  //         id: true,
+  //         project_number: true,
+  //         name: true,
+  //         ProjectProduct: {
+  //           where: {
+  //             status: {
+  //               not: 'done'
+  //             }
+  //           },
+  //           select: {
+  //             id: true,
+  //             status: true,
+  //             product: {
+  //               select: {
+  //                 id: true,
+  //                 name: true
+  //               }
+  //             }
+  //           }
+  //         }
+  //       }
+  //     });
+
+  //     if (projectsWithInconsistentProducts.length > 0) {
+  //       loggerRotate.info(`Found ${projectsWithInconsistentProducts.length} projects with inconsistent product status`);
+
+  //       // Extract all ProjectProduct IDs that need to be updated
+  //       const productIdsToUpdate = projectsWithInconsistentProducts.flatMap(
+  //         project => project.ProjectProduct.map(pp => pp.id)
+  //       );
+
+  //       // Batch update all ProjectProduct entries to "done" status
+  //       const updateResult = await this.prisma.projectProduct.updateMany({
+  //         where: {
+  //           id: {
+  //             in: productIdsToUpdate
+  //           }
+  //         },
+  //         data: {
+  //           status: 'done',
+  //           updated_at: new Date()
+  //         }
+  //       });
+
+  //       loggerRotate.info({
+  //         message: 'Project product status sync completed',
+  //         projectsProcessed: projectsWithInconsistentProducts.length,
+  //         productEntriesUpdated: updateResult.count,
+  //         executionTime: `${Date.now() - startTime.getTime()}ms`,
+  //         details: projectsWithInconsistentProducts.map(p => ({
+  //           projectId: p.id,
+  //           projectNumber: p.project_number,
+  //           projectName: p.name,
+  //           updatedProducts: p.ProjectProduct.map(pp => ({
+  //             productId: pp.product.id,
+  //             productName: pp.product.name,
+  //             oldStatus: pp.status
+  //           }))
+  //         }))
+  //       });
+
+  //     } else {
+  //       loggerRotate.info('No projects with inconsistent product status found');
+  //     }
+
+  //   } catch (error) {
+  //     loggerRotate.error({
+  //       message: 'Error during project product status sync',
+  //       error: error.message,
+  //       stack: error.stack
+  //     });
+  //   }
+  // }
+
+  // Alternative: Daily comprehensive check (runs at 2 AM)
+  @Cron('0 2 * * *')
+  async dailyProjectProductStatusSync() {
+    try {
+      const startTime = new Date();
+
+      // More comprehensive check - get all projects with "done" status
+      const doneProjects = await this.prisma.project.findMany({
+        where: {
+          project_status: 'done'
+        },
+        select: {
+          id: true,
+          project_number: true,
+          name: true,
+          _count: {
+            select: {
+              ProjectProduct: {
+                where: {
+                  status: {
+                    not: 'done'
+                  }
+                }
+              }
+            }
+          }
+        }
+      });
+
+      const projectsNeedingUpdate = doneProjects.filter(p => p._count.ProjectProduct > 0);
+
+      if (projectsNeedingUpdate.length > 0) {
+        // Update all project products for these projects
+        const updateResult = await this.prisma.projectProduct.updateMany({
+          where: {
+            projectId: {
+              in: projectsNeedingUpdate.map(p => p.id)
+            },
+            status: {
+              not: 'done'
+            }
+          },
+          data: {
+            status: 'done',
+            updated_at: new Date()
+          }
+        });
+
+        loggerRotate.info({
+          message: 'Daily project product status sync completed',
+          projectsAffected: projectsNeedingUpdate.length,
+          totalDoneProjects: doneProjects.length,
+          productEntriesUpdated: updateResult.count,
+          executionTime: `${Date.now() - startTime.getTime()}ms`
+        });
+
+      } else {
+        loggerRotate.info({
+          message: 'Daily sync: All project products are already in sync',
+          totalDoneProjects: doneProjects.length
+        });
+      }
+
+    } catch (error) {
+      loggerRotate.error({
+        message: 'Error during daily project product status sync',
+        error: error.message,
+        stack: error.stack
+      });
+    }
+  }
 }

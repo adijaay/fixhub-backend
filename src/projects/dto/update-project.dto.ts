@@ -1,6 +1,6 @@
 import { IsOptional, IsString, IsDate, IsNumber, IsEnum, IsArray, IsIn } from 'class-validator';
 import { Type, Transform } from 'class-transformer';
-import { AccountTypeProject, FrequencyProject, PhaseProject, RiskLevelProject, TypeOutputProject } from './project.dto';
+import { AccountTypeProject, FrequencyProject, PhaseProject, ProjectTerminDTO, RiskLevelProject, TypeOutputProject } from './project.dto';
 
 export class UpdateProjectDTO {
     @IsOptional()
@@ -81,6 +81,16 @@ export class UpdateProjectDTO {
         return value.toLowerCase().trim();
     })
     phase_status: string;
+
+    @IsOptional()
+    @Type(() => Date)
+    @IsDate()
+    delivery_start?: Date;
+
+    @IsOptional()
+    @Type(() => Date)
+    @IsDate()
+    delivery_end?: Date;
 
     @IsOptional()
     @Type(() => Date)
@@ -211,4 +221,19 @@ export class UpdateProjectDTO {
     @Type(() => Date)
     @IsDate()
     po_pks_date?: Date
+
+    @IsOptional()
+    @Transform(({ value }) => {
+        if (typeof value === 'string') {
+            try {
+                return JSON.parse(value);
+            } catch {
+                return [];
+            }
+        }
+        return value;
+    })
+    @IsArray()
+    @Type(() => ProjectTerminDTO)
+    projectTermins?: ProjectTerminDTO[];
 }

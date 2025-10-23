@@ -8,6 +8,7 @@ import { RolesModule } from './roles/roles.module';
 import { ProductsModule } from './products/products.module';
 import { DetailsModule } from './details/details.module';
 // import { BulkModule } from './bulk/bulk.module';
+import { TerminModule } from './termin/termin.module';
 
 @Module({
   controllers: [ProjectsController],
@@ -17,7 +18,7 @@ import { DetailsModule } from './details/details.module';
     LogService,
     UploadService,
   ],
-  imports: [UsersModule, RolesModule, ProductsModule, DetailsModule, 
+  imports: [UsersModule, RolesModule, ProductsModule, DetailsModule, TerminModule, 
     // BulkModule
     ],
 })

@@ -48,35 +48,35 @@ export class AuthController {
     }
   }
 
-  @Post('register')
-  @UseInterceptors(
-    FileInterceptor('image', {
-      storage: multerConfig.img,
-      fileFilter: multerConfig.imageFilter,
-      limits: { fileSize: UploadConstantKey.fileSizeImage },
-    }),
-  )
-  async store(
-    @Body(new ValidationPipe()) data: CreateUserDto,
-    @UploadedFile() image: Express.Multer.File,
-  ) {
-    if (!image) {
-      throw new BadRequestException('image is required');
-    }
-    // console.log('image: ', image);
-    // return;
-    try {
-      const user = await this.usersService.create(data, image);
+  // @Post('register')
+  // @UseInterceptors(
+  //   FileInterceptor('image', {
+  //     storage: multerConfig.img,
+  //     fileFilter: multerConfig.imageFilter,
+  //     limits: { fileSize: UploadConstantKey.fileSizeImage },
+  //   }),
+  // )
+  // async store(
+  //   @Body(new ValidationPipe()) data: CreateUserDto,
+  //   @UploadedFile() image: Express.Multer.File,
+  // ) {
+  //   if (!image) {
+  //     throw new BadRequestException('image is required');
+  //   }
+  //   // console.log('image: ', image);
+  //   // return;
+  //   try {
+  //     const user = await this.usersService.create(data, image);
 
-      return user;
-    } catch (error) {
-      return {
-        statusCode: 500,
-        message: 'Error creating user',
-        error: error.message,
-      };
-    }
-  }
+  //     return user;
+  //   } catch (error) {
+  //     return {
+  //       statusCode: 500,
+  //       message: 'Error creating user',
+  //       error: error.message,
+  //     };
+  //   }
+  // }
 
   @HttpCode(HttpStatus.OK)
   @Post('check-token')

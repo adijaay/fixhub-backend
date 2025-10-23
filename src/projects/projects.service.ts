@@ -99,11 +99,11 @@ export class ProjectsService {
       where.account_type = data.account_type;
     }
 
-    if (data.project_status){
+    if (data.project_status) {
       where.project_status = data.project_status;
     }
 
-    if (data.phase_status){
+    if (data.phase_status) {
       where.phase_status = data.phase_status;
     }
 
@@ -157,6 +157,14 @@ export class ProjectsService {
     };
   }
 
+  private calculateMonthsDifference(startDate: Date, endDate: Date): number {
+    const monthDiff = endDate.getMonth() - startDate.getMonth() +
+      (12 * (endDate.getFullYear() - startDate.getFullYear()));
+
+    // Ensure minimum of 1 month to avoid division by zero
+    return Math.max(1, Math.abs(monthDiff));
+  }
+
   async create(data: any, documents?: Express.Multer.File[], logs?: any) {
     const prisma = this.prisma;
 
@@ -199,9 +207,11 @@ export class ProjectsService {
     const transaction = await prisma.$transaction(async (tx) => {
       const productsInput = data.products || null;
       const vendorsInput = data.vendorIds || null;
+      const projectTerminsInput = data.projectTermins || null;
 
       delete data.vendorIds;
       delete data.products;
+      delete data.projectTermins;
 
       const result = await tx.project.create({
         data: {
@@ -275,6 +285,27 @@ export class ProjectsService {
         });
       }
 
+      if (projectTerminsInput && Array.isArray(projectTerminsInput) && projectTerminsInput.length > 0) {
+        const validTermins = projectTerminsInput.filter(termin =>
+          termin && (termin.name || termin.desc || termin.start_date || termin.value)
+        );
+
+        if (validTermins.length > 0) {
+          const terminMappings = validTermins.map((termin, index) => ({
+            projectId: result.id,
+            name: termin.name || `Termin ${index + 1}`,
+            start_date: termin.start_date ? new Date(termin.start_date) : null,
+            end_date: termin.end_date ? new Date(termin.end_date) : null,
+            value: termin.value || null,
+            status: termin.status || 'pending',
+          }));
+
+          await tx.projectTermin.createMany({
+            data: terminMappings,
+          });
+        }
+      }
+
       if (logs) {
         await this.logService.createLog(
           logs.item_type,
@@ -285,8 +316,15 @@ export class ProjectsService {
       }
 
       if (!data.load) {
+        const monthsDifference = this.calculateMonthsDifference(
+          new Date(result.start_date),
+          new Date(result.end_date)
+        );
+
+        const valuePerMonth = result.value / monthsDifference;
+
         const dataLoad: LoadProject = {
-          value: result.value,
+          value: valuePerMonth,
           account_type: result.account_type,
           type_output: result.type_output,
           phase: result.phase,
@@ -317,7 +355,8 @@ export class ProjectsService {
               document: true,
             },
           },
-          ProjectHistory: true
+          ProjectHistory: true,
+          ProjectTermin: true
         },
       });
 
@@ -450,7 +489,8 @@ export class ProjectsService {
           },
         },
         ProjectHistory: true,
-        client: true
+        client: true,
+        ProjectTermin: true
       },
     });
 
@@ -498,8 +538,14 @@ export class ProjectsService {
       delete data.vendorIds;
     }
 
+    let projectTerminsInput = null;
+    if (data.projectTermins) {
+      projectTerminsInput = data.projectTermins;
+      delete data.projectTermins;
+    }
+
     if (data.client_id !== undefined && data.client_id !== null) {
-      console.log(data.client_id);
+      // console.log(data.client_id);
       const clientExists = await prisma.mD_Clients.findUnique({
         where: { id: data.client_id },
         select: { id: true },
@@ -514,8 +560,19 @@ export class ProjectsService {
       if (data.load) {
         data.load = data.load;
       } else {
+        const start_date = data.start_date ? new Date(data.start_date) : exist.start_date;
+        const end_date = data.end_date ? new Date(data.end_date) : exist.end_date;
+
+        const monthsDifference = this.calculateMonthsDifference(
+          new Date(start_date),
+          new Date(end_date)
+        );
+
+        const value = data.value !== undefined ? data.value : exist.value;
+
+        const valuePerMonth = value / monthsDifference;
         const dataLoad: LoadProject = {
-          value: data.value || exist.value,
+          value: valuePerMonth,
           account_type: data.account_type || exist.account_type,
           type_output: data.type_output || exist.type_output,
           phase: data.phase || exist.phase,
@@ -605,7 +662,7 @@ export class ProjectsService {
           }
 
           // Log what happened
-          console.log(`Project ${id}: Created ${toCreate.length} relationships, Deleted ${toDelete.length} relationships, Kept ${existingProductIds.filter(id => inputProductIds.includes(id)).length} relationships`);
+          // console.log(`Project ${id}: Created ${toCreate.length} relationships, Deleted ${toDelete.length} relationships, Kept ${existingProductIds.filter(id => inputProductIds.includes(id)).length} relationships`);
 
         } else {
           // If productsInput is empty array, delete all existing relationships
@@ -613,7 +670,7 @@ export class ProjectsService {
             where: { projectId: id },
           });
 
-          console.log(`Project ${id}: Deleted all ${deleteResult.count} product relationships`);
+          // console.log(`Project ${id}: Deleted all ${deleteResult.count} product relationships`);
         }
       }
 
@@ -659,6 +716,99 @@ export class ProjectsService {
               projectId: id,
             },
           });
+        }
+      }
+
+      // Handle Project Termins update - TAMBAHKAN INI
+      if (projectTerminsInput !== null) {
+        if (Array.isArray(projectTerminsInput) && projectTerminsInput.length > 0) {
+          // Validate dan filter termins yang valid
+          const validTermins = projectTerminsInput.filter(termin =>
+            termin && (termin.name || termin.start_date || termin.value || termin.status || termin.end_date)
+          );
+
+          if (validTermins.length > 0) {
+            // Get existing project termins
+            const existingTermins = await tx.projectTermin.findMany({
+              where: { projectId: id },
+              select: {
+                id: true,
+                name: true,
+                value: true,
+                status: true,
+                start_date: true,
+                end_date: true,
+              },
+            });
+
+            // Separate termins with id (update) and without id (create)
+            const terminsToUpdate = validTermins.filter(termin => termin.id);
+            const terminsToCreate = validTermins.filter(termin => !termin.id);
+
+            // Get IDs yang akan di-keep (ada di input)
+            const inputTerminIds = terminsToUpdate.map(termin => Number(termin.id)).filter(Boolean);
+            const existingTerminIds = existingTermins.map(termin => termin.id);
+
+            // Delete termins yang tidak ada di input
+            const terminsToDelete = existingTerminIds.filter(existingId =>
+              !inputTerminIds.includes(existingId)
+            );
+
+            if (terminsToDelete.length > 0) {
+              await tx.projectTermin.deleteMany({
+                where: {
+                  id: { in: terminsToDelete },
+                  projectId: id,
+                },
+              });
+            }
+
+            // Update existing termins
+            for (const termin of terminsToUpdate) {
+              await tx.projectTermin.update({
+                where: {
+                  id: Number(termin.id),
+                  projectId: id // Security: pastikan termin belongs to this project
+                },
+                data: {
+                  name: termin.name || 'Termin',
+                  status: termin.status || 'pending',
+                  start_date: termin.start_date ? new Date(termin.start_date) : null,
+                  end_date: termin.end_date ? new Date(termin.end_date) : null,
+                  value: termin.value || null,
+                },
+              });
+            }
+
+            // Create new termins
+            if (terminsToCreate.length > 0) {
+              const terminMappings = terminsToCreate.map((termin, index) => ({
+                projectId: id,
+                name: termin.name || `Termin ${existingTermins.length + index + 1}`,
+                start_date: termin.start_date ? new Date(termin.start_date) : null,
+                end_date: termin.end_date ? new Date(termin.end_date) : null,
+                value: termin.value || null,
+                status: termin.status || 'pending',
+              }));
+
+              await tx.projectTermin.createMany({
+                data: terminMappings,
+              });
+            }
+
+            // console.log(`Project ${id}: Updated ${terminsToUpdate.length} termins, Created ${terminsToCreate.length} termins, Deleted ${terminsToDelete.length} termins`);
+
+          }
+          // else {
+          // console.log(`Project ${id}: No valid termins provided`);
+          // }
+        } else {
+          // If projectTerminsInput is empty array, delete all existing termins
+          const deleteResult = await tx.projectTermin.deleteMany({
+            where: { projectId: id },
+          });
+
+          // console.log(`Project ${id}: Deleted all ${deleteResult.count} project termins`);
         }
       }
 
@@ -737,7 +887,8 @@ export class ProjectsService {
               document: true,
             },
           },
-          ProjectHistory: true
+          ProjectHistory: true,
+          ProjectTermin: true
         },
       });
       return project;
