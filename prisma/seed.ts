@@ -3,6 +3,85 @@ import * as bcrypt from 'bcrypt';
 
 const prisma = new PrismaClient();
 
+type SeedItem = { category: string; key_name: string; weight_value: number; description?: string };
+
+const accountWeights: Record<string, number> = {
+  Enterprise: 0.3,
+  Government: 2,
+};
+
+const typeOutputWeights: Record<string, number> = {
+  COTS: 0.1,
+  Customation: 0.2,
+  COTS_Onpremise: 0.2,
+  Customation_Onpremise: 0.3,
+  Solution: 2,
+};
+
+const phaseWeights: Record<string, number> = {
+  'Solution_Design_(Presales)_EA': 0.2,
+  'Solution_Design_(Presales)_GA': 1,
+  Solution_Service_Delivery: 0.2,
+  PoC: 0.2,
+  Delivery: 0.2,
+  Operational_Maintenance: 1,
+  'Development_from_Scratch_(including_STG)': 2,
+};
+
+const riskWeights: Record<string, number> = {
+  LOW: 0.3,
+  MEDIUM: 1,
+  HIGH: 2,
+};
+
+const frequencyWeights: Record<string, number> = {
+  lte10: 0.1,   // ≤ 10 jam/minggu
+  gt10: 0.2,    // > 10 jam/minggu
+  gt16: 0.4,    // > 16 jam/minggu
+  gt24: 2,      // > 24 jam/minggu
+  gt32: 3,      // > 32 jam/minggu
+  gte40: 4,     // ≥ 40 jam/minggu
+};
+
+// Threshold value per bulan (numerik) + sentinel 'INF'
+const valueThresholds: Array<{ limit: string; w: number; desc?: string }> = [
+  { limit: '100000000', w: 0.1, desc: '≤ 100 juta/bulan' },
+  { limit: '300000000', w: 0.2, desc: '≤ 300 juta/bulan' },
+  { limit: '2000000000', w: 0.5, desc: '≤ 2 miliar/bulan' },
+  { limit: '10000000000', w: 1, desc: '≤ 10 miliar/bulan' },
+  { limit: 'INF', w: 2, desc: '> 10 miliar/bulan' },
+];
+
+function toSeedItems(category: string, m: Record<string, number>, descHint?: string): SeedItem[] {
+  return Object.entries(m).map(([key_name, weight_value]) => ({
+    category,
+    key_name,
+    weight_value,
+    description: descHint,
+  }));
+}
+
+const seedData: SeedItem[] = [
+  ...toSeedItems('account_type', accountWeights, 'Bobot tipe akun'),
+  ...toSeedItems('type_output', typeOutputWeights, 'Bobot tipe output'),
+  ...toSeedItems('phase', phaseWeights, 'Bobot fase proyek'),
+  ...toSeedItems('risk', riskWeights, 'Bobot tingkat risiko'),
+  ...toSeedItems('frequency', frequencyWeights, 'Bobot frekuensi jam/minggu'),
+  ...valueThresholds.map(v => ({
+    category: 'value_threshold',
+    key_name: v.limit,          // angka string atau 'INF'
+    weight_value: v.w,
+    description: v.desc,
+  })),
+  // tambahan: setting divider
+  {
+    category: 'settings',
+    key_name: 'divider',
+    weight_value: 12,
+    description: 'pembagi perhitungan',
+  },
+];
+
 async function main() {
   console.log('Seeding permissions roles start!');
 
@@ -159,6 +238,7 @@ async function main() {
         email: 'superadmin@fixhub.com',
         password: passwordHash,
         role: superAdminRole.id,
+        isActive: true,
         image: '',
       },
     });
@@ -246,6 +326,28 @@ async function main() {
   }
 
   console.log('Seeding role_project completed!');
+
+  const keys = new Set<string>();
+  for (const it of seedData) {
+    const k = `${it.category}::${it.key_name}`;
+    if (keys.has(k)) {
+      throw new Error(`Duplicate seed key for ${k}`);
+    }
+    keys.add(k);
+  }
+
+  await prisma.$transaction(
+    seedData.map(it =>
+      prisma.weightPropject.upsert({
+        // Gunakan composite unique yang digenerate Prisma dari kolom [category, key_name]
+        where: { category_key_name: { category: it.category, key_name: it.key_name } },
+        update: { weight_value: it.weight_value, description: it.description },
+        create: { category: it.category, key_name: it.key_name, weight_value: it.weight_value, description: it.description },
+      }),
+    ),
+  );
+
+  console.log(`Seeded weight_propjects: ${seedData.length} rows`);
 
   console.log('All Seeding completed!');
 }

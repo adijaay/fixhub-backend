@@ -1136,6 +1136,19 @@ model RoomBooking {
   @@index([roomId, startTime, endTime])
 }
 
+model WeightPropject {
+  id           Int      @id @default(autoincrement())
+  category     String   @db.VarChar(50)
+  key_name     String   @map("key_name") @db.VarChar(100)
+  weight_value Decimal  @map("weight_value") @db.Decimal(5, 2)
+  description  String?  @db.Text
+  created_at   DateTime @default(now()) @map("created_at")
+  updated_at   DateTime @updatedAt @map("updated_at")
+
+  @@unique([category, key_name], map: "unique_category_key")
+  @@map("weight_propjects")
+}
+
 enum StatusTicket {
   NEW
   OPEN

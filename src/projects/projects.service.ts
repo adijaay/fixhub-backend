@@ -10,6 +10,7 @@ import { Prisma } from '@prisma/client';
 import { Table } from 'src/constants';
 import * as fs from 'fs/promises';
 import * as path from 'path';
+import { WeightService } from './weights/weights.service';
 
 const accountWeights: Record<string, number> = {
   Enterprise: 0.3,
@@ -64,6 +65,8 @@ type LoadProject = {
   phase: string;
   risk: string;
   frequency: string;
+  start_date: Date;
+  end_date: Date;
 };
 
 @Injectable()
@@ -72,6 +75,7 @@ export class ProjectsService {
     private logService: LogService,
     private prisma: PrismaService,
     private uploadService: UploadService,
+    private weightService: WeightService
   ) { }
 
   async findAll(data?: any) {
@@ -330,6 +334,8 @@ export class ProjectsService {
           phase: result.phase,
           risk: result.risk,
           frequency: result.frequency,
+          start_date: new Date(result.start_date) || null,
+          end_date: new Date(result.end_date) || null
         }
 
         const load = await this.calculateLoadProject(dataLoad);
@@ -434,6 +440,8 @@ export class ProjectsService {
       phase: project.phase,
       risk: project.risk,
       frequency: project.frequency,
+      start_date: project.start_date,
+      end_date: project.end_date
     }
 
     const load = await this.calculateLoadProject(loadProject);
@@ -578,6 +586,8 @@ export class ProjectsService {
           phase: data.phase || exist.phase,
           risk: data.risk || exist.risk,
           frequency: data.frequency || exist.frequency,
+          start_date: data.start_date || exist.start_date,
+          end_date: data.end_date || exist.end_date
         }
 
         const load = await this.calculateLoadProject(dataLoad);
@@ -998,15 +1008,34 @@ export class ProjectsService {
     }
   }
 
+  async diffMonthsSafe(start?: Date | null, end?: Date | null, fallbackMonths = 1): Promise<number> {
+    if (!start || !end) return Math.max(1, fallbackMonths);
+    let months =
+      (end.getFullYear() - start.getFullYear()) * 12 +
+      (end.getMonth() - start.getMonth());
+    if (end.getDate() >= start.getDate()) months += 1;
+    return Math.max(1, months);
+  }
+
   async calculateLoadProject(data: LoadProject) {
     const { value, account_type, type_output, phase, risk, frequency } = data;
 
-    const accountWeight = accountWeights[account_type] ?? 0;
-    const typeOutputWeight = typeOutputWeights[type_output] ?? 0;
-    const phaseWeight = phaseWeights[phase] ?? 0;
-    const valueWeight = getValueWeight(value);
-    const riskWeight = riskWeights[risk] ?? 0;
-    const frequencyWeight = frequencyWeights[frequency] ?? 0;
+    const months = await this.diffMonthsSafe(data.start_date, data.end_date);
+    const valuePerMonth = data.value ? data.value / Math.max(1, months) : 0;
+
+    const accountWeight = await this.weightService.getWeight('account_type', account_type, 0);
+    console.log("account_type = ", account_type);
+    const typeOutputWeight = await this.weightService.getWeight('type_output', type_output, 0);
+    console.log("type_output = ", type_output);
+    const phaseWeight = await this.weightService.getWeight('phase', phase, 0);
+    console.log("phase = ", phase);
+    const valueWeight = await this.weightService.getValueWeight(valuePerMonth);
+    console.log("value = ", value);
+    console.log("valuePerMonth = ", valuePerMonth);
+    const riskWeight = await this.weightService.getWeight('risk', risk, 0);
+    console.log("risk = ", risk);
+    const frequencyWeight = await this.weightService.getWeight('frequency', frequency, 0);
+    console.log("frequency = ", frequency);
 
     const total =
       accountWeight +
@@ -1016,7 +1045,8 @@ export class ProjectsService {
       riskWeight +
       frequencyWeight;
 
-    const totalPerProject = total / 12;
+    const divider = await this.weightService.getWeight('settings', 'divider', 12); // default 12 jika belum ada
+    const totalPerProject = total / (divider || 1);
 
     return {
       accountWeight: parseFloat(accountWeight.toFixed(2)),
