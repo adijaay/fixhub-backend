@@ -631,7 +631,7 @@ export class SchedulerService {
     }
   }
 
-  @Cron(CronExpression.EVERY_MINUTE)
+  @Cron(CronExpression.EVERY_DAY_AT_2AM)
   async recomputeProjectLoads() {
     loggerRotate.info('Recompute Project.load started');
     const BATCH = 200;
