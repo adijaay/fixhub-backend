@@ -1295,7 +1295,8 @@ export class ProjectsService {
       where: {
         userId,
         project: {
-          project_status: 'on_going'
+          project_status: 'on_going',
+          phase_status: 'on_going',
         }
       },
       select: {
