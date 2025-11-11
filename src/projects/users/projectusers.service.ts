@@ -300,7 +300,6 @@ export class UsersProjectService {
 
       // 3. UPSERT untuk semua assignments di input
       for (const entry of newUserAssignments) {
-        // Validasi user exists
         const user = await tx.user.findUnique({
           where: { id: entry.userId }
         });
@@ -335,7 +334,6 @@ export class UsersProjectService {
           }
         });
 
-        // Update user availability (dengan tx context)
         const availUser = await this.calculateTotalLoadUserPersentase(entry.userId, tx);
         await tx.user.update({
           where: { id: entry.userId },
