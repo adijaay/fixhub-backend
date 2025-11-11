@@ -1025,17 +1025,23 @@ export class ProjectsService {
 
     const accountWeight = await this.weightService.getWeight('account_type', account_type, 0);
     console.log("account_type = ", account_type);
+    console.log("accountWeight = ", accountWeight);
     const typeOutputWeight = await this.weightService.getWeight('type_output', type_output, 0);
     console.log("type_output = ", type_output);
+    console.log("typeOutputWeight = ", typeOutputWeight);
     const phaseWeight = await this.weightService.getWeight('phase', phase, 0);
     console.log("phase = ", phase);
+    console.log("phaseWeight = ", phaseWeight);
     const valueWeight = await this.weightService.getValueWeight(valuePerMonth);
     console.log("value = ", value);
     console.log("valuePerMonth = ", valuePerMonth);
+    console.log("valueWeight = ", valueWeight);
     const riskWeight = await this.weightService.getWeight('risk', risk, 0);
     console.log("risk = ", risk);
+    console.log("riskWeight = ", riskWeight);
     const frequencyWeight = await this.weightService.getWeight('frequency', frequency, 0);
     console.log("frequency = ", frequency);
+    console.log("frequencyWeight = ", frequencyWeight);
 
     const total =
       accountWeight +
