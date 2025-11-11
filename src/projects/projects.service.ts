@@ -1045,8 +1045,12 @@ export class ProjectsService {
       riskWeight +
       frequencyWeight;
 
+    console.log("total weight = ", total);
+
     const divider = await this.weightService.getWeight('settings', 'divider', 12); // default 12 jika belum ada
+    console.log("divider = ", divider);
     const totalPerProject = total / (divider || 1);
+    console.log("totalPerProject = ", totalPerProject);
 
     return {
       accountWeight: parseFloat(accountWeight.toFixed(2)),
