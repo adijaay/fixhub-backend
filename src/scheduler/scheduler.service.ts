@@ -336,85 +336,16 @@ export class SchedulerService {
   // Update availability user setiap hari jam 3 pagi (setelah cleanup data)
   @Cron('0 3 * * *')
   async updateUserAvailability() {
-    loggerRotate.info('Starting bulk user availability update...');
-
+    loggerRotate.info('Scheduler: Triggering bulk user availability update...');
     try {
-      const startTime = Date.now();
-
-      const users = await this.prisma.user.findMany({
-        where: {
-          isManualAvail: false,
-        },
-        select: {
-          id: true,
-          name: true,
-          availability: true,
-        },
-      });
-
-      loggerRotate.info(`Found ${users.length} users to process for availability update`);
-
-      let updatedCount = 0;
-      let skippedCount = 0;
-
-      const batchSize = 50;
-      for (let i = 0; i < users.length; i += batchSize) {
-        const batch = users.slice(i, i + batchSize);
-        const results = await this.processAvailabilityBatch(batch);
-        updatedCount += results.updated;
-        skippedCount += results.skipped;
-
-        loggerRotate.info(`Processed batch ${Math.ceil((i + 1) / batchSize)} of ${Math.ceil(users.length / batchSize)}`);
-      }
-
-      const endTime = Date.now();
-      const duration = (endTime - startTime) / 1000;
-
-      loggerRotate.info(
-        `User availability update completed. Updated: ${updatedCount}, Skipped: ${skippedCount}, Duration: ${duration}s`
-      );
-
+      await this.projectUsersService.updateUserAvailability();
+      loggerRotate.info('Scheduler: User availability update completed');
     } catch (error) {
       loggerRotate.error({
-        message: 'Error during bulk user availability update',
+        message: 'Scheduler: Error during bulk user availability update',
         error: error.message,
       });
     }
-  }
-
-  private async processAvailabilityBatch(users: Array<{ id: number; name: string; availability: number }>) {
-    let updated = 0;
-    let skipped = 0;
-
-    const updatePromises = users.map(async (user) => {
-      try {
-        const newAvailability = await this.projectUsersService.calculateTotalLoadUserPersentase(user.id);
-
-        const currentAvailability = user.availability ?? 0;
-
-        if (newAvailability !== currentAvailability) {
-          await this.prisma.user.update({
-            where: { id: user.id },
-            data: { availability: newAvailability },
-          });
-
-          loggerRotate.info(
-            `Updated user availability: ${user.name} (ID: ${user.id}) - Availability: ${currentAvailability} -> ${newAvailability}`
-          );
-          updated++;
-        } else {
-          skipped++;
-        }
-      } catch (error) {
-        loggerRotate.error({
-          message: `Error updating availability for user ${user.id}`,
-          error: error.message,
-        });
-      }
-    });
-
-    await Promise.all(updatePromises);
-    return { updated, skipped };
   }
 
   // Optional: Hourly check untuk user dengan perubahan recent
@@ -434,27 +365,35 @@ export class SchedulerService {
         },
         select: {
           userId: true,
-          user: {
-            select: {
-              id: true,
-              name: true,
-              availability: true,
-            },
-          },
         },
         distinct: ['userId'],
       });
 
-      const uniqueUsers = recentChanges.map(item => item.user);
-
-      if (uniqueUsers.length > 0) {
-        loggerRotate.info(`Processing ${uniqueUsers.length} users with recent project changes`);
-        await this.processAvailabilityBatch(uniqueUsers);
+      if (recentChanges.length > 0) {
+        loggerRotate.info(`Scheduler: Processing ${recentChanges.length} users with recent project changes`);
+        
+        // Update availability untuk setiap user yang berubah
+        for (const change of recentChanges) {
+          try {
+            const newAvailability = await this.projectUsersService.calculateTotalLoadUserPersentase(change.userId);
+            await this.prisma.user.update({
+              where: { id: change.userId },
+              data: { availability: newAvailability },
+            });
+          } catch (error) {
+            loggerRotate.error({
+              message: `Error updating availability for user ${change.userId}`,
+              error: error.message,
+            });
+          }
+        }
+        
+        loggerRotate.info('Scheduler: Recent user availability update completed');
       }
 
     } catch (error) {
       loggerRotate.error({
-        message: 'Error during hourly user availability update',
+        message: 'Scheduler: Error during hourly user availability update',
         error: error.message,
       });
     }
@@ -659,8 +598,18 @@ export class SchedulerService {
 
       const tx = [];
       for (const p of projects) {
-        const totalPerProject = await this.computeTotalPerProject(p); // domain logic
-        const newLoad = Number(totalPerProject.toFixed(2));
+        // Gunakan method dari ProjectsService untuk consistency
+        const loadResult = await this.projectService.calculateLoadProject({
+          value: p.value,
+          start_date: p.start_date,
+          end_date: p.end_date,
+          account_type: p.account_type,
+          type_output: p.type_output,
+          phase: p.phase,
+          risk: p.risk,
+          frequency: p.frequency,
+        });
+        const newLoad = Number(loadResult.totalPerProject.toFixed(2));
         // Skip update jika tidak ada perubahan
         if (p.load === newLoad) {
           skipped += 1;
@@ -686,39 +635,5 @@ export class SchedulerService {
     }
 
     loggerRotate.info('Recompute Project.load finished');
-  }
-
-
-  private async computeTotalPerProject(p: ProjectRow): Promise<number> {
-    const account_type = p.account_type ?? 'Enterprise';
-    const type_output = p.type_output ?? 'COTS';
-    const phase = p.phase ?? 'PoC';
-    const risk = p.risk ?? 'LOW';
-    const frequency = p.frequency ?? 'lte10';
-
-    const months = this.diffMonthsSafe(p.start_date, p.end_date);
-    const valuePerMonth = p.value ? p.value / Math.max(1, months) : 0;
-
-    const accountWeight = await this.weightService.getWeight('account_type', account_type, 0);
-    const typeOutputWeight = await this.weightService.getWeight('type_output', type_output, 0);
-    const phaseWeight = await this.weightService.getWeight('phase', phase, 0);
-    const valueWeight = await this.weightService.getValueWeight(valuePerMonth);
-    const riskWeight = await this.weightService.getWeight('risk', risk, 0);
-    const frequencyWeight = await this.weightService.getWeight('frequency', frequency, 0);
-
-    const total = accountWeight + typeOutputWeight + phaseWeight + valueWeight + riskWeight + frequencyWeight;
-    const divider = await this.weightService.getWeight('settings', 'divider', 12); // default 12 jika belum ada
-    const totalPerProject = total / (divider || 1);
-
-    return totalPerProject;
-  }
-
-  private diffMonthsSafe(start?: Date | null, end?: Date | null): number {
-    if (!start || !end) return 1;
-    let months =
-      (end.getFullYear() - start.getFullYear()) * 12 +
-      (end.getMonth() - start.getMonth());
-    if (end.getDate() >= start.getDate()) months += 1;
-    return Math.max(1, months);
   }
 }

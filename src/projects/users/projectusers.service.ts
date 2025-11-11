@@ -429,12 +429,11 @@ export class UsersProjectService {
       'Engineer': 5.00,
     };
 
-    // Handle phase-dependent roles using the actual enum values
     const phaseBasedRoles = {
       'Business Analyst': {
         [PhaseProject.SOLUTIONDESIGNEA]: 5.00,  // Solution Design (Presales) EA
         [PhaseProject.SOLUTIONDESIGNGA]: 5.00,  // Solution Design (Presales) GA 
-        [PhaseProject.PoC]: 1.00,               // PoC
+        [PhaseProject.PoC]: 1.00,               
         [PhaseProject.DELIVERY]: 4.00,
       },
       'Solution Analyst': {
@@ -469,7 +468,6 @@ export class UsersProjectService {
       const phaseWeights = phaseBasedRoles[role];
       weight = phaseWeights[project.phase] || 0;
     }
-    // For other fixed roles
     else {
       weight = roleWeights[role] || 0;
     }
