@@ -498,7 +498,6 @@ export class SchedulerService {
     try {
       const startTime = new Date();
 
-      // More comprehensive check - get all projects with "done" status
       const doneProjects = await this.prisma.project.findMany({
         where: {
           project_status: 'done'
@@ -524,7 +523,6 @@ export class SchedulerService {
       const projectsNeedingUpdate = doneProjects.filter(p => p._count.ProjectProduct > 0);
 
       if (projectsNeedingUpdate.length > 0) {
-        // Update all project products for these projects
         const updateResult = await this.prisma.projectProduct.updateMany({
           where: {
             projectId: {
@@ -598,7 +596,6 @@ export class SchedulerService {
 
       const tx = [];
       for (const p of projects) {
-        // Gunakan method dari ProjectsService untuk consistency
         const loadResult = await this.projectService.calculateLoadProject({
           value: p.value,
           start_date: p.start_date,
@@ -610,7 +607,6 @@ export class SchedulerService {
           frequency: p.frequency,
         });
         const newLoad = Number(loadResult.totalPerProject.toFixed(2));
-        // Skip update jika tidak ada perubahan
         if (p.load === newLoad) {
           skipped += 1;
           continue;
@@ -619,7 +615,6 @@ export class SchedulerService {
           this.prisma.project.update({
             where: { id: p.id },
             data: { load: newLoad },
-            // optional: select minimal field untuk mengurangi payload
             select: { id: true },
           }),
         );
