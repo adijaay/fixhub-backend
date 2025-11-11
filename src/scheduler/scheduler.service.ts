@@ -341,7 +341,6 @@ export class SchedulerService {
     try {
       const startTime = Date.now();
 
-      // Get all users yang perlu di-update
       const users = await this.prisma.user.findMany({
         where: {
           isManualAvail: false,
@@ -358,7 +357,6 @@ export class SchedulerService {
       let updatedCount = 0;
       let skippedCount = 0;
 
-      // Process users in batches
       const batchSize = 50;
       for (let i = 0; i < users.length; i += batchSize) {
         const batch = users.slice(i, i + batchSize);
@@ -390,13 +388,10 @@ export class SchedulerService {
 
     const updatePromises = users.map(async (user) => {
       try {
-        // GUNAKAN method service yang sudah benar, bukan calculateTotalLoadUser + calculateAvailabilityFromLoad
         const newAvailability = await this.projectUsersService.calculateTotalLoadUserPersentase(user.id);
 
-        // Handle null values explicitly
         const currentAvailability = user.availability ?? 0;
 
-        // Only update if availability changed
         if (newAvailability !== currentAvailability) {
           await this.prisma.user.update({
             where: { id: user.id },
