@@ -384,7 +384,6 @@ export class SchedulerService {
     }
   }
 
-
   private async processAvailabilityBatch(users: Array<{ id: number; name: string; availability: number }>) {
     let updated = 0;
     let skipped = 0;
