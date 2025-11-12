@@ -1018,7 +1018,7 @@ export class ProjectsService {
   }
 
   async calculateLoadProject(data: LoadProject) {
-    const { value, account_type, type_output, phase, risk, frequency } = data;
+    const { account_type, type_output, phase, risk, frequency } = data;
 
     const months = await this.diffMonthsSafe(data.start_date, data.end_date);
     const valuePerMonth = data.value ? data.value / Math.max(1, months) : 0;
