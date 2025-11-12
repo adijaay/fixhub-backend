@@ -393,7 +393,8 @@ export class UsersService {
           include: {
             project: {
               select: {
-                name: true
+                name: true,
+                project_status: true
               }
             }
           }
