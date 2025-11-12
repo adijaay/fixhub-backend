@@ -390,15 +390,18 @@ export class UsersService {
         Position: true,
         User_Detail: true,
         ProjectUser: {
-          include: {
+          select: {
+            id: true,
+            role: true,
+            weight: true,
             project: {
               select: {
                 name: true,
                 project_status: true,
                 load: true,
               }
-            }
           }
+        }
         }
       },
     });
