@@ -607,6 +607,8 @@ export class SchedulerService {
           frequency: p.frequency,
         });
         const newLoad = Number(loadResult.totalPerProject.toFixed(2));
+        console.log(`Project ID ${p.id}: current load=${p.load}, new load=${newLoad}`);
+        
         if (p.load === newLoad) {
           skipped += 1;
           continue;
