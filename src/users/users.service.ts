@@ -396,6 +396,7 @@ export class UsersService {
             weight: true,
             project: {
               select: {
+                id: true,
                 name: true,
                 project_status: true,
                 load: true,
