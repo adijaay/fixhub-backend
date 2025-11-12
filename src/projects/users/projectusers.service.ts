@@ -433,12 +433,18 @@ export class UsersProjectService {
         [PhaseProject.SOLUTIONDESIGNGA]: 5.00,  // Solution Design (Presales) GA 
         [PhaseProject.PoC]: 1.00,               
         [PhaseProject.DELIVERY]: 4.00,
+        [PhaseProject.SSD]: 4.00,               // Solution Service Delivery
+        [PhaseProject.OAM]: 2.00,               // Operational Maintenance
+        [PhaseProject.STG]: 5.00,               // Development from Scratch
       },
       'Solution Analyst': {
         [PhaseProject.SOLUTIONDESIGNEA]: 5.00,
         [PhaseProject.SOLUTIONDESIGNGA]: 5.00,
         [PhaseProject.PoC]: 1.00,
         [PhaseProject.DELIVERY]: 4.00,
+        [PhaseProject.SSD]: 4.00,               // Solution Service Delivery
+        [PhaseProject.OAM]: 2.00,               // Operational Maintenance
+        [PhaseProject.STG]: 5.00,               // Development from Scratch
       }
     };
 
