@@ -573,7 +573,7 @@ export class SchedulerService {
 
     for (; ;) {
       const projects: ProjectRow[] = await this.prisma.project.findMany({
-        where: { project_status: { in: ['on_going', 'suspend'] } },
+        // where: { project_status: { in: ['on_going', 'suspend'] } },
         select: {
           id: true,
           value: true,
@@ -607,7 +607,7 @@ export class SchedulerService {
           frequency: p.frequency,
         });
         const newLoad = Number(loadResult.totalPerProject.toFixed(2));
-        console.log(`Project ID ${p.id}: current load=${p.load}, new load=${newLoad}`);
+        // console.log(`Project ID ${p.id}: current load=${p.load}, new load=${newLoad}`);
         
         if (p.load === newLoad) {
           skipped += 1;
