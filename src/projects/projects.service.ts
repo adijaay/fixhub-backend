@@ -1170,7 +1170,7 @@ export class ProjectsService {
       else {
         weight = roleWeights[role] || 0;
       }
-      console.log(`Role: ${role}, Weight: ${weight}`);
+      // console.log(`Role: ${role}, Weight: ${weight}`);
       return weight * projectLoad;
     };
 
