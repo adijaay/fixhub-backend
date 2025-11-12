@@ -394,7 +394,8 @@ export class UsersService {
             project: {
               select: {
                 name: true,
-                project_status: true
+                project_status: true,
+                load: true,
               }
             }
           }
