@@ -533,9 +533,34 @@ export class UsersProjectService {
 
     const updatePromises = users.map(async (user) => {
       try {
-        const newAvailability = await this.calculateTotalLoadUserPersentase(user.id);
+        // Recalculate weight for all project assignments of this user
+        const projectUsers = await this.prisma.projectUser.findMany({
+          where: { userId: user.id },
+          select: {
+            id: true,
+            projectId: true,
+            userId: true,
+            role: true,
+          },
+        });
 
+        // Update weight for each project assignment
+        for (const projectUser of projectUsers) {
+          const calcWeight = await this.calculateWeightPerson({
+            projectId: projectUser.projectId,
+            userId: projectUser.userId,
+            role: projectUser.role,
+          });
+
+          await this.prisma.projectUser.update({
+            where: { id: projectUser.id },
+            data: { weight: calcWeight },
+          });
+        }
+
+        const newAvailability = await this.calculateTotalLoadUserPersentase(user.id);
         const currentAvailability = user.availability ?? 0;
+        // console.log(`User ID ${user.id}: current availability=${currentAvailability}, new availability=${newAvailability}`);
 
         if (newAvailability !== currentAvailability) {
           await this.prisma.user.update({
