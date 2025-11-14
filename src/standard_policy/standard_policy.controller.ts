@@ -34,7 +34,7 @@ export class StandardPolicyController {
   @HttpCode(200)
   @UseGuards(JwtAuthGuard)
   @Post()
-  @Permission(ModuleConstantKey.standard_policy, 'r')
+  // @Permission(ModuleConstantKey.standard_policy, 'r')
   async index(@Body() data?: any) {
     try {
       const result = await this.standardPolicyService.findAll(data);
