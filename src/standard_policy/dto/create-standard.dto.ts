@@ -21,6 +21,11 @@ export class CreateStandardDTO {
   @IsNumber({}, { message: 'authorId must be a valid number' })
   author_id: number;
 
+  @IsOptional()
+  @Type(() => Number)
+  @IsNumber({}, { message: 'owner_id must be a valid number' })
+  owner_id?: number;
+
   @Type(() => Number)
   @IsNumber({}, { message: 'status must be a valid number 1/0' })
   status: number;
