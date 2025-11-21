@@ -931,15 +931,16 @@ model MD_Owner {
   created_at DateTime  @default(now())
   updated_at DateTime? @updatedAt
 
-  parent    MD_Owner?   @relation("ownerParent", fields: [parent_id], references: [id], onDelete: Cascade)
-  children  MD_Owner[]  @relation("ownerParent")
-  Licenses  Licenses[]
-  Documents Documents[]
-  Computers Computers[]
-  Domains   Domains[]
-  Asset     Asset[]
-  ATS       ATS[]
-  User      User[]
+  parent           MD_Owner?         @relation("ownerParent", fields: [parent_id], references: [id], onDelete: Cascade)
+  children         MD_Owner[]        @relation("ownerParent")
+  Licenses         Licenses[]
+  Documents        Documents[]
+  Computers        Computers[]
+  Domains          Domains[]
+  Asset            Asset[]
+  ATS              ATS[]
+  User             User[]
+  standardPolicies Standard_Policy[]
 
   @@map("md_owner")
 }
@@ -1009,12 +1010,14 @@ model Standard_Policy {
   author_id    Int
   status       Boolean
   link         String?   @unique
+  owner_id     Int?
   created_at   DateTime  @default(now())
   updated_at   DateTime? @updatedAt
 
   category                     MD_Categories?               @relation(fields: [categoriesId], references: [id], onDelete: Cascade)
   author                       User                         @relation(fields: [author_id], references: [id], onDelete: Cascade)
   standardspolices_docsrelated Standar_Policy_DocsRelated[]
+  owner                        MD_Owner?                    @relation(fields: [owner_id], references: [id], onDelete: Cascade)
 
   @@map("standards_policies")
 }

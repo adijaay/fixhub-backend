@@ -42,6 +42,18 @@ export class StandardPolicyService {
       };
     }
 
+    if (data.status !== undefined) {
+      if (data.status === '1') {
+        where.status = true;
+      } else if (data.status === '0') {
+        where.status = false;
+      }
+    }
+
+    if (data.owner_id) {
+      where.owner_id = Number(data.owner_id);
+    }
+
     const page = Number(data.page) || 1;
     const perPage = Number(data.per_page) || 10;
 
@@ -71,6 +83,13 @@ export class StandardPolicyService {
             np: true,
           },
         },
+        owner: {
+          select: {
+            id: true,
+            name: true,
+            unit_code: true,
+          },
+        },
         standardspolices_docsrelated: true,
       },
     });
@@ -90,6 +109,29 @@ export class StandardPolicyService {
         id: id,
       },
       include: {
+        category: true,
+        author: {
+          select: {
+            name: true,
+            email: true,
+            role: true,
+            image: true,
+            np: true,
+          },
+        },
+        owner: {
+          select: {
+            id: true,
+            name: true,
+            parent: {
+              select: {
+                id: true,
+                name: true,
+              }
+            },
+            unit_code: true,
+          },
+        },
         standardspolices_docsrelated: {
           include: {
             document: true,
@@ -113,6 +155,19 @@ export class StandardPolicyService {
             role: true,
             image: true,
             np: true,
+          },
+        },
+        owner: {
+          select: {
+            id: true,
+            name: true,
+            parent: {
+              select: {
+                id: true,
+                name: true,
+              }
+            },
+            unit_code: true,
           },
         },
         standardspolices_docsrelated: {
@@ -272,6 +327,20 @@ export class StandardPolicyService {
         }
       }
 
+      if (data.owner_id) {
+        data.owner_id = Number(data.owner_id);
+        const owner = await tx.mD_Owner.findUnique({
+          where: {
+            id: data.owner_id,
+          },
+        });
+
+        if (!owner) {
+          throw new NotFoundException(
+            `Owner with ID ${data.owner_id} not found`,
+          );
+        }
+      }
       const result = await tx.standard_Policy.create({
         data: {
           title: data.title,
@@ -281,6 +350,7 @@ export class StandardPolicyService {
           categoriesId: data.category_id,
           type: data.type,
           author_id: data.author_id,
+          owner_id: data.owner_id || null,
         },
       });
 
@@ -445,6 +515,21 @@ export class StandardPolicyService {
         }
       }
 
+      if (data.owner_id) {
+        data.owner_id = Number(data.owner_id);
+        const owner = await tx.mD_Owner.findUnique({
+          where: {
+            id: data.owner_id,
+          },
+        });
+
+        if (!owner) {
+          throw new NotFoundException(
+            `Owner with ID ${data.owner_id} not found`,
+          );
+        }
+      }
+
       const existStandard = await tx.standard_Policy.findUnique({
         where: { id },
       });
@@ -475,6 +560,10 @@ export class StandardPolicyService {
           type: data.type || existStandard.type,
           status: data.status || existStandard.status,
           categoriesId: data.category_id || existStandard.categoriesId,
+          owner_id:
+            data.owner_id !== undefined
+              ? data.owner_id
+              : existStandard.owner_id,
         },
       });
 
