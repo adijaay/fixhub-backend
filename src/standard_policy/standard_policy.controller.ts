@@ -32,7 +32,7 @@ export class StandardPolicyController {
   constructor(private readonly standardPolicyService: StandardPolicyService) {}
 
   @HttpCode(200)
-  @UseGuards(JwtAuthGuard)
+  // @UseGuards(JwtAuthGuard)
   @Post()
   // @Permission(ModuleConstantKey.standard_policy, 'r')
   async index(@Body() data?: any) {
@@ -48,8 +48,8 @@ export class StandardPolicyController {
     }
   }
 
-  @UseGuards(JwtAuthGuard)
-  @Permission(ModuleConstantKey.standard_policy, 'r')
+  // @UseGuards(JwtAuthGuard)
+  // @Permission(ModuleConstantKey.standard_policy, 'r')
   @Get(':link')
   async show(@Param('link') link: string) {
     if (!link) {
