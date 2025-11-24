@@ -53,4 +53,5 @@ export const Table = {
   projectDetails: 'project_details',
   projectProduct: 'project_product',
   client: 'clients',
+  ndoc_generator: 'document_generated',
 };

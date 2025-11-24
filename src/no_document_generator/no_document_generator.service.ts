@@ -1,0 +1,394 @@
+import { Injectable } from '@nestjs/common';
+import { Prisma } from '@prisma/client';
+import { Table, TableAsset } from 'src/constants';
+import { PrismaService } from 'src/prisma';
+import { logger, LogService, UploadService } from 'src/utils';
+import * as path from 'path';
+import * as fs from 'fs/promises';
+
+@Injectable()
+export class NoDocumentGeneratorService {
+    constructor(
+        private prisma: PrismaService,
+        private logService: LogService,
+        private uploadService: UploadService,
+    ) { }
+
+    async findAll(data?: any) {
+        const where: any = {};
+
+        if (data.search) {
+            where.OR = [
+                { title: { contains: data.search } },
+            ];
+        }
+
+        if (data.document_type) {
+            where.document_type = data.document_type;
+        }
+
+        const page = Number(data.page) || 1;
+        const perPage = Number(data.per_page) || 10;
+
+        const sortBy = data.sortBy || 'created_at';
+        const order = data.order === 'asc' ? 'asc' : 'desc';
+
+        const skip = (page - 1) * perPage;
+
+        const totalItems = await this.prisma.document_Generated.count({
+            where,
+        });
+
+        const totalPages = Math.ceil(totalItems / perPage);
+
+        const items = await this.prisma.document_Generated.findMany({
+            where,
+            skip: skip,
+            take: perPage,
+            orderBy: {
+                [sortBy]: order,
+            },
+        });
+
+        return {
+            total_items: totalItems,
+            total_pages: totalPages,
+            current_page: page,
+            per_page: perPage,
+            data: items,
+        };
+    }
+
+    async create(data: any, documents?: Express.Multer.File[], logs?: any) {
+        const prisma = this.prisma;
+
+        const duplicateTitle = await prisma.document_Generated.findFirst({
+            where: {
+                title: data.title,
+            },
+            select: { id: true },
+        });
+
+        if (duplicateTitle) {
+            throw new Error('Title already exists');
+        }
+
+        if (!data.doc_created_at) {
+            throw new Error('doc_created_at is required');
+        }
+
+        if (!data.status) {
+            data.status = 'unsigned';
+        }
+
+        const docDate = new Date(data.doc_created_at);
+        const year = docDate.getFullYear();
+        const monthRoman = this.getRomanMonth(docDate);
+
+        const transaction = await prisma.$transaction(async (tx) => {
+            let counter = await tx.document_Counter.findUnique({
+                where: {
+                    document_type_year: {
+                        document_type: data.document_type,
+                        year,
+                    },
+                },
+            });
+
+            if (!counter) {
+                counter = await tx.document_Counter.create({
+                    data: {
+                        document_type: data.document_type,
+                        year,
+                        last_sequence_number: 0,
+                    },
+                });
+            }
+
+            const updatedCounter = await tx.document_Counter.update({
+                where: { id: counter.id },
+                data: {
+                    last_sequence_number: {
+                        increment: 1,
+                    },
+                },
+            });
+
+            const seq = updatedCounter.last_sequence_number;
+            const seqPadded = seq.toString().padStart(3, '0');
+
+            let docType = null;
+            if (data.document_type === 'surat_penugasan') {
+                docType = 'DDB-SP';
+            } else if (data.document_type === 'document') {
+                docType = 'DDB-D';
+            } else {
+                throw new Error('Invalid document_type');
+            }
+
+            const documentNumber = `${seqPadded}/${docType}/${monthRoman}/${year}`;
+
+            const result = await tx.document_Generated.create({
+                data: {
+                    title: data.title,
+                    document_type: data.document_type,
+                    description: data.description,
+                    status: data.status,
+                    document_number: documentNumber,
+                    doc_created_at: docDate,
+                },
+            });
+
+            if (documents && documents.length > 0) {
+                await this.handleDocuments(documents, result.id, logs?.userId, tx);
+            }
+
+            if (logs) {
+                await this.logService.createLog(
+                    logs.item_type,
+                    result,
+                    logs.userId,
+                    tx,
+                );
+            }
+
+            return result;
+        });
+
+        return transaction;
+    }
+
+    getRomanMonth(date: Date): string {
+        const romanMonths = ['I', 'II', 'III', 'IV', 'V', 'VI', 'VII', 'VIII', 'IX', 'X', 'XI', 'XII'];
+        const month = date.getMonth(); // 0–11
+        return romanMonths[month];
+    }
+
+    async findOne(id: number) {
+        return this.prisma.document_Generated.findUnique({
+            where: { id },
+            include: {
+                documentDocsRelateds: {
+                    include: {
+                        detail: {
+                            select: {
+                                name: true,
+                                filename: true,
+                                filepath: true,
+                            }
+                        },
+                    }
+                },
+            }
+        });
+    }
+
+    async delete(id: number, logs?: any) {
+        const prisma = this.prisma;
+
+        const transaction = await prisma.$transaction(async (tx) => {
+            const docs_relateds = await tx.document_DocsRelated.findMany({
+                where: { doced_id: id },
+                include: {
+                    detail: true
+                }
+            });
+
+            for (const docs_related of docs_relateds) {
+                const filePath = path.join(
+                    process.cwd(),
+                    'public',
+                    'assets',
+                    'documents',
+                    docs_related.detail.filepath,
+                );
+
+                try {
+                    await fs.unlink(filePath);
+                } catch (err) {
+                    logger.error(err);
+                }
+
+                const doc = await tx.documents.delete({
+                    where: { id: docs_related.documents_id },
+                });
+            }
+            const result = await tx.document_Generated.delete({
+                where: { id },
+            });
+
+            if (logs) {
+                await this.logService.deleteLog(
+                    id,
+                    logs.item_type,
+                    logs.old_value,
+                    logs.userId,
+                    tx,
+                );
+            }
+
+            return result;
+        });
+
+        return transaction;
+    }
+
+    async update(
+        id: number,
+        data: any,
+        documents?: Express.Multer.File[],
+        logs?: any,
+    ) {
+        const prisma = this.prisma;
+        const transaction = await prisma.$transaction(async (tx) => {
+            const exist = await tx.document_Generated.findUnique({
+                where: { id },
+            });
+
+            if (!exist) {
+                throw new Error('Data not found');
+            }
+
+            const result = await tx.document_Generated.update({
+                where: { id },
+                data: {
+                    title: data.title || exist.title,
+                    document_type: data.document_type || exist.document_type,
+                    description: data.description || exist.description,
+                    status: data.status || exist.status, 
+                },
+            });
+
+            if (data.deletedDocIds?.length) {
+                const docsToDelete = await tx.document_DocsRelated.findMany({
+                    where: {
+                        id: { in: data.deletedDocIds },
+                        doced_id: id,
+                    },
+                    include: {
+                        detail: true,
+                    },
+                });
+
+                for (const docRel of docsToDelete) {
+                    const filePath = path.join(
+                        process.cwd(),
+                        'public',
+                        'assets',
+                        'documents',
+                        docRel.detail.filepath,
+                    );
+                    try {
+                        await fs.unlink(filePath);
+                    } catch (err) {
+                        logger.error(err);
+                    }
+
+                    const doc = await tx.documents.delete({
+                        where: { id: docRel.documents_id },
+                    });
+
+                    if (doc.assetId) {
+                        await tx.asset.delete({
+                            where: { id: doc.assetId },
+                        });
+                    }
+                }
+
+                await tx.document_DocsRelated.deleteMany({
+                    where: {
+                        id: { in: data.deletedDocIds },
+                        doced_id: id,
+                    },
+                });
+            }
+
+            if (documents && documents.length > 0) {
+                await this.handleDocuments(documents, id, logs?.userId, tx);
+            }
+
+            if (logs) {
+                await this.logService.updateLog(
+                    id,
+                    logs.item_type,
+                    exist,
+                    result,
+                    logs.userId,
+                    tx,
+                );
+            }
+
+            const full_result = await tx.document_Generated.findUnique({
+                where: { id },
+                include: {
+                    documentDocsRelateds: {
+                        include: {
+                            detail: {
+                                select: {
+                                    name: true,
+                                    filename: true,
+                                    filepath: true,
+                                }
+                            }
+                        }
+                    },
+                }
+            });
+            return full_result;
+        });
+
+        return transaction;
+    }
+
+    private async handleDocuments(
+        documents: Express.Multer.File[],
+        docgen_id: number,
+        userId: number | undefined,
+        tx: Prisma.TransactionClient,
+    ) {
+        for (const document of documents) {
+            try {
+                const fileUrl = this.uploadService.getFileUrl(document);
+                const fileName = document.originalname;
+
+                // const asset = await tx.asset.create({
+                //     data: {
+                //         name: fileName,
+                //         item_type: Table.documents,
+                //     },
+                // });
+
+                const uploadedDocument = await tx.documents.create({
+                    data: {
+                        name: fileName,
+                        isPublic: true,
+                        filename: fileName,
+                        filepath: fileUrl,
+                        assetId: null,
+                    },
+                });
+
+                const log = {
+                    item_type: TableAsset.document,
+                    userId: userId,
+                };
+
+                await this.logService.createLog(
+                    log.item_type,
+                    uploadedDocument,
+                    log.userId,
+                    tx,
+                );
+
+                await tx.document_DocsRelated.create({
+                    data: {
+                        doced_id: docgen_id,
+                        documents_id: uploadedDocument.id,
+                    },
+                });
+            } catch (err) {
+                throw err;
+            }
+        }
+    }
+}

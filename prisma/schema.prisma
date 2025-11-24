@@ -595,6 +595,7 @@ model Documents {
   CRMS_DocsRelated           CRMS_DocsRelated[]
   ProjectDocs                ProjectDocs[]
   ProjectDetailsDocs         ProjectDetailsDocs[]
+  documentDocsRelateds       Document_DocsRelated[]
 
   @@map("documents")
 }
@@ -624,6 +625,59 @@ model Documents_RelatedDocument {
   detailChild    Documents? @relation("ChildRelation", fields: [document_child], references: [id], onDelete: Cascade)
 
   @@map("documents_related_document")
+}
+
+model Document_Generated {
+  id              Int       @id @default(autoincrement())
+  document_type   String?
+  document_number String?   @unique
+  description     String?   @db.Text
+  title           String?
+  doc_created_at  DateTime?
+  status          String?
+  created_at      DateTime  @default(now())
+  updated_at      DateTime? @updatedAt
+
+  documentDocsRelateds Document_DocsRelated[]
+
+  @@map("document_generated")
+}
+
+model Document_DocsRelated {
+  id           Int      @id @default(autoincrement())
+  created_at   DateTime @default(now())
+  doced_id     Int
+  documents_id Int
+
+  document Document_Generated @relation(fields: [doced_id], references: [id], onDelete: Cascade)
+  detail   Documents          @relation(fields: [documents_id], references: [id], onDelete: Cascade)
+
+  @@unique([doced_id, documents_id])
+  @@map("document_docs_related")
+}
+
+model Document_Type {
+  id               Int                @id @default(autoincrement())
+  code             String?            @unique
+  name             String?
+  documentCounters Document_Counter[]
+
+  @@map("document_types")
+}
+
+model Document_Counter {
+  id                   Int       @id @default(autoincrement())
+  document_type_code   String?
+  document_type        String?
+  year                 Int?
+  last_sequence_number Int?      @default(0)
+  created_at           DateTime  @default(now())
+  updated_at           DateTime? @updatedAt
+
+  documentType Document_Type? @relation(fields: [document_type_code], references: [code])
+
+  @@unique([document_type, year])
+  @@map("document_counters")
 }
 
 model Licenses {

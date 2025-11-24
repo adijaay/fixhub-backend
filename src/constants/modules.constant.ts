@@ -37,7 +37,8 @@ export const ModulesConstant = [
   'manufacturer',
   'types',
   'categories',
-  'client'
+  'client',
+  'ndoc_generator'
 ];
 
 export const ModuleConstantKey = {
@@ -80,4 +81,5 @@ export const ModuleConstantKey = {
   types: 'item_types',
   categories: 'categories',
   client: 'client',
+  ndoc_generator: 'ndoc_generator'
 };
