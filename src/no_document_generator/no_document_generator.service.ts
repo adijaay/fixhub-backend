@@ -38,10 +38,13 @@ export class NoDocumentGeneratorService {
                 lt: new Date(year, data.bulan, 1),
             };
         } else if (data.tahun) {
-            where.doc_created_at = {
-                gte: new Date(data.tahun, 0, 1),
-                lt: new Date(data.tahun + 1, 0, 1),
-            };
+            const year = Number(data.tahun);
+            if (!isNaN(year)) {
+                where.doc_created_at = {
+                    gte: new Date(year, 0, 1),
+                    lt: new Date(year + 1, 0, 1),
+                };
+            }
         }
 
         const page = Number(data.page) || 1;
