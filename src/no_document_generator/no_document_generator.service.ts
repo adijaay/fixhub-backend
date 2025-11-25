@@ -27,6 +27,23 @@ export class NoDocumentGeneratorService {
             where.document_type = data.document_type;
         }
 
+        if (data.status) {
+            where.status = data.status;
+        }
+
+        if (data.bulan) {
+            const year = data.tahun || new Date().getFullYear();
+            where.doc_created_at = {
+                gte: new Date(year, data.bulan - 1, 1),
+                lt: new Date(year, data.bulan, 1),
+            };
+        } else if (data.tahun) {
+            where.doc_created_at = {
+                gte: new Date(data.tahun, 0, 1),
+                lt: new Date(data.tahun + 1, 0, 1),
+            };
+        }
+
         const page = Number(data.page) || 1;
         const perPage = Number(data.per_page) || 10;
 
@@ -255,7 +272,7 @@ export class NoDocumentGeneratorService {
                     title: data.title || exist.title,
                     document_type: data.document_type || exist.document_type,
                     description: data.description || exist.description,
-                    status: data.status || exist.status, 
+                    status: data.status || exist.status,
                 },
             });
 
