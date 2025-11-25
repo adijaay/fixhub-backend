@@ -146,7 +146,10 @@ export class NoDocumentGeneratorService {
                 throw new Error('Invalid document_type');
             }
 
-            const documentNumber = `${seqPadded}/${docType}/${monthRoman}/${year}`;
+            let documentNumber = `${seqPadded}/${docType}/${monthRoman}/${year}`;
+            if (data.document_number) {
+                documentNumber = data.document_number;
+            }
 
             const result = await tx.document_Generated.create({
                 data: {
@@ -276,6 +279,8 @@ export class NoDocumentGeneratorService {
                     document_type: data.document_type || exist.document_type,
                     description: data.description || exist.description,
                     status: data.status || exist.status,
+                    document_number: data.document_number || exist.document_number,
+                    doc_created_at: data.doc_created_at || exist.doc_created_at,
                 },
             });
 

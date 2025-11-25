@@ -14,6 +14,10 @@ export class CreateNDGenDTO {
     })
     status?: string;
 
+    @IsOptional()
+    @IsString()
+    document_number?: string;
+
     @IsIn(['document', 'surat_penugasan'], {
         message: 'document_type must be one of: document, surat_penugasan',
     })

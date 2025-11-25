@@ -22,6 +22,10 @@ export class UpdateNDGenDTO {
     document_type: string;
 
     @IsOptional()
+    @IsString()
+    document_number?: string;
+    
+    @IsOptional()
     @Type(() => Date)
     @IsDate()
     doc_created_at?: Date
