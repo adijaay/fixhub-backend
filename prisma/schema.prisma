@@ -632,7 +632,7 @@ model Document_Generated {
   document_type   String?
   document_number String?   @unique
   description     String?   @db.Text
-  title           String?
+  title           String?   @db.Text
   doc_created_at  DateTime?
   status          String?
   created_at      DateTime  @default(now())
