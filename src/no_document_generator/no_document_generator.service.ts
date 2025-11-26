@@ -20,6 +20,8 @@ export class NoDocumentGeneratorService {
         if (data.search) {
             where.OR = [
                 { title: { contains: data.search } },
+                { document_number: { contains: data.search } },
+                { description: { contains: data.search } },
             ];
         }
 
