@@ -398,6 +398,7 @@ export class DashboardsService {
     const totalPriceAsset =
       totalPriceLicense + totalPriceComputer + totalPriceDomain + totalPriceAts;
 
+    const totalCountAssetWithoutDoc = computersCount + domainsCount + licensesCount + atsCount;
     const announcementTotalCount = await prisma.announcement.count();
     const activeAnnouncementsCount = await prisma.announcement.count({
       where: { status: 'ACTIVE' },
@@ -493,7 +494,7 @@ export class DashboardsService {
       },
 
       asset: {
-        totalwithoutdoc: assetCount - docsCount,
+        totalwithoutdoc: totalCountAssetWithoutDoc,
         total: assetCount,
         totalValue: totalPriceAsset,
         detail: {
