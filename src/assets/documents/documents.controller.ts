@@ -220,7 +220,7 @@ export class DocumentsController {
     }
   }
 
-  @UseGuards(JwtAuthGuard)
+  // @UseGuards(JwtAuthGuard)
   @Get('/view/:filepath')
   async getDocument(@Param('filepath') filepath: string, @Res() res: Response) {
     if (!filepath) {
