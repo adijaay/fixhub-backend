@@ -418,4 +418,76 @@ export class NoDocumentGeneratorService {
             }
         }
     }
+
+    async updateBulkNumber(year: number, logs?: any) {
+        const prisma = this.prisma;
+
+        // Ambil semua document_type unik untuk tahun tersebut
+        const documentTypes = await prisma.document_Generated.findMany({
+            where: {
+                doc_created_at: {
+                    gte: new Date(year, 0, 1),
+                    lt: new Date(year + 1, 0, 1),
+                },
+            },
+            distinct: ['document_type'],
+            select: { document_type: true },
+        });
+
+        const getRomanMonth = (date: Date) => {
+            const romans = ['I', 'II', 'III', 'IV', 'V', 'VI', 'VII', 'VIII', 'IX', 'X', 'XI', 'XII'];
+            return romans[date.getMonth()];
+        };
+
+        const getDocTypeString = (documentType: string) => {
+            if (documentType === 'surat_penugasan') return 'DDB-SP';
+            if (documentType === 'document') return 'DDB-D';
+            throw new Error(`Invalid document_type ${documentType}`);
+        };
+
+        let allUpdatedDocs: any[] = [];
+
+        for (const { document_type } of documentTypes) {
+            const docs = await prisma.document_Generated.findMany({
+                where: {
+                    document_type,
+                    doc_created_at: {
+                        gte: new Date(year, 0, 1),
+                        lt: new Date(year + 1, 0, 1),
+                    },
+                },
+                orderBy: { doc_created_at: 'asc' },
+            });
+
+            const docTypeStr = getDocTypeString(document_type);
+
+            const updatePromises = docs.map((doc, index) => {
+                const seqPadded = (index + 1).toString().padStart(3, '0');
+                const monthRoman = getRomanMonth(doc.doc_created_at);
+                const docNum = `${seqPadded}/${docTypeStr}/${monthRoman}/${year}`;
+                return prisma.document_Generated.update({
+                    where: { id: doc.id },
+                    data: { document_number: docNum },
+                });
+            });
+
+            const updatedDocs = await prisma.$transaction(updatePromises);
+
+            allUpdatedDocs = allUpdatedDocs.concat(updatedDocs);
+        }
+
+        if (logs) {
+            await this.logService.updateLog(
+                null,
+                logs.item_type,
+                logs.old_value,
+                allUpdatedDocs,
+                logs.userId,
+                prisma,
+                true
+            );
+        }
+
+        return { updated_count: allUpdatedDocs.length, updated_documents: allUpdatedDocs };
+    }
 }
