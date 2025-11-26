@@ -203,8 +203,8 @@ export class NoDocumentGeneratorController {
     };
 
     let year = new Date().getFullYear();
-    
-    if (data && data.year) year = data.year;
+
+    if (data && data.year) year = Number(data.year);
 
     try {
       const result = await this.noDocumentGeneratorService.updateBulkNumber(year, log);
