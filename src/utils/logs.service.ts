@@ -11,14 +11,20 @@ export class LogService {
     new_value: any,
     userId: number,
     tx?: Prisma.TransactionClient,
+    bulk?: boolean,
   ): Promise<any> {
     if (!tx) {
       return null;
     }
 
+    let action_type = 'create ' + item_type;
+    if (bulk) {
+      action_type = 'bulk create ' + item_type;
+    }
+
     const logData = {
       item_type,
-      action_type: 'create ' + item_type,
+      action_type: action_type,
       new_value,
       userId,
     };
@@ -35,14 +41,21 @@ export class LogService {
     new_value: any,
     userId: number,
     tx?: Prisma.TransactionClient,
+    bulk?: boolean,
   ): Promise<Logs> {
     if (!tx) {
       return null;
     }
+
+    let action_type = 'update ' + item_type;
+    if (bulk) {
+      action_type = 'bulk update ' + item_type;
+    }
+
     const logData = {
       item_id: String(item_id),
       item_type: item_type,
-      action_type: 'update ' + item_type,
+      action_type: action_type,
       old_value: old_value,
       new_value: new_value,
       userId: userId,
@@ -59,15 +72,20 @@ export class LogService {
     old_value: any,
     userId: number,
     tx?: Prisma.TransactionClient,
+    bulk?: boolean,
   ): Promise<Logs> {
     if (!tx) {
       return null;
+    }
+    let action_type = 'delete ' + item_type;
+    if (bulk) {
+      action_type = 'bulk delete ' + item_type;
     }
 
     const logData = {
       item_id: String(item_id),
       item_type: item_type,
-      action_type: 'delete ' + item_type,
+      action_type: item_type,
       old_value: old_value,
       userId: userId,
     };

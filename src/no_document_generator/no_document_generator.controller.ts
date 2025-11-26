@@ -185,4 +185,37 @@ export class NoDocumentGeneratorController {
       return handleError(error, 'Error updating Document Generator');
     }
   }
+
+  @UseGuards(JwtAuthGuard)
+  @Permission(ModuleConstantKey.ndoc_generator, 'u')
+  @Post('update-bulk-number')
+  async updateBulkNumberDoc(
+    @Request() req,
+    @Body() data: any,
+  ) {
+    const exist = await this.noDocumentGeneratorService.findAll({});
+    const currentUserId = req.user.user_id;
+
+    const log = {
+      item_type: Table.ndoc_generator,
+      old_value: exist.data,
+      userId: currentUserId,
+    };
+
+    let year = new Date().getFullYear();
+    
+    if (data && data.year) year = data.year;
+
+    try {
+      const result = await this.noDocumentGeneratorService.updateBulkNumber(year, log);
+
+      return {
+        statusCode: 200,
+        message: 'Document Generator updated successfully',
+        data: result,
+      };
+    } catch (error) {
+      return handleError(error, 'Error updating Document Generator');
+    }
+  }
 }
