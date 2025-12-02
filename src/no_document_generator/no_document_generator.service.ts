@@ -5,6 +5,7 @@ import { PrismaService } from 'src/prisma';
 import { logger, LogService, UploadService } from 'src/utils';
 import * as path from 'path';
 import * as fs from 'fs/promises';
+import { generate } from 'rxjs';
 
 @Injectable()
 export class NoDocumentGeneratorService {
@@ -274,6 +275,71 @@ export class NoDocumentGeneratorService {
                 throw new Error('Data not found');
             }
 
+            let documentNumber = exist.document_number;
+
+            if (data.document_type && data.document_type != exist.document_type) {
+                // generete new document number
+                const docDate = data.doc_created_at ? new Date(data.doc_created_at) : exist.doc_created_at;
+                const year = docDate.getFullYear();
+                const monthRoman = this.getRomanMonth(docDate);
+
+                let counter = await tx.document_Counter.findUnique({
+                    where: {
+                        document_type_year: {
+                            document_type: data.document_type,
+                            year,
+                        },
+                    },
+                });
+
+                if (!counter) {
+                    counter = await tx.document_Counter.create({
+                        data: {
+                            document_type: data.document_type,
+                            year,
+                            last_sequence_number: 0,
+                        },
+                    });
+                }
+
+                const updatedCounter = await tx.document_Counter.update({
+                    where: { id: counter.id },
+                    data: {
+                        last_sequence_number: {
+                            increment: 1,
+                        },
+                    },
+                })
+
+                const seq = updatedCounter.last_sequence_number;
+                const seqPadded = seq.toString().padStart(3, '0');
+
+                let docType = null;
+                if (data.document_type === 'surat_penugasan') {
+                    docType = 'DDB-SP';
+                } else if (data.document_type === 'document') {
+                    docType = 'DDB-D';
+                } else {
+                    throw new Error('Invalid document_type');
+                }
+
+                documentNumber = `${seqPadded}/${docType}/${monthRoman}/${year}`;
+            }
+
+            if (data.document_number && data.document_number != exist.document_number) {
+                const duplicateDocNum = await tx.document_Generated.findFirst({
+                    where: {
+                        document_number: data.document_number,
+                    },
+                });
+
+                if (duplicateDocNum) {
+                    throw new Error('Document number already exist');
+                }
+
+                documentNumber = data.document_number;
+            }
+
             const result = await tx.document_Generated.update({
                 where: { id },
                 data: {
@@ -281,7 +347,7 @@ export class NoDocumentGeneratorService {
                     document_type: data.document_type || exist.document_type,
                     description: data.description || exist.description,
                     status: data.status || exist.status,
-                    document_number: data.document_number || exist.document_number,
+                    document_number: documentNumber,
                     doc_created_at: data.doc_created_at || exist.doc_created_at,
                 },
             });
