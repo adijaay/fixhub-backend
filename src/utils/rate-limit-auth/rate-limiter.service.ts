@@ -39,4 +39,14 @@ export class RateLimiterService {
             },
         });
     }
+
+    // Reset rate limit utk 1 IP
+    resetIp(ip: string): boolean {
+        return this.ipCache.delete(ip);
+    }
+
+    // Optional: reset semua IP
+    resetAll(): void {
+        this.ipCache.clear();
+    }
 }

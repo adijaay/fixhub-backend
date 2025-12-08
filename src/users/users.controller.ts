@@ -35,10 +35,14 @@ import { CreateUserDto } from './dto/create-user.dto';
 import { ChangePasswordDto } from './permissions-users/dto/change-password.dto';
 import { UsersService } from './users.service';
 import { UpdateUseratSTODto } from './dto/update-sto.dto';
+import { RateLimiterService } from 'src/utils/rate-limit-auth/rate-limiter.service';
 
 @Controller('users')
 export class UsersController {
-  constructor(private readonly usersService: UsersService) { }
+  constructor(
+    private readonly usersService: UsersService,
+    private RateLimiterService: RateLimiterService
+  ) { }
 
   @UseGuards(JwtAuthGuard)
   @HttpCode(200)
@@ -664,5 +668,25 @@ export class UsersController {
     } catch (error) {
       throw new BadRequestException(`Failed to process XLSX: ${error.message}`);
     }
+  }
+
+  @UseGuards(JwtAuthGuard)
+  @Permission('users', 'x')
+  @Post('reset-rate-limit-ip')
+  async resetRateLimitIp(@Body() body: { ip: string, all?: boolean },) {
+    const { ip } = body;
+
+    if (!ip) {
+      throw new BadRequestException('IP address is required');
+    }
+    const result = this.RateLimiterService.resetIp(ip);
+
+    if (body.all) {
+      this.RateLimiterService.resetAll();
+    }
+
+    return {
+      message: 'Rate limit for IP reset successfully',
+    };
   }
 }
