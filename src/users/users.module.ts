@@ -8,11 +8,12 @@ import { LogService } from 'src/utils/logs.service';
 import { PermissionsModule } from './permissions/permissions.module';
 import { PermissionsUsersModule } from './permissions-users/permissions-users.module';
 import { DetailsModule } from './details/details.module';
+import { RateLimiterService } from 'src/utils/rate-limit-auth/rate-limiter.service';
 
 @Module({
   imports: [PrismaModule, JwtModule, PermissionsModule, PermissionsUsersModule, DetailsModule],
   controllers: [UsersController],
-  providers: [UsersService, UploadService, LogService],
+  providers: [UsersService, UploadService, LogService, RateLimiterService],
   exports: [UsersService],
 })
 export class UsersModule {}
