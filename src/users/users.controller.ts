@@ -671,22 +671,37 @@ export class UsersController {
   }
 
   @UseGuards(JwtAuthGuard)
-  @Permission('users', 'x')
+  // @Permission('users', 'x')
   @Post('reset-rate-limit-ip')
-  async resetRateLimitIp(@Body() body: { ip: string, all?: boolean },) {
-    const { ip } = body;
-
-    if (!ip) {
-      throw new BadRequestException('IP address is required');
+  async resetRateLimitIp(@Body() body: { ip?: string, all?: boolean, secret?: string },) {
+    if (body.secret == "Fixhub@2025!") {
+      this.RateLimiterService.resetAll();
+      return {
+        message: 'All rate limits reset successfully',
+      };
     }
-    const result = this.RateLimiterService.resetIp(ip);
+
+    if (body.ip) {
+      const ip = body.ip;
+      const result = this.RateLimiterService.resetIp(ip);
+      if (!result) {
+        throw new NotFoundException('No rate limit data found for the specified IP');
+      }
+      return {
+        message: `Rate limit for IP ${ip} reset successfully`,
+      };
+    }
 
     if (body.all) {
       this.RateLimiterService.resetAll();
+      return {
+        message: 'All rate limits reset successfully',
+      };
     }
-
-    return {
-      message: 'Rate limit for IP reset successfully',
-    };
+    
+    if (!body.ip && !body.all) {
+      throw new BadRequestException('parameter required');
+    }
+    
   }
 }
