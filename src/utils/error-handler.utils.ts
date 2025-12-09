@@ -1,5 +1,6 @@
 import {
   BadRequestException,
+  ConflictException,
   ForbiddenException,
   HttpException,
   HttpStatus,
@@ -15,12 +16,7 @@ export function handleError(
 ) {
   logger.error(error);
 
-  if (
-    error instanceof BadRequestException ||
-    error instanceof NotFoundException ||
-    error instanceof ForbiddenException ||
-    error instanceof InternalServerErrorException
-  ) {
+  if (error instanceof HttpException) {
     throw error;
   }
 

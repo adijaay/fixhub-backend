@@ -51,7 +51,7 @@ export class ComputersService {
     });
 
     if (!computer) {
-      throw new Error('Computer not found');
+      throw new NotFoundException('Computer not found');
     }
 
     const result = {
