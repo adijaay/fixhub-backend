@@ -1,4 +1,5 @@
 import {
+  BadRequestException,
   Body,
   Controller,
   Delete,
@@ -134,7 +135,7 @@ export class PermissionsUsersController {
       }
 
       if (!Array.isArray(data.permissions)) {
-        throw new Error('Permissions harus berbentuk array JSON.');
+        throw new BadRequestException('Permissions harus berbentuk array JSON.');
       }
 
       const log = {

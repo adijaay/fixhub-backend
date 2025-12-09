@@ -1,4 +1,4 @@
-import { Injectable } from '@nestjs/common';
+import { BadRequestException, ConflictException, Injectable, NotFoundException } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
 import { Table, TableAsset } from 'src/constants';
 import { PrismaService } from 'src/prisma';
@@ -93,11 +93,11 @@ export class NoDocumentGeneratorService {
         });
 
         if (duplicateTitle) {
-            throw new Error('Title already exists');
+            throw new ConflictException('Title already exists');
         }
 
         if (!data.doc_created_at) {
-            throw new Error('doc_created_at is required');
+            throw new BadRequestException('doc_created_at is required');
         }
 
         if (!data.status) {
@@ -146,7 +146,7 @@ export class NoDocumentGeneratorService {
             } else if (data.document_type === 'document') {
                 docType = 'DDB-D';
             } else {
-                throw new Error('Invalid document_type');
+                throw new BadRequestException('Invalid document_type');
             }
 
             let documentNumber = `${seqPadded}/${docType}/${monthRoman}/${year}`;
@@ -272,7 +272,7 @@ export class NoDocumentGeneratorService {
             });
 
             if (!exist) {
-                throw new Error('Data not found');
+                throw new NotFoundException('Data not found');
             }
 
             let documentNumber = exist.document_number;
@@ -320,7 +320,7 @@ export class NoDocumentGeneratorService {
                 } else if (data.document_type === 'document') {
                     docType = 'DDB-D';
                 } else {
-                    throw new Error('Invalid document_type');
+                    throw new BadRequestException('Invalid document_type');
                 }
 
                 documentNumber = `${seqPadded}/${docType}/${monthRoman}/${year}`;
@@ -334,7 +334,7 @@ export class NoDocumentGeneratorService {
                 });
 
                 if (duplicateDocNum) {
-                    throw new Error('Document number already exist');
+                    throw new ConflictException('Document number already exist');
                 }
 
                 documentNumber = data.document_number;
@@ -508,7 +508,7 @@ export class NoDocumentGeneratorService {
         const getDocTypeString = (documentType: string) => {
             if (documentType === 'surat_penugasan') return 'DDB-SP';
             if (documentType === 'document') return 'DDB-D';
-            throw new Error(`Invalid document_type ${documentType}`);
+            throw new BadRequestException(`Invalid document_type ${documentType}`);
         };
 
         let allUpdatedDocs: any[] = [];

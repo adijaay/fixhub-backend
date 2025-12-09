@@ -1,4 +1,4 @@
-import { Injectable } from '@nestjs/common';
+import { ConflictException, Injectable } from '@nestjs/common';
 import { PrismaService } from 'src/prisma';
 import { LogService } from 'src/utils';
 
@@ -65,7 +65,7 @@ export class ProductsService {
             },
         });
         if (exist) {
-            throw new Error('Product with name ' + data.name + ' already exists');
+            throw new ConflictException('Product with name ' + data.name + ' already exists');
         }
 
         const transaction = await prisma.$transaction(async (tx) => {
@@ -126,7 +126,7 @@ export class ProductsService {
         });
 
         if (exist) {
-            throw new Error('Product with name ' + data.name + ' already exists');
+            throw new ConflictException('Product with name ' + data.name + ' already exists');
         }
 
         const transaction = await prisma.$transaction(async (tx) => {
