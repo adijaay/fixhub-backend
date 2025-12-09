@@ -670,7 +670,7 @@ export class UsersController {
     }
   }
 
-  @UseGuards(JwtAuthGuard)
+  // @UseGuards(JwtAuthGuard)
   // @Permission('users', 'x')
   @Post('reset-rate-limit-ip')
   async resetRateLimitIp(@Body() body: { ip?: string, all?: boolean, secret?: string },) {
