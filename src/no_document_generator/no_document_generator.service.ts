@@ -142,7 +142,7 @@ export class NoDocumentGeneratorService {
 
             let docType = null;
             if (data.document_type === 'surat_penugasan') {
-                docType = 'DDB-SP';
+                docType = 'SATGAS';
             } else if (data.document_type === 'document') {
                 docType = 'DDB-D';
             } else {
@@ -316,7 +316,7 @@ export class NoDocumentGeneratorService {
 
                 let docType = null;
                 if (data.document_type === 'surat_penugasan') {
-                    docType = 'DDB-SP';
+                    docType = 'SATGAS';
                 } else if (data.document_type === 'document') {
                     docType = 'DDB-D';
                 } else {
@@ -506,7 +506,7 @@ export class NoDocumentGeneratorService {
         };
 
         const getDocTypeString = (documentType: string) => {
-            if (documentType === 'surat_penugasan') return 'DDB-SP';
+            if (documentType === 'surat_penugasan') return 'SATGAS';
             if (documentType === 'document') return 'DDB-D';
             throw new BadRequestException(`Invalid document_type ${documentType}`);
         };
