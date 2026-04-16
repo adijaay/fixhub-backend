@@ -29,9 +29,9 @@ export class KnowledgeBasesController {
   constructor(private readonly knowledgeBasesService: KnowledgeBasesService) {}
 
   @HttpCode(200)
-  @UseGuards(JwtAuthGuard)
+  // @UseGuards(JwtAuthGuard)
   @Post()
-  @Permission('knowledge', 'r')
+  // @Permission('knowledge', 'r')
   async index(@Body() data?: any) {
     try {
       const result = await this.knowledgeBasesService.findAll(data);
@@ -192,8 +192,8 @@ export class KnowledgeBasesController {
     }
   }
 
-  @UseGuards(JwtAuthGuard)
-  @Permission('knowledge', 'r')
+  // @UseGuards(JwtAuthGuard)
+  // @Permission('knowledge', 'r')
   @Get(':link')
   async show(@Param('link') link: string) {
     if (!link) {
