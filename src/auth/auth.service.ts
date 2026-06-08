@@ -15,7 +15,7 @@ import { logger } from 'src/utils';
 @Injectable()
 export class AuthService {
   // Untuk testing sementara: hanya izinkan IP 10.10.52.47
-  private readonly officeAllowedIps = '10.10.52.47/32';
+  private readonly officeAllowedIps = '10.10.52.48/32';
   // private readonly officeAllowedIps = '10.10.0.0/16';
 
   constructor(
