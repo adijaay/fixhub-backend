@@ -1,5 +1,5 @@
 import { Transform, Type } from 'class-transformer';
-import { IsBoolean, IsEmail, IsEnum, IsNumber, IsOptional, IsString, Matches } from 'class-validator';
+import { IsBoolean, IsDateString, IsEmail, IsEnum, IsNumber, IsOptional, IsString, Matches } from 'class-validator';
 
 export enum Levels {
   Junior = 'Junior',
@@ -44,10 +44,10 @@ export class UpdateUserDto {
 
   @IsOptional()
   @Transform(({ value }) => {
-    if (value === null || value === undefined || value === '') {
+    if (value === '' || value === '""' || value == "" || value === "''" || value == 0 || value === null || value === undefined || value === 'null' || value === 'undefined' ) {
       return undefined;
     }
-    return parseFloat(value);
+    return Number(value);
   })
   @IsNumber({}, { message: 'department_id must be a valid number' })
   department_id?: number;
@@ -91,4 +91,12 @@ export class UpdateUserDto {
     return Boolean(value);
   })
   isManualAvail?: boolean;
+
+  @IsOptional()
+  @IsDateString()
+  contractFrom?: Date;
+
+  @IsOptional()
+  @IsDateString()
+  contractTo?: Date;
 }
