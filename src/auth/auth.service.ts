@@ -1,4 +1,4 @@
-import { Injectable, Req, UnauthorizedException } from '@nestjs/common';
+import { Injectable, Req, UnauthorizedException, BadRequestException } from '@nestjs/common';
 import { JwtService } from '@nestjs/jwt';
 import * as bcrypt from 'bcrypt';
 import { Request } from 'express';
@@ -6,6 +6,8 @@ import * as ms from 'ms';
 import { PrismaService } from 'src/prisma';
 import { UsersService } from 'src/users/users.service';
 import { LoginDto } from './dto/login.dto';
+import { ForgotPasswordDto } from './dto/forgot-password.dto';
+import { ResetPasswordDto } from './dto/reset-password.dto';
 import { RateLimiterService } from 'src/utils/rate-limit-auth/rate-limiter.service';
 import { UserRateLimiterService } from 'src/utils/rate-limit-auth/user-rate-limiter.service';
 import { logger } from 'src/utils';
@@ -363,6 +365,163 @@ export class AuthService {
         message: error.message || 'Invalid token'
       };
     }
+  }
+
+  /**
+   * Generate reset password token (tanpa email)
+   * Returns token yang harus diberikan kepada user
+   */
+  async forgotPassword(data: ForgotPasswordDto) {
+    try {
+      const user = await this.usersService.findEmail(data.email);
+
+      if (!user) {
+        throw new BadRequestException('Email tidak ditemukan');
+      }
+
+      if (user.deleted_at) {
+        throw new BadRequestException('User telah dihapus');
+      }
+
+      // Generate token acak (32 karakter)
+      const token = this.generateResetToken();
+
+      // Hapus token reset password yang lama (jika ada)
+      await this.prisma.passwordReset.deleteMany({
+        where: { userId: user.id },
+      });
+
+      // Buat record password reset baru
+      // Token berlaku selama 30 menit
+      const expiresAt = new Date(Date.now() + 30 * 60 * 1000);
+
+      const resetRecord = await this.prisma.passwordReset.create({
+        data: {
+          userId: user.id,
+          token,
+          expiresAt,
+        },
+      });
+
+      // Log aktivitas
+      await this.prisma.logs.create({
+        data: {
+          item_type: 'security',
+          userId: user.id,
+          action_type: 'Request reset password',
+        },
+      });
+
+      // Return token ke user (UI bisa display atau copy token)
+      return {
+        statusCode: 200,
+        message: 'Reset password token telah digenerate',
+        data: {
+          token: resetRecord.token,
+          expiresAt: resetRecord.expiresAt,
+          note: 'Token ini berlaku selama 30 menit. Gunakan token ini untuk reset password.',
+        },
+      };
+    } catch (error) {
+      throw error;
+    }
+  }
+
+  /**
+   * Reset password menggunakan token
+   */
+  async resetPassword(data: ResetPasswordDto) {
+    try {
+      // Validasi password dan confirmPassword
+      if (data.newPassword !== data.confirmPassword) {
+        throw new BadRequestException('Password dan konfirmasi password tidak cocok');
+      }
+
+      if (data.newPassword.length < 6) {
+        throw new BadRequestException('Password minimal 6 karakter');
+      }
+
+      // Cari reset token yang valid
+      const resetRecord = await this.prisma.passwordReset.findUnique({
+        where: { token: data.token },
+        include: { user: true },
+      });
+
+      if (!resetRecord) {
+        throw new BadRequestException('Token tidak valid');
+      }
+
+      // Cek apakah token sudah expired
+      if (new Date() > resetRecord.expiresAt) {
+        // Hapus token yang expired
+        await this.prisma.passwordReset.delete({
+          where: { id: resetRecord.id },
+        });
+        throw new BadRequestException('Token telah kadaluarsa');
+      }
+
+      // Cek apakah token sudah digunakan
+      if (resetRecord.usedAt) {
+        throw new BadRequestException('Token ini sudah digunakan');
+      }
+
+      // Hash password baru
+      const hashedPassword = await bcrypt.hash(data.newPassword, 10);
+
+      // Update password user
+      await this.prisma.user.update({
+        where: { id: resetRecord.userId },
+        data: {
+          password: hashedPassword,
+          failedAttempts: 0,
+          lastFailedLogin: null,
+          lockedUntil: null,
+        },
+      });
+
+      // Mark token sebagai sudah digunakan
+      await this.prisma.passwordReset.update({
+        where: { id: resetRecord.id },
+        data: { usedAt: new Date() },
+      });
+
+      // Invalidate semua JWT token yang ada (force login ulang)
+      await this.prisma.jWTToken.deleteMany({
+        where: { userId: resetRecord.userId },
+      });
+
+      // Log aktivitas
+      await this.prisma.logs.create({
+        data: {
+          item_type: 'security',
+          userId: resetRecord.userId,
+          action_type: 'Reset password berhasil',
+        },
+      });
+
+      return {
+        statusCode: 200,
+        message: 'Password berhasil direset. Silakan login dengan password baru.',
+        data: {
+          userId: resetRecord.userId,
+          email: resetRecord.user.email,
+        },
+      };
+    } catch (error) {
+      throw error;
+    }
+  }
+
+  /**
+   * Generate random token untuk reset password
+   */
+  private generateResetToken(): string {
+    const characters = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789';
+    let result = '';
+    for (let i = 0; i < 32; i++) {
+      result += characters.charAt(Math.floor(Math.random() * characters.length));
+    }
+    return result;
   }
 
 }

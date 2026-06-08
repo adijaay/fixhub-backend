@@ -17,7 +17,7 @@ import {
 import { multerConfig } from 'multer.config';
 import { CreateUserDto } from 'src/users/dto';
 import { UsersService } from 'src/users/users.service';
-import { LoginDto } from './dto/login.dto';
+import { LoginDto, ForgotPasswordDto, ResetPasswordDto } from './dto';
 import { Request } from 'express';
 import { UploadConstantKey } from 'src/constants/upload.constant';
 
@@ -106,6 +106,28 @@ export class AuthController {
         message: result.message || 'Token is invalid',
         data: { valid: false }
       };
+    } catch (error) {
+      throw new BadRequestException(error.message);
+    }
+  }
+
+  @HttpCode(HttpStatus.OK)
+  @Post('forgot-password')
+  async forgotPassword(@Body(new ValidationPipe()) data: ForgotPasswordDto) {
+    try {
+      const result = await this.authService.forgotPassword(data);
+      return result;
+    } catch (error) {
+      throw new BadRequestException(error.message);
+    }
+  }
+
+  @HttpCode(HttpStatus.OK)
+  @Post('reset-password')
+  async resetPassword(@Body(new ValidationPipe()) data: ResetPasswordDto) {
+    try {
+      const result = await this.authService.resetPassword(data);
+      return result;
     } catch (error) {
       throw new BadRequestException(error.message);
     }
