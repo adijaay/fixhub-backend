@@ -405,17 +405,17 @@ export class AuthService {
       if (!user) {
         // don't reveal whether email exists; still log attempt
         await this.rateLimiterService.logFailedAttempt(userIp);
-        throw new BadRequestException('Data tidak cocok');
+        throw new BadRequestException('Gagal memproses permintaan.');
       }
 
       if (!user.np || user.np !== data.np) {
         await this.rateLimiterService.logFailedAttempt(userIp, user.id);
-        throw new BadRequestException('Data tidak cocok');
+        throw new BadRequestException('Gagal memproses permintaan.');
       }
 
       if (user.deleted_at) {
         await this.rateLimiterService.logFailedAttempt(userIp, user.id);
-        throw new BadRequestException('User telah dihapus');
+        throw new BadRequestException('Gagal memproses permintaan.');
       }
 
       // Optional: check user-specific rate limiting (protect against abuse per account)
