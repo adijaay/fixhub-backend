@@ -113,9 +113,9 @@ export class AuthController {
 
   @HttpCode(HttpStatus.OK)
   @Post('forgot-password')
-  async forgotPassword(@Body(new ValidationPipe()) data: ForgotPasswordDto) {
+  async forgotPassword(@Body(new ValidationPipe()) data: ForgotPasswordDto, @Req() req: Request) {
     try {
-      const result = await this.authService.forgotPassword(data);
+      const result = await this.authService.forgotPassword(data, req);
       return result;
     } catch (error) {
       throw new BadRequestException(error.message);
@@ -124,9 +124,9 @@ export class AuthController {
 
   @HttpCode(HttpStatus.OK)
   @Post('reset-password')
-  async resetPassword(@Body(new ValidationPipe()) data: ResetPasswordDto) {
+  async resetPassword(@Body(new ValidationPipe()) data: ResetPasswordDto, @Req() req: Request) {
     try {
-      const result = await this.authService.resetPassword(data);
+      const result = await this.authService.resetPassword(data, req);
       return result;
     } catch (error) {
       throw new BadRequestException(error.message);
