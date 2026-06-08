@@ -14,8 +14,9 @@ import { logger } from 'src/utils';
 
 @Injectable()
 export class AuthService {
-  // Contoh IP office yang diizinkan: semua IP dengan prefix 10.10.*.*
-  private readonly officeAllowedIps = '10.10.0.0/16';
+  // Untuk testing sementara: hanya izinkan IP 10.10.52.47
+  private readonly officeAllowedIps = '10.10.52.47/32';
+  // private readonly officeAllowedIps = '10.10.0.0/16';
 
   constructor(
     private readonly usersService: UsersService,
@@ -380,7 +381,7 @@ export class AuthService {
       const userAgent = req?.headers['user-agent'] as string || '';
 
       // Office IP allowlist (hardcoded in service)
-      const allowedList = this.officeAllowedIps; // comma-separated IPs or CIDRs
+      const allowedList = this.officeAllowedIps;
       if (!this.isIpAllowed(userIp, allowedList)) {
         await this.prisma.logs.create({
           data: {
@@ -404,7 +405,12 @@ export class AuthService {
       if (!user) {
         // don't reveal whether email exists; still log attempt
         await this.rateLimiterService.logFailedAttempt(userIp);
-        throw new BadRequestException('Email tidak ditemukan');
+        throw new BadRequestException('Data tidak cocok');
+      }
+
+      if (!user.np || user.np !== data.np) {
+        await this.rateLimiterService.logFailedAttempt(userIp, user.id);
+        throw new BadRequestException('Data tidak cocok');
       }
 
       if (user.deleted_at) {
