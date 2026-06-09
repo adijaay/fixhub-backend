@@ -1,6 +1,7 @@
 import { Transform, Type } from 'class-transformer';
 import {
   IsBoolean,
+  IsDate,
   IsDateString,
   IsEmail,
   IsEnum,
@@ -87,10 +88,10 @@ export class CreateUserDto {
   isManualAvail?: boolean;
 
   @IsOptional()
-  @IsDateString()
+  @IsDate()
   contractFrom?: Date;
 
   @IsOptional()
-  @IsDateString()
+  @IsDate()
   contractTo?: Date;
 }

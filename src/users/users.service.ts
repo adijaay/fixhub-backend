@@ -658,6 +658,8 @@ export class UsersService {
       isActive: data.isActive || false,
       availability: data.availability || null,
       isManualAvail: data.isManualAvail || false,
+      contractFrom: data.contractFrom || null,
+      contractTo: data.contractTo || null
     };
 
     const prisma = this.prisma;
@@ -756,6 +758,8 @@ export class UsersService {
       ...(deptToAssign && { department_id: deptToAssign.id }),
       phone: data.phone || null,
       positionId: data.positionId || null,
+      contractFrom: data.contractFrom || null,
+      contractTo: data.contractTo || null
     };
 
     const prisma = this.prisma;
