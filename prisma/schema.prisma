@@ -75,6 +75,8 @@ model User {
   lockedUntil     DateTime?
   failedAttempts  Int       @default(0)
   lastFailedLogin DateTime?
+  contractFrom    DateTime? @map("contract_from")
+  contractTo      DateTime? @map("contract_to")
 
   department         MD_Owner?            @relation(fields: [department_id], references: [id])
   Approval           Approval[]
@@ -88,6 +90,7 @@ model User {
   PermissionsPerUser PermissionsPerUser[]
   Standard_Policy    Standard_Policy[]
   JWTToken           JWTToken[]
+  PasswordReset      PasswordReset[]
   Change_Request     Change_Request[]
   RoomBooking        RoomBooking[]
   User_Skills        User_Skills[]
@@ -148,6 +151,19 @@ model Skills {
   User_Skills User_Skills[]
 
   @@map("md_skills")
+}
+
+model PasswordReset {
+  id        Int      @id @default(autoincrement())
+  userId    Int
+  token     String   @unique @db.VarChar(500)
+  expiresAt DateTime
+  createdAt DateTime @default(now())
+  usedAt    DateTime?
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@map("password_resets")
 }
 
 model JWTToken {

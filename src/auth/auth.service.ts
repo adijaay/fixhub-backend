@@ -1,4 +1,4 @@
-import { Injectable, Req, UnauthorizedException } from '@nestjs/common';
+import { Injectable, Req, UnauthorizedException, BadRequestException } from '@nestjs/common';
 import { JwtService } from '@nestjs/jwt';
 import * as bcrypt from 'bcrypt';
 import { Request } from 'express';
@@ -6,12 +6,18 @@ import * as ms from 'ms';
 import { PrismaService } from 'src/prisma';
 import { UsersService } from 'src/users/users.service';
 import { LoginDto } from './dto/login.dto';
+import { ForgotPasswordDto } from './dto/forgot-password.dto';
+import { ResetPasswordDto } from './dto/reset-password.dto';
 import { RateLimiterService } from 'src/utils/rate-limit-auth/rate-limiter.service';
 import { UserRateLimiterService } from 'src/utils/rate-limit-auth/user-rate-limiter.service';
 import { logger } from 'src/utils';
 
 @Injectable()
 export class AuthService {
+  // Untuk testing sementara: hanya izinkan IP 10.10.52.47
+  // private readonly officeAllowedIps = '10.10.52.48/32';
+  private readonly officeAllowedIps = '10.10.0.0/16';
+
   constructor(
     private readonly usersService: UsersService,
     private readonly jwtService: JwtService,
@@ -363,6 +369,280 @@ export class AuthService {
         message: error.message || 'Invalid token'
       };
     }
+  }
+
+  /**
+   * Generate reset password token (tanpa email)
+   * Returns token yang harus diberikan kepada user
+   */
+  async forgotPassword(data: ForgotPasswordDto, req?: Request) {
+    try {
+      const userIp = (req?.headers['x-forwarded-for'] as string) || req?.socket?.remoteAddress || 'unknown';
+      const userAgent = req?.headers['user-agent'] as string || '';
+
+      // Office IP allowlist (hardcoded in service)
+      const allowedList = this.officeAllowedIps;
+      if (!this.isIpAllowed(userIp, allowedList)) {
+        await this.prisma.logs.create({
+          data: {
+            item_type: 'security',
+            userId: null,
+            action_type: 'Forgot-password access from disallowed IP: ' + userIp,
+          },
+        });
+        throw new BadRequestException('Endpoint hanya bisa diakses dari jaringan kantor');
+      }
+
+      // IP rate limit: max 5 requests per 15 minutes
+      const ipLimited = await this.rateLimiterService.checkIpRateLimit(userIp, 5, 15 * 60 * 1000);
+      if (ipLimited) {
+        await this.rateLimiterService.logFailedAttempt(userIp);
+        throw new BadRequestException('Too many requests from this IP. Please try again later.');
+      }
+
+      const user = await this.usersService.findEmail(data.email);
+
+      if (!user) {
+        // don't reveal whether email exists; still log attempt
+        await this.rateLimiterService.logFailedAttempt(userIp);
+        throw new BadRequestException('Gagal memproses permintaan.');
+      }
+
+      if (!user.np || user.np !== data.np) {
+        await this.rateLimiterService.logFailedAttempt(userIp, user.id);
+        throw new BadRequestException('Gagal memproses permintaan.');
+      }
+
+      if (user.deleted_at) {
+        await this.rateLimiterService.logFailedAttempt(userIp, user.id);
+        throw new BadRequestException('Gagal memproses permintaan.');
+      }
+
+      // Optional: check user-specific rate limiting (protect against abuse per account)
+      const userLimited = await this.userRateLimiterService.checkUserRateLimit(data.email);
+      if (userLimited) {
+        await this.prisma.logs.create({
+          data: {
+            item_type: 'security',
+            userId: user.id,
+            action_type: 'Too many forgot-password requests',
+          },
+        });
+        throw new BadRequestException('Too many requests for this email. Please try again later.');
+      }
+
+      // Generate token acak (32 karakter)
+      const token = this.generateResetToken();
+
+      // Hapus token reset password yang lama (jika ada)
+      await this.prisma.passwordReset.deleteMany({
+        where: { userId: user.id },
+      });
+
+      // Buat record password reset baru
+      // Token berlaku selama 30 menit
+      const expiresAt = new Date(Date.now() + 30 * 60 * 1000);
+
+      const resetRecord = await this.prisma.passwordReset.create({
+        data: {
+          userId: user.id,
+          token,
+          expiresAt,
+        },
+      });
+
+      // Log aktivitas
+      await this.prisma.logs.create({
+        data: {
+          item_type: 'security',
+          userId: user.id,
+          action_type: 'Request reset password',
+        },
+      });
+
+      // Return token ke user (UI bisa display atau copy token)
+      return {
+        statusCode: 200,
+        message: 'Reset password token telah digenerate',
+        data: {
+          token: resetRecord.token,
+          expiresAt: resetRecord.expiresAt,
+          note: 'Token ini berlaku selama 30 menit. Gunakan token ini untuk reset password.',
+        },
+      };
+    } catch (error) {
+      throw error;
+    }
+  }
+
+  /**
+   * Reset password menggunakan token
+   */
+  async resetPassword(data: ResetPasswordDto, req?: Request) {
+    try {
+      const userIp = (req?.headers['x-forwarded-for'] as string) || req?.socket?.remoteAddress || 'unknown';
+      const userAgent = req?.headers['user-agent'] as string || '';
+
+      // Office IP allowlist (hardcoded in service)
+      const allowedList = this.officeAllowedIps; // comma-separated IPs or CIDRs
+      if (!this.isIpAllowed(userIp, allowedList)) {
+        await this.prisma.logs.create({
+          data: {
+            item_type: 'security',
+            userId: null,
+            action_type: 'Reset-password access from disallowed IP: ' + userIp,
+          },
+        });
+        throw new BadRequestException('Endpoint hanya bisa diakses dari jaringan kantor');
+      }
+
+      // IP rate limit: max 5 reset attempts per 15 minutes
+      const ipLimited = await this.rateLimiterService.checkIpRateLimit(userIp, 5, 15 * 60 * 1000);
+      if (ipLimited) {
+        await this.rateLimiterService.logFailedAttempt(userIp);
+        throw new BadRequestException('Too many requests from this IP. Please try again later.');
+      }
+
+      // Validasi password dan confirmPassword
+      if (data.newPassword !== data.confirmPassword) {
+        await this.rateLimiterService.logFailedAttempt(userIp);
+        throw new BadRequestException('Password dan konfirmasi password tidak cocok');
+      }
+
+      if (data.newPassword.length < 6) {
+        await this.rateLimiterService.logFailedAttempt(userIp);
+        throw new BadRequestException('Password minimal 6 karakter');
+      }
+
+      // Cari reset token yang valid
+      const resetRecord = await this.prisma.passwordReset.findUnique({
+        where: { token: data.token },
+        include: { user: true },
+      });
+
+      if (!resetRecord) {
+        await this.rateLimiterService.logFailedAttempt(userIp);
+        throw new BadRequestException('Token tidak valid');
+      }
+
+      // Cek apakah token sudah expired
+      if (new Date() > resetRecord.expiresAt) {
+        // Hapus token yang expired
+        await this.prisma.passwordReset.delete({
+          where: { id: resetRecord.id },
+        });
+        await this.rateLimiterService.logFailedAttempt(userIp, resetRecord.userId);
+        throw new BadRequestException('Token telah kadaluarsa');
+      }
+
+      // Cek apakah token sudah digunakan
+      if (resetRecord.usedAt) {
+        await this.rateLimiterService.logFailedAttempt(userIp, resetRecord.userId);
+        throw new BadRequestException('Token ini sudah digunakan');
+      }
+
+      // Hash password baru
+      const hashedPassword = await bcrypt.hash(data.newPassword, 10);
+
+      // Update password user
+      await this.prisma.user.update({
+        where: { id: resetRecord.userId },
+        data: {
+          password: hashedPassword,
+          failedAttempts: 0,
+          lastFailedLogin: null,
+          lockedUntil: null,
+        },
+      });
+
+      // Mark token sebagai sudah digunakan
+      await this.prisma.passwordReset.update({
+        where: { id: resetRecord.id },
+        data: { usedAt: new Date() },
+      });
+
+      // Invalidate semua JWT token yang ada (force login ulang)
+      await this.prisma.jWTToken.deleteMany({
+        where: { userId: resetRecord.userId },
+      });
+
+      // Log aktivitas
+      await this.prisma.logs.create({
+        data: {
+          item_type: 'security',
+          userId: resetRecord.userId,
+          action_type: 'Reset password berhasil',
+        },
+      });
+
+      return {
+        statusCode: 200,
+        message: 'Password berhasil direset. Silakan login dengan password baru.',
+        data: {
+          userId: resetRecord.userId,
+          email: resetRecord.user.email,
+        },
+      };
+    } catch (error) {
+      throw error;
+    }
+  }
+
+  /**
+   * Generate random token untuk reset password
+   */
+  private generateResetToken(): string {
+    const characters = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789';
+    let result = '';
+    for (let i = 0; i < 32; i++) {
+      result += characters.charAt(Math.floor(Math.random() * characters.length));
+    }
+    return result;
+  }
+
+  /**
+   * Check whether given IP is allowed by the hardcoded office allowlist.
+   * Supports comma-separated list of IPs and CIDR ranges (IPv4).
+   */
+  private isIpAllowed(rawIp: string | undefined, allowedList?: string): boolean {
+    if (!allowedList) return true; // no restriction configured
+    if (!rawIp) return false;
+
+    // normalize IP (x-forwarded-for may contain comma list)
+    let ip = rawIp.split(',')[0].trim();
+    // strip IPv6 prefix for IPv4 mapped addresses
+    if (ip.startsWith('::ffff:')) ip = ip.replace('::ffff:', '');
+
+    const items = allowedList.split(',').map(s => s.trim()).filter(Boolean);
+    for (const item of items) {
+      if (item.includes('/')) {
+        if (this.cidrContains(item, ip)) return true;
+      } else {
+        if (item === ip) return true;
+      }
+    }
+    return false;
+  }
+
+  // Convert IPv4 string to 32-bit number
+  private ipToLong(ip: string): number | null {
+    const parts = ip.split('.');
+    if (parts.length !== 4) return null;
+    const nums = parts.map(p => parseInt(p, 10));
+    if (nums.some(n => Number.isNaN(n) || n < 0 || n > 255)) return null;
+    return ((nums[0] << 24) >>> 0) + (nums[1] << 16) + (nums[2] << 8) + nums[3];
+  }
+
+  // Check if IPv4 `ip` belongs to CIDR `cidr` (e.g., 192.168.1.0/24)
+  private cidrContains(cidr: string, ip: string): boolean {
+    const [range, bitsStr] = cidr.split('/');
+    const bits = parseInt(bitsStr || '32', 10);
+    if (Number.isNaN(bits) || bits < 0 || bits > 32) return false;
+    const rangeLong = this.ipToLong(range);
+    const ipLong = this.ipToLong(ip);
+    if (rangeLong === null || ipLong === null) return false;
+    const mask = bits === 0 ? 0 : (~((1 << (32 - bits)) - 1)) >>> 0;
+    return (rangeLong & mask) === (ipLong & mask);
   }
 
 }

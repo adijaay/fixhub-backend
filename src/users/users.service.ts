@@ -350,7 +350,9 @@ export class UsersService {
             levels: data.levels || null,
             isActive: data.isActive || false,
             availability: data.availability || null,
-            isManualAvail: data.isManualAvail || false
+            isManualAvail: data.isManualAvail || false,
+            contractFrom: data.contractFrom || null,
+            contractTo: data.contractTo || null
           },
         });
 
@@ -543,6 +545,7 @@ export class UsersService {
     image?: Express.Multer.File,
     logs?: any,
   ) {
+    // console.log('Update User Data:', data);
     let imageUrl: string | null = null;
 
     if (image) imageUrl = this.uploadService.getImgUrl(image);
@@ -616,8 +619,13 @@ export class UsersService {
       }
     }
 
-    if (data.availability) {
-      data.isManualAvail = true;
+    // if (data.availability) {
+    //   data.isManualAvail = true;
+    // }
+    if (data.isManualAvail && data.isManualAvail == true) {
+      if (!data.availability) {
+        throw new BadRequestException('availability is required when isManualAvail is true');
+      }
     }
 
     if (data.password) delete data.password;
