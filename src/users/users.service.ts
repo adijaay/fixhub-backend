@@ -580,7 +580,7 @@ export class UsersService {
 
     let deptToAssign = undefined;
 
-    if (typeof data.department_id === 'string' && (data.department_id === null || data.department_id === '')) {
+    if (data.department_id == null || data.department_id == undefined) {
       deptToAssign = null;
     } else if (data.department_id !== undefined) {
       data.department_id = Number(data.department_id);
