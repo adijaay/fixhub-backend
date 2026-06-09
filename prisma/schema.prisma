@@ -98,6 +98,7 @@ model User {
   User_Detail        Users_Detail[]
   ProjectUser        ProjectUser[]
   LoginAttempts      LoginAttempts[]
+  usersBoosters      Users_Booster[]
 
   @@map("users")
 }
@@ -128,6 +129,34 @@ model Users_Detail {
   @@map("users_details")
 }
 
+model Users_Booster {
+  id        Int       @id @default(autoincrement())
+  userId    Int
+  title     String
+  desc      String?   @db.Text
+  date      DateTime?
+  createdAt DateTime  @default(now())
+  updatedAt DateTime? @updatedAt
+
+  user        User          @relation(fields: [userId], references: [id], onDelete: Cascade)
+  boosterDocs BoosterDocs[]
+
+  @@map("users_booster")
+}
+
+model BoosterDocs {
+  id         Int      @id @default(autoincrement())
+  BoosterId  Int
+  documentId Int
+  created_at DateTime @default(now())
+
+  booster  Users_Booster @relation(fields: [BoosterId], references: [id], onDelete: Cascade)
+  document Documents     @relation(fields: [documentId], references: [id], onDelete: Cascade)
+
+  @@unique([BoosterId, documentId])
+  @@map("booster_docs")
+}
+
 model User_Skills {
   id          Int       @id @default(autoincrement())
   userId      Int
@@ -154,11 +183,11 @@ model Skills {
 }
 
 model PasswordReset {
-  id        Int      @id @default(autoincrement())
+  id        Int       @id @default(autoincrement())
   userId    Int
-  token     String   @unique @db.VarChar(500)
+  token     String    @unique @db.VarChar(500)
   expiresAt DateTime
-  createdAt DateTime @default(now())
+  createdAt DateTime  @default(now())
   usedAt    DateTime?
 
   user User @relation(fields: [userId], references: [id], onDelete: Cascade)
@@ -612,6 +641,7 @@ model Documents {
   ProjectDocs                ProjectDocs[]
   ProjectDetailsDocs         ProjectDetailsDocs[]
   documentDocsRelateds       Document_DocsRelated[]
+  boosterDocs                BoosterDocs[]
 
   @@map("documents")
 }

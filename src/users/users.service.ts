@@ -214,7 +214,7 @@ export class UsersService {
     const page = Number(data.page) || 1;
     const perPage = Number(data.per_page) || 10;
 
-    const sortBy = data.sortBy || 'id';
+    const sortBy = data.sortBy || 'name';
     const order = data.order === 'desc' ? 'desc' : 'asc';
 
     const skip = (page - 1) * perPage;
@@ -403,8 +403,8 @@ export class UsersService {
                 project_status: true,
                 load: true,
               }
+            }
           }
-        }
         }
       },
     });
@@ -578,18 +578,18 @@ export class UsersService {
       });
     }
 
-    let deptToAssign = null;
-    if (data.department_id) {
+    let deptToAssign = undefined;
+
+    if (data.department_id == null || data.department_id == undefined) {
+      deptToAssign = null;
+    } else if (data.department_id !== undefined) {
       data.department_id = Number(data.department_id);
+
       deptToAssign = await this.prisma.mD_Owner.findFirst({
         where: {
           id: data.department_id,
         },
       });
-
-      if (!deptToAssign) {
-        throw new BadRequestException('Department not found');
-      }
     }
 
     if (data.np) {
@@ -641,8 +641,8 @@ export class UsersService {
       ...(imageUrl && { image: imageUrl }),
       // role: roleToAssign?.id || null,
       ...(roleToAssign && { role: roleToAssign.id }),
+      ...(deptToAssign === null && { department_id: null }),
       ...(deptToAssign && { department_id: deptToAssign.id }),
-      // department_id: deptToAssign?.id || null,
       phone: data.phone || null,
       positionId: data.positionId || null,
       levels: data.levels || null,
