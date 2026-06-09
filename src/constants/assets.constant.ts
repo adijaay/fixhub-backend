@@ -48,6 +48,7 @@ export const Table = {
   position: 'positions',
   skills: 'skills',
   userDetails: 'user_details',
+  userBoosters: 'users_booster',
   projectUser: 'project_user',
   products: 'products',
   projectDetails: 'project_details',
