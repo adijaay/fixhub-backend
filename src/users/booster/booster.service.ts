@@ -113,9 +113,8 @@ export class BoosterService {
 
             if (logs) {
                 await this.logService.createLog(
-                    result.id,
                     logs.item_type,
-                    logs.new_value,
+                    result,
                     logs.userId,
                     tx,
                 );
