@@ -214,7 +214,7 @@ export class UsersService {
     const page = Number(data.page) || 1;
     const perPage = Number(data.per_page) || 10;
 
-    const sortBy = data.sortBy || 'id';
+    const sortBy = data.sortBy || 'name';
     const order = data.order === 'desc' ? 'desc' : 'asc';
 
     const skip = (page - 1) * perPage;
@@ -642,7 +642,7 @@ export class UsersService {
       // role: roleToAssign?.id || null,
       ...(roleToAssign && { role: roleToAssign.id }),
       ...(deptToAssign && { department_id: deptToAssign.id }),
-      // department_id: deptToAssign?.id || null,
+      department_id: deptToAssign?.id || null,
       phone: data.phone || null,
       positionId: data.positionId || null,
       levels: data.levels || null,
