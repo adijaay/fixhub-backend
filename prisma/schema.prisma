@@ -54,24 +54,24 @@ model LoginAttempts {
 }
 
 model User {
-  id            Int       @id @default(autoincrement())
-  name          String
-  email         String    @unique
-  password      String
-  phone         String?
-  role          Int?
-  positionId    Int?
-  np            String?   @unique
-  department_id Int?
-  image         String?
-  isActive      Boolean   @default(false)
-  availability  Float?    @default(0)
-  isManualAvail Boolean   @default(false)
-  levels        String?
-  created_at    DateTime  @default(now())
-  updated_at    DateTime? @updatedAt
-  deleted_at    DateTime?
-
+  id              Int       @id @default(autoincrement())
+  name            String
+  email           String    @unique
+  password        String
+  phone           String?
+  role            Int?
+  positionId      Int?
+  np              String?   @unique
+  department_id   Int?
+  image           String?
+  isActive        Boolean   @default(false)
+  availability    Float?    @default(0)
+  isManualAvail   Boolean   @default(false)
+  levels          String?
+  created_at      DateTime  @default(now())
+  updated_at      DateTime? @updatedAt
+  deleted_at      DateTime?
+  status          String?
   lockedUntil     DateTime?
   failedAttempts  Int       @default(0)
   lastFailedLogin DateTime?

@@ -659,7 +659,7 @@ export class UsersService {
       availability: data.availability || null,
       isManualAvail: data.isManualAvail || false,
       contractFrom: data.contractFrom || null,
-      contractTo: data.contractTo || null
+      contractTo: data.contractTo || null,
     };
 
     const prisma = this.prisma;

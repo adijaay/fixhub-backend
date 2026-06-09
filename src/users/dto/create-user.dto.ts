@@ -94,4 +94,7 @@ export class CreateUserDto {
   @IsOptional()
   @IsDate()
   contractTo?: Date;
+
+  @IsEnum(['PERMANENT', 'CONTRACT', 'OUTSOURCE'], { message: 'status must be one of the following: PERMANENT, CONTRACT, OUTSOURCE' })
+  status?: string;
 }
