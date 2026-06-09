@@ -44,7 +44,7 @@ export class UpdateUserDto {
 
   @IsOptional()
   @Transform(({ value }) => {
-    if (value === '' || value === '""' || value == "" || value === "''" || value == 0 || value === null || value === undefined || value === 'null' || value === 'undefined' ) {
+    if (value === '' || value === '""' || value == "" || value === "''" || value == 0 || value === null || value === undefined || value === 'null' || value === 'undefined' || value == "null") {
       return undefined;
     }
     return Number(value);
