@@ -405,6 +405,15 @@ export class UsersService {
               }
             }
           }
+        },
+        usersBoosters: {
+          include: {
+            boosterDocs: {
+              include:{
+                document: true
+              }
+            }
+          }
         }
       },
     });
