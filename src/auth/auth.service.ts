@@ -467,8 +467,9 @@ export class AuthService {
       // ===== KIRIM EMAIL (OPSIONAL) =====
       const emailEnabled = await this.isEmailModeEnabled();
       if (emailEnabled && user.email) {
-        const subject = 'Reset Password - Fixhub Peruri';
-
+        const EmailName = process.env.EMAIL_NAME || 'FixHub PERURI';
+        const subject = `Reset Password - ${EmailName}`;
+        
         const bodyContent = `
           <h2 style="color:#0a2a5e;margin:0 0 16px;">Reset Password</h2>
           <p>Halo <strong>${user.name}</strong>,</p>
