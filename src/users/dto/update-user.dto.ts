@@ -1,5 +1,5 @@
 import { Transform, Type } from 'class-transformer';
-import { IsBoolean, IsDateString, IsEmail, IsEnum, IsNumber, IsOptional, IsString, Matches } from 'class-validator';
+import { IsBoolean, IsDate, isDate, IsDateString, IsEmail, IsEnum, IsNumber, IsOptional, IsString, Matches } from 'class-validator';
 
 export enum Levels {
   Junior = 'Junior',
@@ -93,10 +93,15 @@ export class UpdateUserDto {
   isManualAvail?: boolean;
 
   @IsOptional()
-  @IsDateString()
+  @IsDate()
   contractFrom?: Date;
 
   @IsOptional()
-  @IsDateString()
+  // @IsDateString()
+  @IsDate()
   contractTo?: Date;
+
+  @IsOptional()
+  @IsEnum(['PERMANENT', 'CONTRACT', 'OUTSOURCE'], { message: 'status must be one of the following: PERMANENT, CONTRACT, OUTSOURCE' })
+  status?: string;
 }

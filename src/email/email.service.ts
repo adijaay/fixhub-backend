@@ -13,153 +13,148 @@ export class EmailService {
     private configService: ConfigService,
     private prisma: PrismaService,
   ) {
+        // Gunakan commented transport jika ingin pakai sendmail lokal
     // this.transporter = nodemailer.createTransport({
-    //   host: this.configService.get<string>('EMAIL_HOST'),
-    //   port: this.configService.get<number>('EMAIL_PORT'),
-    //   secure: this.configService.get('EMAIL_SECURE'),
-    //   auth: {
-    //     user: this.configService.get<string>('EMAIL_USER'),
-    //     pass: this.configService.get<string>('EMAIL_PASS'),
-    //   },
+    //   sendmail: true,
+    //   newline: 'unix',
+    //   path: '/usr/sbin/sendmail',
     // });
 
     this.transporter = nodemailer.createTransport({
-      sendmail: true,
-      newline: 'unix',
-      path: '/usr/sbin/sendmail',
+      host: this.configService.get<string>('EMAIL_HOST'),
+      port: this.configService.get<number>('EMAIL_PORT'),
+      secure: this.configService.get('EMAIL_SECURE') === 'true',
+      auth: {
+        user: this.configService.get<string>('EMAIL_USER'),
+        pass: this.configService.get<string>('EMAIL_PASS'),
+      },
     });
   }
 
-  generateEmailHtmlTemplate(bodyContent: string): string {
+    generateEmailHtmlTemplate(bodyContent: string): string {
     return `
+      <!DOCTYPE html>
       <html xmlns:v="urn:schemas-microsoft-com:vml" xmlns:o="urn:schemas-microsoft-com:office:office" lang="en">
       <head>
         <title></title>
         <meta http-equiv="Content-Type" content="text/html; charset=utf-8">
         <meta name="viewport" content="width=device-width,initial-scale=1">
         <style>
+          /* Reset & Base */
           * { box-sizing: border-box }
-          body { margin: 0; padding: 0 }
+          body { 
+            margin: 0; 
+            padding: 0; 
+            -webkit-text-size-adjust: none;
+            text-size-adjust: none;
+            background-color: #f4f6f9;
+            font-family: 'Segoe UI', Arial, Helvetica, sans-serif;
+          }
           a[x-apple-data-detectors] { color: inherit !important; text-decoration: inherit !important }
-          p { line-height: inherit }
-          .desktop_hide, .desktop_hide table { mso-hide: all; display: none; max-height: 0; overflow: hidden }
-          .image_block img+div { display: none }
-          sub, sup { font-size: 75%; line-height: 0 }
-          @media (max-width: 725px) {
-            .mobile_hide { display: none }
-            .row-content { width: 100% !important }
-            .stack .column { width: 100%; display: block }
-            .mobile_hide { min-height: 0; max-height: 0; max-width: 0; overflow: hidden; font-size: 0 }
-            .desktop_hide, .desktop_hide table { display: table !important; max-height: none !important }
+
+          /* Responsive */
+          @media (max-width: 620px) {
+            .email-container { width: 100% !important }
+            .email-padding { padding: 20px 16px !important }
+            .logo-img { width: 110px !important }
+            .footer-text { font-size: 11px !important }
           }
         </style>
       </head>
-      <body class="body" style="background-color:#fff;margin:0;padding:0;-webkit-text-size-adjust:none;text-size-adjust:none">
-        <table class="nl-container" width="100%" border="0" cellpadding="0" cellspacing="0" role="presentation" style="background-color:#fff">
-          <tbody>
-            <tr>
-              <td>
-                <table class="row row-1" align="center" width="100%" border="0" cellpadding="0" cellspacing="0" role="presentation">
-                  <tbody>
-                    <tr>
-                      <td>
-                        <table class="row-content stack" align="center" border="0" cellpadding="0" cellspacing="0" role="presentation" style="width:705px;margin:0 auto">
-                          <tbody>
-                            <tr>
-                              <td class="column column-1" width="100%" style="text-align:left;padding-bottom:20px;padding-top:30px;">
-                                <table class="image_block" width="100%" border="0" cellpadding="0" cellspacing="0" role="presentation">
-                                  <tbody>
-                                    <tr>
-                                      <td class="pad" style="width:100%;padding-right:0;padding-left:0">
-                                        <div class="alignment" align="center" style="line-height:10px">
-                                          <div style="max-width:141px">
-                                              <img src="https://d15k2d11r6t6rl.cloudfront.net/pub/r388/l239mmxz/6ws/532/rmj/LOGO_PERURI_BARU.png" style="display:block;height:auto;border:0;width:100%" width="141">
-                                          </div>
-                                        </div>
-                                      </td>
-                                    </tr>
-                                  </tbody>
-                                </table>
-                              </td>
-                            </tr>
-                          </tbody>
-                        </table>
-                      </td>
-                    </tr>
-                  </tbody>
-                </table>
-    
-                <table class="row row-2" align="center" width="100%" border="0" cellpadding="0" cellspacing="0" role="presentation">
-                  <tbody>
-                    <tr>
-                      <td>
-                        <table class="row-content stack" align="center" border="0" cellpadding="0" cellspacing="0" role="presentation" style="width:705px;margin:0 auto">
-                          <tbody>
-                            <tr>
-                              <td class="column column-1" width="100%" style="padding-bottom:5px;padding-top:5px;">
-                                <table class="paragraph_block" width="100%" border="0" cellpadding="10" cellspacing="0" role="presentation">
-                                  <tbody>
-                                    <tr>
-                                      <td class="pad" style="background-color:#f6f6f6">
-                                        <div style="color:#000;font-family:Arial,Helvetica Neue,Helvetica,sans-serif;font-size:14px;">
-                                          <p style="margin:0">${bodyContent}</p> <!-- Body Content -->
-                                        </div>
-                                      </td>
-                                    </tr>
-                                  </tbody>
-                                </table>
-                              </td>
-                            </tr>
-                          </tbody>
-                        </table>
-                      </td>
-                    </tr>
-                  </tbody>
-                </table>
-    
-                <table class="row row-3" align="center" width="100%" border="0" cellpadding="0" cellspacing="0" role="presentation">
-                  <tbody>
-                    <tr>
-                      <td>
-                        <table class="row-content stack" align="center" border="0" cellpadding="0" cellspacing="0" role="presentation" style="width:705px;margin:0 auto">
-                          <tbody>
-                            <tr>
-                              <td class="column column-1" width="100%" style="text-align:left;padding-bottom:25px;padding-top:25px;">
-                                <table class="text_block" width="100%" border="0" cellpadding="10" cellspacing="0" role="presentation">
-                                  <tbody>
-                                    <tr>
-                                      <td class="pad">
-                                        <div style="font-family:sans-serif;font-size:12px;color:#555;">
-                                          <p style="margin:0"><strong>Warm regards,</strong><br><br><strong>Ops Team</strong></p>
-                                          <p style="margin:0"><strong>Governance & Policy Department</strong></p>
-                                          <p style="margin:0"><strong>Government Digital Planning & Architecture Division</strong></p>
-                                        </div>
-                                      </td>
-                                    </tr>
-                                  </tbody>
-                                </table>
-                              </td>
-                            </tr>
-                          </tbody>
-                        </table>
-                      </td>
-                    </tr>
-                  </tbody>
-                </table>
-              </td>
-            </tr>
-          </tbody>
+      <body>
+        <table width="100%" border="0" cellpadding="0" cellspacing="0" role="presentation" style="background-color:#f4f6f9;padding:30px 10px;">
+          <tr>
+            <td align="center">
+              <!-- Outer Container -->
+              <table class="email-container" width="600" border="0" cellpadding="0" cellspacing="0" role="presentation" style="max-width:600px;width:100%;background-color:#ffffff;border-radius:12px;overflow:hidden;box-shadow:0 4px 12px rgba(0,0,0,0.08);">
+
+                <!-- HEADER: Logo & Brand Bar -->
+                <tr>
+                  <td style="background: linear-gradient(135deg, #0a2a5e 0%, #1a3f7a 100%); padding: 32px 32px 28px; text-align: center;">
+                    <img src="https://blogger.googleusercontent.com/img/b/R29vZ2xl/AVvXsEgg1c-Jb8edVrn71SEEA3dxCDGIqFYcfC2hMhMN3oKvlgCMbqur2KPiZDRBaJXsYgBeer72O3hj52djbub8rtmJg1bRFWFfpanp5I0sHaDFtYJxKD3cs1p87p8XyWqbmHvqPBXJSiFPe7pkX3pfZSSEUKu9CiKPDppJtuyjoh4SVogde6u6kYHBBYs7Tqhz/s1600/peruriputih.png" alt="Peruri Logo" style="display:block;height:auto;border:0;width:130px;margin:0 auto;" width="130" class="logo-img">
+                  </td>
+                </tr>
+
+                <!-- BODY: Content Area -->
+                <tr>
+                  <td class="email-padding" style="padding: 36px 32px 24px;">
+                    <!-- Body Content -->
+                    <table width="100%" border="0" cellpadding="0" cellspacing="0" role="presentation">
+                      <tr>
+                        <td style="color:#333333;font-size:15px;line-height:1.7;font-family:'Segoe UI',Arial,Helvetica,sans-serif;">
+                          ${bodyContent}
+                        </td>
+                      </tr>
+                    </table>
+                  </td>
+                </tr>
+
+                <!-- DIVIDER -->
+                <tr>
+                  <td style="padding: 0 32px;">
+                    <table width="100%" border="0" cellpadding="0" cellspacing="0" role="presentation">
+                      <tr>
+                        <td style="border-top: 1px solid #e8eaed; height: 1px; line-height: 1px; font-size: 1px;">&nbsp;</td>
+                      </tr>
+                    </table>
+                  </td>
+                </tr>
+
+                <!-- SYSTEM NOTIFICATION BANNER -->
+                <tr>
+                  <td style="padding: 20px 32px 28px;">
+                    <table width="100%" border="0" cellpadding="14" cellspacing="0" role="presentation" style="background-color:#f0f4fa;border-radius:8px;">
+                      <tr>
+                        <td style="text-align:center;">
+                          <span style="font-size:13px;color:#4a6a9a;font-family:'Segoe UI',Arial,Helvetica,sans-serif;line-height:1.5;">
+                            Notifikasi ini dikirimkan secara otomatis melalui sistem
+                            <br>
+                            <strong style="color:#0a2a5e;">fixhub.peruri.co.id</strong>
+                          </span>
+                        </td>
+                      </tr>
+                    </table>
+                  </td>
+                </tr>
+
+                <!-- FOOTER -->
+                <tr>
+                  <td style="background-color:#f8f9fb;padding: 18px 32px; text-align: center;">
+                    <span style="font-size:12px;color:#888888;font-family:'Segoe UI',Arial,Helvetica,sans-serif;line-height:1.5;" class="footer-text">
+                      <strong style="color:#555;">Governance & Policy Department</strong><br>
+                      Digital Strategy, Planning, & Architecture Division<br>
+                      Perum Peruri
+                    </span>
+                  </td>
+                </tr>
+
+              </table>
+              <!-- End Outer Container -->
+            </td>
+          </tr>
         </table>
       </body>
       </html>
     `;
   }
 
+  async verifyConnection() {
+    try {
+      await this.transporter.verify();
+      logger.info('SMTP connection verified successfully');
+      return true;
+    } catch (error) {
+      logger.error(`SMTP verification failed: ${error.message}`);
+      return false;
+    }
+  }
+
   async sendMail(to: string, subject: string, bodyContent: string) {
+    await this.verifyConnection();
+
     const name = this.configService.get<string>('EMAIL_NAME');
     const user = this.configService.get<string>('EMAIL_USER');
     const from = `${name} <${user}>`;
-
     // const htmlWithBody = emailHtmlTemplate.replace('{body}', bodyContent);
     const htmlWithBody = this.generateEmailHtmlTemplate(bodyContent);
 
@@ -183,8 +178,8 @@ export class EmailService {
         },
       });
 
-      // const info = await this.transporter.sendMail(mailOptions);
       const info = await this.transporter.sendMail(mailOptions);
+
       if (info) {
         await this.prisma.emailNotification.update({
           where: { id: emailRecord.id },

@@ -1,6 +1,7 @@
 import { Transform, Type } from 'class-transformer';
 import {
   IsBoolean,
+  IsDate,
   IsDateString,
   IsEmail,
   IsEnum,
@@ -87,10 +88,13 @@ export class CreateUserDto {
   isManualAvail?: boolean;
 
   @IsOptional()
-  @IsDateString()
+  @IsDate()
   contractFrom?: Date;
 
   @IsOptional()
-  @IsDateString()
+  @IsDate()
   contractTo?: Date;
+
+  @IsEnum(['PERMANENT', 'CONTRACT', 'OUTSOURCE'], { message: 'status must be one of the following: PERMANENT, CONTRACT, OUTSOURCE' })
+  status?: string;
 }
