@@ -13,21 +13,31 @@ export class EmailService {
     private configService: ConfigService,
     private prisma: PrismaService,
   ) {
+    this.transporter = nodemailer.createTransport({
+      host: this.configService.get<string>('EMAIL_HOST'),
+      port: this.configService.get<number>('EMAIL_PORT'),
+      secure: this.configService.get('EMAIL_SECURE'),
+      auth: {
+        user: this.configService.get<string>('EMAIL_USER'),
+        pass: this.configService.get<string>('EMAIL_PASS'),
+      },
+    });
+
     // this.transporter = nodemailer.createTransport({
-    //   host: this.configService.get<string>('EMAIL_HOST'),
-    //   port: this.configService.get<number>('EMAIL_PORT'),
-    //   secure: this.configService.get('EMAIL_SECURE'),
+    //   sendmail: true,
+    //   newline: 'unix',
+    //   path: '/usr/sbin/sendmail',
+    // });
+
+    // this.transporter = nodemailer.createTransport({
+    //   host: 'smtp.gmail.com',
+    //   port: 587,
+    //   secure: false,
     //   auth: {
     //     user: this.configService.get<string>('EMAIL_USER'),
     //     pass: this.configService.get<string>('EMAIL_PASS'),
     //   },
     // });
-
-    this.transporter = nodemailer.createTransport({
-      sendmail: true,
-      newline: 'unix',
-      path: '/usr/sbin/sendmail',
-    });
   }
 
   generateEmailHtmlTemplate(bodyContent: string): string {
@@ -155,11 +165,23 @@ export class EmailService {
     `;
   }
 
+  async verifyConnection() {
+    try {
+      await this.transporter.verify();
+      logger.info('SMTP connection verified successfully');
+      return true;
+    } catch (error) {
+      logger.error(`SMTP verification failed: ${error.message}`);
+      return false;
+    }
+  }
+
   async sendMail(to: string, subject: string, bodyContent: string) {
+    await this.verifyConnection();
+
     const name = this.configService.get<string>('EMAIL_NAME');
     const user = this.configService.get<string>('EMAIL_USER');
     const from = `${name} <${user}>`;
-
     // const htmlWithBody = emailHtmlTemplate.replace('{body}', bodyContent);
     const htmlWithBody = this.generateEmailHtmlTemplate(bodyContent);
 
@@ -183,8 +205,8 @@ export class EmailService {
         },
       });
 
-      // const info = await this.transporter.sendMail(mailOptions);
       const info = await this.transporter.sendMail(mailOptions);
+
       if (info) {
         await this.prisma.emailNotification.update({
           where: { id: emailRecord.id },
