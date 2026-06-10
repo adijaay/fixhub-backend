@@ -1,6 +1,7 @@
-import { Injectable } from '@nestjs/common';
+import { Injectable, BadRequestException } from '@nestjs/common';
 import { PrismaService } from 'src/prisma';
 import { LogService } from 'src/utils';
+import { SettingConstantKey } from 'src/constants/settings.constant';
 
 @Injectable()
 export class SettingsService {
@@ -69,7 +70,28 @@ export class SettingsService {
     };
   }
 
+  private validateValueByKey(key: string, value: any): void {
+    if (key === SettingConstantKey.picReminderAsset) {
+      const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+      if (!emailRegex.test(value)) {
+        throw new BadRequestException(
+          `Value untuk key "${key}" harus berupa alamat email yang valid`,
+        );
+      }
+    }
+
+    if (key === SettingConstantKey.emailEnabled) {
+      if (value !== 'true' && value !== 'false') {
+        throw new BadRequestException(
+          `Value untuk key "${key}" hanya boleh "true" atau "false"`,
+        );
+      }
+    }
+  }
+
   async create(data: any, Logs?: any) {
+    this.validateValueByKey(data.key, data.value);
+
     const prisma = this.prisma;
 
     const transaction = await prisma.$transaction(async (tx) => {
@@ -93,6 +115,15 @@ export class SettingsService {
   }
 
   async update(id: number, data: any, Logs?: any) {
+    if (data.value !== undefined && data.key) {
+      this.validateValueByKey(data.key, data.value);
+    } else if (data.value !== undefined) {
+      const existing = await this.findOne(id);
+      if (existing) {
+        this.validateValueByKey(existing.key, data.value);
+      }
+    }
+
     const prisma = this.prisma;
 
     const transaction = await prisma.$transaction(async (tx) => {
@@ -143,3 +174,4 @@ export class SettingsService {
     return transaction;
   }
 }
+

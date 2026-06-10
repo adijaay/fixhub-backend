@@ -2,6 +2,7 @@ import { Module } from '@nestjs/common';
 import { JwtModule } from '@nestjs/jwt';
 import * as dotenv from 'dotenv';
 import { UsersModule } from 'src/users/users.module';
+import { EmailModule } from 'src/email/email.module';
 import { RateLimiterService } from 'src/utils/rate-limit-auth/rate-limiter.service';
 import { UserRateLimiterService } from 'src/utils/rate-limit-auth/user-rate-limiter.service';
 import { AuthController } from './auth.controller';
@@ -16,6 +17,7 @@ dotenv.config();
 @Module({
   imports: [
     UsersModule,
+    EmailModule,
     JwtModule.register({
       global: true,
       secret: process.env.JWT_SECRET,
@@ -26,3 +28,4 @@ dotenv.config();
   providers: [AuthService, JwtAuthGuard, RateLimiterService, UserRateLimiterService],
 })
 export class AuthModule { }
+

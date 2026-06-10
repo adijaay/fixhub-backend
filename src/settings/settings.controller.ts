@@ -90,11 +90,15 @@ export class SettingsController {
       //   throw new BadRequestException('Key already exist');
       // }
 
-      if (data.key !== SettingConstantKey.picReminderAsset) {
+      if (data.key != SettingConstantKey.picReminderAsset) {
         const keyExist = await this.settingsService.findUniqueKey(data.key);
-        if (keyExist) {
+        console.log('keyExist: ', keyExist);
+      if (data.key != SettingConstantKey.picReminderAsset) {
+        const keyExist = await this.settingsService.findUniqueKey(data.key);
+        if (keyExist.length > 0) {
           throw new BadRequestException('Key already exist');
         }
+      }
       }
       const log = {
         item_type: Table.setting,
