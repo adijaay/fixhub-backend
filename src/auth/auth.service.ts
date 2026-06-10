@@ -5,12 +5,14 @@ import { Request } from 'express';
 import * as ms from 'ms';
 import { PrismaService } from 'src/prisma';
 import { UsersService } from 'src/users/users.service';
+import { EmailService } from 'src/utils';
 import { LoginDto } from './dto/login.dto';
 import { ForgotPasswordDto } from './dto/forgot-password.dto';
 import { ResetPasswordDto } from './dto/reset-password.dto';
 import { RateLimiterService } from 'src/utils/rate-limit-auth/rate-limiter.service';
 import { UserRateLimiterService } from 'src/utils/rate-limit-auth/user-rate-limiter.service';
 import { logger } from 'src/utils';
+import { SettingConstantKey } from 'src/constants/settings.constant';
 
 @Injectable()
 export class AuthService {
@@ -22,6 +24,7 @@ export class AuthService {
     private readonly usersService: UsersService,
     private readonly jwtService: JwtService,
     private prisma: PrismaService,
+    private emailService: EmailService,
     private rateLimiterService: RateLimiterService,
     private userRateLimiterService: UserRateLimiterService,
   ) { }
@@ -382,16 +385,17 @@ export class AuthService {
 
       // Office IP allowlist (hardcoded in service)
       const allowedList = this.officeAllowedIps;
-      if (!this.isIpAllowed(userIp, allowedList)) {
-        await this.prisma.logs.create({
-          data: {
-            item_type: 'security',
-            userId: null,
-            action_type: 'Forgot-password access from disallowed IP: ' + userIp,
-          },
-        });
-        throw new BadRequestException('Endpoint hanya bisa diakses dari jaringan kantor');
-      }
+
+      // if (!this.isIpAllowed(userIp, allowedList)) {
+      //   await this.prisma.logs.create({
+      //     data: {
+      //       item_type: 'security',
+      //       userId: null,
+      //       action_type: 'Forgot-password access from disallowed IP: ' + userIp,
+      //     },
+      //   });
+      //   throw new BadRequestException('Endpoint hanya bisa diakses dari jaringan kantor');
+      // }
 
       // IP rate limit: max 5 requests per 15 minutes
       const ipLimited = await this.rateLimiterService.checkIpRateLimit(userIp, 5, 15 * 60 * 1000);
@@ -460,15 +464,55 @@ export class AuthService {
         },
       });
 
+      // ===== KIRIM EMAIL (OPSIONAL) =====
+      const emailEnabled = await this.isEmailModeEnabled();
+      if (emailEnabled && user.email) {
+        const subject = 'Reset Password - Fixhub Peruri';
+
+        const bodyContent = `
+          <h2 style="color:#0a2a5e;margin:0 0 16px;">Reset Password</h2>
+          <p>Halo <strong>${user.name}</strong>,</p>
+          <p>Kami menerima permintaan reset password untuk akun Anda dengan email <strong>${user.email}</strong>.</p>
+          <p>Berikut adalah token reset password Anda:</p>
+          <div style="background-color:#f0f4fa;border:1px dashed #4a6a9a;border-radius:8px;padding:16px;margin:20px 0;text-align:center;word-break:break-all;">
+            <span style="font-family:'Courier New',monospace;font-size:18px;font-weight:bold;color:#0a2a5e;letter-spacing:2px;">${resetRecord.token}</span>
+          </div>
+          <p style="font-size:13px;color:#666;">
+            <strong>Token ini berlaku selama 30 menit</strong> dan hanya bisa digunakan sekali.
+            <br>Jika Anda tidak merasa meminta reset password, abaikan email ini.
+          </p>
+          <p>Silakan masukkan token di atas pada form reset password untuk melanjutkan.</p>
+        `;
+
+        // Kirim secara async, jangan blocking response
+        this.emailService.sendMail(user.email, subject, bodyContent).catch((err) => {
+          logger.error(`Failed to send forgot-password email to ${user.email}: ${err.message}`);
+        });
+      }
+
       // Return token ke user (UI bisa display atau copy token)
+      let tokens = null;
+      if (!emailEnabled) {
+        tokens = resetRecord.token;
+      }
+      const responseData: any = {
+        token: tokens,
+        expiresAt: resetRecord.expiresAt,
+        note: 'Token ini berlaku selama 30 menit. Gunakan token ini untuk reset password.',
+        emailSent: false,
+      };
+
+      if (emailEnabled) {
+        responseData.emailSent = true;
+        responseData.emailNote = `Token telah dikirim ke email ${user.email}`;
+      }
+
       return {
         statusCode: 200,
-        message: 'Reset password token telah digenerate',
-        data: {
-          token: resetRecord.token,
-          expiresAt: resetRecord.expiresAt,
-          note: 'Token ini berlaku selama 30 menit. Gunakan token ini untuk reset password.',
-        },
+        message: emailEnabled
+          ? `Token reset password telah dikirim ke email ${user.email}`
+          : 'Reset password token telah digenerate',
+        data: responseData,
       };
     } catch (error) {
       throw error;
@@ -575,6 +619,29 @@ export class AuthService {
         },
       });
 
+      // ===== KIRIM NOTIFIKASI EMAIL (OPSIONAL) =====
+      const emailEnabled = await this.isEmailModeEnabled();
+      if (emailEnabled && resetRecord.user.email) {
+        const subject = 'Password Berhasil Direset - Fixhub Peruri';
+
+        const bodyContent = `
+          <h2 style="color:#0a2a5e;margin:0 0 16px;">Password Berhasil Direset</h2>
+          <p>Halo <strong>${resetRecord.user.name}</strong>,</p>
+          <p>Password akun Anda dengan email <strong>${resetRecord.user.email}</strong> telah berhasil direset.</p>
+          <div style="background-color:#e8f5e9;border:1px solid #4caf50;border-radius:8px;padding:16px;margin:20px 0;">
+            <p style="margin:0;color:#2e7d32;font-weight:bold;">✓ Password berhasil diperbarui</p>
+          </div>
+          <p>Silakan login menggunakan password baru Anda.</p>
+          <p style="font-size:13px;color:#666;">
+            Jika Anda tidak merasa melakukan reset password, segera hubungi administrator.
+          </p>
+        `;
+
+        this.emailService.sendMail(resetRecord.user.email, subject, bodyContent).catch((err) => {
+          logger.error(`Failed to send reset-password notification to ${resetRecord.user.email}: ${err.message}`);
+        });
+      }
+
       return {
         statusCode: 200,
         message: 'Password berhasil direset. Silakan login dengan password baru.',
@@ -585,6 +652,24 @@ export class AuthService {
       };
     } catch (error) {
       throw error;
+    }
+  }
+
+  /**
+ * Check apakah fitur email untuk reset password sedang aktif.
+ * Cek dari tabel settings dengan key 'email_enabled'.
+ * Jika value = 'true' maka email akan dikirim.
+ * Jika tidak ada setting, default true agar aman.
+ */
+  private async isEmailModeEnabled(): Promise<boolean> {
+    try {
+      const setting = await this.prisma.settings.findFirst({
+        where: { key: SettingConstantKey.emailEnabled },
+      });
+      // Jika tidak ada setting atau value bukan 'false', default aktif
+      return setting ? setting.value === 'true' : true;
+    } catch {
+      return true; // default safe: kirim email
     }
   }
 
