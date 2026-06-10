@@ -23,11 +23,11 @@ export class EmailController {
         message: 'Alamat email wajib diisi.',
       };
     }
-    
+
     const subject = 'Informasi Pendaftaran Email – FixHub PERURI';
 
-    const bodyContent = `
-      <p style="margin: 0 0 16px 0; font-size: 15px; color: #333333;">
+    const bodyContent =
+      `<p style="margin: 0 0 16px 0; font-size: 15px; color: #333333;">
         Yth. Bapak/Ibu,
       </p>
 
@@ -62,7 +62,7 @@ export class EmailController {
 
       <p style="margin: 0 0 16px 0; font-size: 15px; color: #333333;">
         <em>
-          Catatan: Saat ini sistem FixHub PERURI hanya dapat diakses melalui jaringan internal Peruri.
+          Catatan: Saat ini sistem FixHub PERURI hanya dapat diakses melalui jaringan internal PERURI.
         </em>
       </p>
 
@@ -81,8 +81,7 @@ export class EmailController {
 
       <p style="margin: 4px 0 0 0; font-size: 15px; color: #333333;">
         <strong>Governance & Policy Department</strong>
-      </p>
-    `;
+      </p>`;
     return this.emailService.sendMail(email, subject, bodyContent);
   }
 }

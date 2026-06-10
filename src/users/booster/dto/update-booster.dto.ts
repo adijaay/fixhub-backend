@@ -1,5 +1,5 @@
 import { Transform } from "class-transformer";
-import { IsNotEmpty, IsNumber, IsOptional } from "class-validator";
+import { IsArray, IsNotEmpty, IsNumber, IsOptional } from "class-validator";
 
 export class UpdateUserBoosterDto {
     @IsNotEmpty()
@@ -20,4 +20,22 @@ export class UpdateUserBoosterDto {
 
     @IsOptional()
     date: Date;
+
+    documents: string[];
+
+    @IsOptional()
+    @Transform(({ value }) => {
+        if (typeof value === 'string') {
+            try {
+                return JSON.parse(value);
+            } catch {
+                return [];
+            }
+        }
+        return value;
+    })
+    @IsArray()
+    @IsNumber({}, { each: true })
+    deletedDocIds?: number[];
+
 }

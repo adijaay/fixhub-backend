@@ -184,8 +184,11 @@ export class BoosterService {
         }
 
         const transaction = await prisma.$transaction(async (tx) => {
+            // Only keep valid Prisma fields for the model
+            const { deletedDocIds, documents: docField, ...createData } = data;
+
             const result = await tx.users_Booster.create({
-                data,
+                data: createData,
             });
 
             if (documents && documents.length > 0) {
@@ -253,17 +256,21 @@ export class BoosterService {
             const existing = await tx.users_Booster.findUnique({
                 where: { id },
             });
+
+            // Remove non-model fields before passing to Prisma
+            const { deletedDocIds, documents: docField, ...updateData } = data;
+
             const result = await tx.users_Booster.update({
                 where: {
                     id: id,
                 },
-                data,
+                data: updateData,
             });
 
-            if (data.deletedDocIds?.length) {
+            if (deletedDocIds?.length) {
                 const docs_relateds = await tx.boosterDocs.findMany({
                     where: {
-                        id: { in: data.deletedDocIds },
+                        id: { in: deletedDocIds },
                         BoosterId: id,
                     },
                     include: {
@@ -310,7 +317,7 @@ export class BoosterService {
                     tx,
                 );
             }
-           
+
             if (logs) {
                 await this.logService.updateLog(
                     result.id,
@@ -332,7 +339,7 @@ export class BoosterService {
                     }
                 }
             });
-            return updatedBooster;   
+            return updatedBooster;
         });
 
         return transaction;
