@@ -351,6 +351,11 @@ export class StandardPolicyService {
           type: data.type,
           author_id: data.author_id,
           owner_id: data.owner_id || null,
+          document_number: data.document_number || null,
+          effective_date: data.effective_date ? new Date(data.effective_date) : null,
+          revision: data.revision !== undefined ? Number(data.revision) : null,
+          revision_date: data.revision_date ? new Date(data.revision_date) : null,
+          document_classification: data.document_classification || null,
         },
       });
 
@@ -564,6 +569,26 @@ export class StandardPolicyService {
             data.owner_id !== undefined
               ? data.owner_id
               : existStandard.owner_id,
+          document_number:
+            data.document_number !== undefined
+              ? data.document_number
+              : existStandard.document_number,
+          effective_date:
+            data.effective_date !== undefined
+              ? new Date(data.effective_date)
+              : existStandard.effective_date,
+          revision:
+            data.revision !== undefined
+              ? Number(data.revision)
+              : existStandard.revision,
+          revision_date:
+            data.revision_date !== undefined
+              ? new Date(data.revision_date)
+              : existStandard.revision_date,
+          document_classification:
+            data.document_classification !== undefined
+              ? data.document_classification
+              : existStandard.document_classification,
         },
       });
 

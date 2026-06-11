@@ -80,6 +80,23 @@ export class UsersController {
 
   @UseGuards(JwtAuthGuard)
   @HttpCode(200)
+  @Post('users-minim')
+  @Permission('users', 'r')
+  async userMinim(@Body() data?: any) {
+    try {
+      const users = await this.usersService.userMinim(data);
+      return {
+        statusCode: 200,
+        message: 'Users fetched successfully',
+        data: users,
+      };
+    } catch (error) {
+      handleError(error, 'Error getting users');
+    }
+  }
+
+  @UseGuards(JwtAuthGuard)
+  @HttpCode(200)
   @Post('all')
   // @Permission('users', 'r')
   async optionAll(@Body() data?: any) {

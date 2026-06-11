@@ -1,5 +1,5 @@
 import { Type } from 'class-transformer';
-import { IsNumber, IsOptional, IsString } from 'class-validator';
+import { IsDateString, IsNumber, IsOptional, IsString } from 'class-validator';
 
 export class CreateStandardDTO {
   @IsString()
@@ -33,4 +33,25 @@ export class CreateStandardDTO {
   @IsOptional()
   @IsString()
   link: string;
+
+  @IsOptional()
+  @IsString()
+  document_number?: string;
+
+  @IsOptional()
+  @IsDateString()
+  effective_date?: string;
+
+  @IsOptional()
+  @Type(() => Number)
+  @IsNumber({}, { message: 'revision must be a valid number' })
+  revision?: number;
+
+  @IsOptional()
+  @IsDateString()
+  revision_date?: string;
+
+  @IsOptional()
+  @IsString()
+  document_classification?: string;
 }

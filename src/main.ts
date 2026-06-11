@@ -29,7 +29,9 @@ async function bootstrap() {
       environment === 'dev'
         ? [
           'http://localhost:3000',
+          'http://localhost:3002',
           'http://127.0.0.1:3000',
+          'http://127.0.0.1:3002',
           'https://fixhub.peruri.co.id',
           'http://10.30.11.150:3003',
           'http://10.30.11.150:3005',

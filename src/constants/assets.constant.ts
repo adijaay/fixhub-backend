@@ -53,6 +53,7 @@ export const Table = {
   products: 'products',
   projectDetails: 'project_details',
   projectProduct: 'project_product',
+  crmsv2: 'crmsv2',
   client: 'clients',
   ndoc_generator: 'document_generated',
 };
