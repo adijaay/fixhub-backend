@@ -159,6 +159,10 @@ export class UsersService {
       where.deleted_at = { not: null };
     }
 
+    if (data.status) {
+      where.status = data.status;
+    }
+
     if (data.search) {
       where.OR = [
         { name: { contains: data.search.toLowerCase() } },
@@ -289,6 +293,10 @@ export class UsersService {
       where.deleted_at = { not: null };
     }
 
+    if (data.status) {
+      where.status = data.status;
+    }
+    
     if (data.search) {
       where.OR = [
         { name: { contains: data.search.toLowerCase() } },
