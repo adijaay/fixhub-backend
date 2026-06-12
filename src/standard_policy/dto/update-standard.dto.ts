@@ -1,5 +1,5 @@
 import { Transform, Type } from 'class-transformer';
-import { IsArray, IsNumber, IsOptional, IsString } from 'class-validator';
+import { IsArray, IsDateString, IsNumber, IsOptional, IsString } from 'class-validator';
 
 export class UpdateStandardDTO {
   @IsString()
@@ -52,4 +52,25 @@ export class UpdateStandardDTO {
   @IsArray()
   @IsNumber({}, { each: true })
   deletedDocIds?: number[];
+
+  @IsOptional()
+  @IsString()
+  document_number?: string;
+
+  @IsOptional()
+  @IsDateString()
+  effective_date?: string;
+
+  @IsOptional()
+  @Type(() => Number)
+  @IsNumber({}, { message: 'revision must be a valid number' })
+  revision?: number;
+
+  @IsOptional()
+  @IsDateString()
+  revision_date?: string;
+
+  @IsOptional()
+  @IsString()
+  document_classification?: string;
 }
