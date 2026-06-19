@@ -56,4 +56,5 @@ export const Table = {
   crmsv2: 'crmsv2',
   client: 'clients',
   ndoc_generator: 'document_generated',
+  tender: 'tenders',
 };

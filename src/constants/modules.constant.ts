@@ -83,5 +83,6 @@ export const ModuleConstantKey = {
   categories: 'categories',
   client: 'client',
   ndoc_generator: 'ndoc_generator',
-  crmsv2: 'crmsv2'
+  crmsv2: 'crmsv2',
+  tender: 'tender',
 };
