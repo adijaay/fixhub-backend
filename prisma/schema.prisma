@@ -538,11 +538,25 @@ model TenderUsers {
   created_at DateTime  @default(now())
   updated_at DateTime? @updatedAt
 
-  tender Tenders @relation(fields: [tenderId], references: [id], onDelete: Cascade)
-  user   User    @relation(fields: [userId], references: [id], onDelete: Cascade)
+  tender          Tenders           @relation(fields: [tenderId], references: [id], onDelete: Cascade)
+  user            User              @relation(fields: [userId], references: [id], onDelete: Cascade)
+  tenderUsersDocs TenderUsersDocs[]
 
   @@unique([tenderId, userId])
   @@map("tender_users")
+}
+
+model TenderUsersDocs {
+  id           Int      @id @default(autoincrement())
+  tenderUserId Int
+  documentId   Int
+  created_at   DateTime @default(now())
+
+  tenderUser TenderUsers @relation(fields: [tenderUserId], references: [id], onDelete: Cascade)
+  document   Documents   @relation(fields: [documentId], references: [id], onDelete: Cascade)
+
+  @@unique([tenderUserId, documentId])
+  @@map("tender_users_docs")
 }
 
 model TenderDetails {
@@ -761,6 +775,7 @@ model Documents {
   boosterDocs                BoosterDocs[]
   tenderDocs                 TenderDocs[]
   tenderDetailsDocs          TenderDetailsDocs[]
+  tenderUsersDocs            TenderUsersDocs[]
 
   @@map("documents")
 }

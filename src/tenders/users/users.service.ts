@@ -1,8 +1,9 @@
 import { Injectable, NotFoundException } from '@nestjs/common';
 import { PrismaService } from 'src/prisma';
-import { LogService } from 'src/utils';
+import { LogService, UploadService } from 'src/utils';
 import { TenderUsersDTO } from './dto/tenderusers.dto';
-import { ProjectUsersDTO } from 'src/projects/users/dto/projectusers.dto';
+import { Table } from 'src/constants';
+import { Prisma } from '@prisma/client';
 
 type DataPerson = {
     tenderId: number;
@@ -70,7 +71,7 @@ export class UsersService {
         };
     }
 
-    async create(data: TenderUsersDTO, logs?: any) {
+    async create(data: TenderUsersDTO, documents?: Express.Multer.File[], logs?: any) {
         const prisma = this.prisma;
 
         const tender = await prisma.tenders.findUnique({
@@ -97,6 +98,15 @@ export class UsersService {
             const result = await tx.tenderUsers.create({
                 data,
             });
+
+            // if (documents && documents.length > 0) {
+            //     await this.handleDocuments(
+            //         documents,
+            //         result.id,
+            //         logs?.userId,
+            //         tx
+            //     );
+            // }
 
             if (logs) {
                 await this.logService.createLog(
@@ -279,4 +289,57 @@ export class UsersService {
 
         return results;
     }
+
+    // private async handleDocuments(
+    //     documents: Express.Multer.File[],
+    //     tenderUser_id: number,
+    //     userId: number | undefined,
+    //     tx: Prisma.TransactionClient,
+    // ) {
+    //     for (const document of documents) {
+    //         try {
+    //             const fileUrl = this.uploadService.getFileUrl(document);
+    //             const fileName = document.originalname;
+
+    //             const asset = await tx.asset.create({
+    //                 data: {
+    //                     name: fileName,
+    //                     item_type: "tender_user_docs",
+    //                 },
+    //             });
+
+    //             const uploadedDocument = await tx.documents.create({
+    //                 data: {
+    //                     name: fileName,
+    //                     isPublic: true,
+    //                     filename: fileName,
+    //                     filepath: fileUrl,
+    //                     assetId: asset.id,
+    //                 },
+    //             });
+
+    //             const log = {
+    //                 item_type: Table.tender,
+    //                 userId: userId,
+    //             };
+
+    //             await this.logService.createLog(
+    //                 log.item_type,
+    //                 uploadedDocument,
+    //                 log.userId,
+    //                 tx,
+    //             );
+
+    //             await tx.tenderUsersDocs.create({
+    //                 data: {
+    //                     tenderUserId: tenderUser_id,
+    //                     documentId: uploadedDocument.id,
+    //                 },
+    //             });
+
+    //         } catch (err) {
+    //             throw err;
+    //         }
+    //     }
+    // }
 }
