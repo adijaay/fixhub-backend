@@ -565,6 +565,58 @@ export class UsersController {
   }
 
   @UseGuards(JwtAuthGuard)
+  @Put('/update-status')
+  @Permission('users', 'u')
+  async updateStatus(
+    @Query('id') id: number,
+    @Body('isActive') isActive: boolean,
+    @Request() req: any,
+  ) {
+    try {
+      if (!id) {
+        throw new BadRequestException('id is required');
+      }
+
+      if (isActive === undefined || isActive === null) {
+        throw new BadRequestException('isActive is required');
+      }
+
+      const userId = Number(id);
+      const user = await this.usersService.findOne(userId);
+
+      if (!user) {
+        throw new NotFoundException('User #' + id + ' not found');
+      }
+
+      const currentUserId = req.user.user_id;
+
+      const log = {
+        item_id: userId,
+        item_type: Table.user,
+        old_value: { isActive: user.isActive },
+        userId: currentUserId,
+      };
+
+      const result = await this.usersService.updateStatus(
+        userId,
+        isActive,
+        log,
+      );
+
+      // eslint-disable-next-line @typescript-eslint/no-unused-vars
+      const { password, ...rest } = result;
+
+      return {
+        statusCode: 200,
+        message: 'User status updated successfully',
+        data: rest,
+      };
+    } catch (error) {
+      handleError(error, 'Error updating user status');
+    }
+  }
+
+  @UseGuards(JwtAuthGuard)
   @Put('/change-password')
   async changePassword(@Body() body: ChangePasswordDto, @Request() req: any) {
     try {

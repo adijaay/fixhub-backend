@@ -1009,6 +1009,32 @@ export class UsersService {
     return transaction;
   }
 
+  async updateStatus(id: number, isActive: boolean, logs?: any) {
+    const prisma = this.prisma;
+
+    const transaction = await prisma.$transaction(async (tx) => {
+      const user = await tx.user.update({
+        where: { id: id },
+        data: { isActive: isActive },
+      });
+
+      const { password, ...rest } = user;
+
+      if (logs) {
+        await this.logService.createLog(
+          logs.item_type,
+          rest,
+          logs.userId,
+          tx,
+        );
+      }
+
+      return user;
+    });
+
+    return transaction;
+  }
+
   //xlsx
   async processUsersXlsx(filePath: string, logs?: any): Promise<ProcessResult> {
     try {
