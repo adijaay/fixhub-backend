@@ -24,6 +24,7 @@ import { TicketsModule } from './tickets/tickets.module';
 import { SettingsModule } from './settings/settings.module';
 import { StandardPolicyModule } from './standard_policy/standard_policy.module';
 import { SummaryModule } from './ai/summary.module';
+import { SopAssistantModule } from './sop-assistant/sop-assistant.module';
 import { SuppliersModule } from './suppliers/suppliers.module';
 import { ChangeModuleModule } from './changes2/change_module.module';
 import { ChangeRequestModule } from './change_request/change_request.module';
@@ -61,6 +62,7 @@ import { TendersModule } from './tenders/tenders.module';
     SettingsModule,
     StandardPolicyModule,
     SummaryModule,
+    SopAssistantModule,
     SuppliersModule,
     ChangeRequestModule,
     RoomsModule,

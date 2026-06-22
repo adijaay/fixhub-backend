@@ -11,5 +11,6 @@ import { PdfParserService } from './pdfparse.service';
     DashboardsService,
     PdfParserService,
   ],
+  exports: [SummaryService, PdfParserService],
 })
 export class SummaryModule {}

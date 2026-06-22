@@ -1,36 +1,43 @@
 import { HttpException, HttpStatus, Injectable } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
-import axios from 'axios';
+import { GoogleGenAI } from '@google/genai';
 
 @Injectable()
 export class SummaryService {
-  private readonly API_URL =
-    'https://generativelanguage.googleapis.com/v1beta/models/gemini-2.0-flash:generateContent';
-  private readonly API_KEY: string;
+  private readonly ai: GoogleGenAI;
+  private readonly model = 'gemini-3.5-flash';
 
   constructor(private readonly configService: ConfigService) {
-    this.API_KEY = this.configService.get<string>('API_KEY_GEMINI');
+    const apiKey = this.configService.get<string>('API_KEY_GEMINI');
+    this.ai = new GoogleGenAI({ apiKey });
   }
 
-  async generateSummary(text: string) {
+  async generateSummary(text: string, temperature = 0.3) {
     try {
-      const response = await axios.post(`${this.API_URL}?key=${this.API_KEY}`, {
-        contents: [{ parts: [{ text }] }],
+      const response = await this.ai.models.generateContent({
+        model: this.model,
+        contents: text,
+        config: {
+          temperature,
+        },
       });
 
-      const summary = response.data?.candidates?.[0]?.content?.parts?.[0]?.text;
-      let htmlString = summary;
+      const summary = response.text;
 
-      htmlString = htmlString.replace('``html\n', '').replace('`', '');
-      htmlString = htmlString.replace('```', '');
+      if (!summary) {
+        throw new Error('No content returned from Gemini');
+      }
 
-      htmlString = htmlString.replace(/\\n/g, '');
+      // Properly strip markdown code fences
+      let htmlString = summary.replace(/```html\n?/g, '').replace(/```\n?/g, '');
+      // Do NOT remove \n — it's needed for HTML formatting
+
       return {
         status: 'success',
         data: htmlString,
       };
     } catch (error) {
-      console.log(error);
+      console.error('Gemini API error:', error);
       throw new HttpException(
         'Gagal mendapatkan summary dari AI',
         HttpStatus.INTERNAL_SERVER_ERROR,
