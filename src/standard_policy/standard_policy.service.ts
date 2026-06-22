@@ -7,6 +7,7 @@ import { Prisma } from '@prisma/client';
 import * as fs from 'fs/promises';
 import * as path from 'path';
 import * as sanitizeHtml from 'sanitize-html';
+import { PdfParserService } from 'src/ai/pdfparse.service';
 import { Table, TableAsset } from 'src/constants';
 import { PrismaService } from 'src/prisma';
 import { logger, LogService, UploadService } from 'src/utils';
@@ -17,6 +18,7 @@ export class StandardPolicyService {
     private prisma: PrismaService,
     private logService: LogService,
     private uploadService: UploadService,
+    private pdfParserService: PdfParserService,
   ) { }
 
   async findAll(data?: any) {
@@ -239,6 +241,32 @@ export class StandardPolicyService {
             assetId: asset.id,
           },
         });
+
+        // Extract text from PDF files
+        const isPdf = fileName?.toLowerCase().endsWith('.pdf');
+        if (isPdf) {
+          try {
+            const fullFilePath = path.join(
+              process.cwd(),
+              'public',
+              'assets',
+              'documents',
+              fileUrl,
+            );
+            const extractedText = await this.pdfParserService.parsePdf(fullFilePath);
+            if (extractedText && extractedText !== 'File tidak ditemukan' && extractedText.trim().length > 0) {
+              await tx.document_Extraction.create({
+                data: {
+                  documentsId: uploadedDocument.id,
+                  extracted_text: extractedText,
+                },
+              });
+              logger.info(`Extracted ${extractedText.length} chars from PDF: ${fileName}`);
+            }
+          } catch (extractErr) {
+            logger.warn(`Failed to extract PDF "${fileName}": ${extractErr.message || extractErr}`);
+          }
+        }
 
         const log = {
           item_type: TableAsset.document,
@@ -693,5 +721,75 @@ export class StandardPolicyService {
     });
 
     return transaction;
+  }
+
+  async backfillExtractions() {
+    const result = {
+      total_pdf_found: 0,
+      total_extracted: 0,
+      total_skipped: 0,
+      total_failed: 0,
+      failed_documents: [] as Array<{ documentsId: number; filename: string; error: string }>,
+    };
+
+    // Cari semua Dokumen PDF dari Standard_Policy yang BELUM punya ekstraksi
+    const pdfDocs = await this.prisma.documents.findMany({
+      where: {
+        OR: [
+          { filename: { endsWith: '.pdf' } },
+          { filepath: { endsWith: '.pdf' } },
+        ],
+        Standar_Policy_DocsRelated: { some: {} }, // hanya yang dipakai standard_policy
+        extraction: null, // yang belum punya Document_Extraction
+      },
+      select: {
+        id: true,
+        filename: true,
+        filepath: true,
+      },
+    });
+
+    result.total_pdf_found = pdfDocs.length;
+
+    for (const doc of pdfDocs) {
+      const fullFilePath = path.join(
+        process.cwd(),
+        'public',
+        'assets',
+        'documents',
+        doc.filepath || '',
+      );
+
+      try {
+        const extractedText = await this.pdfParserService.parsePdf(fullFilePath);
+        if (
+          extractedText &&
+          extractedText !== 'File tidak ditemukan' &&
+          extractedText.trim().length > 0
+        ) {
+          await this.prisma.document_Extraction.create({
+            data: {
+              documentsId: doc.id,
+              extracted_text: extractedText,
+            },
+          });
+          result.total_extracted++;
+          logger.info(`Backfill: extracted ${extractedText.length} chars from ${doc.filename} (id=${doc.id})`);
+        } else {
+          result.total_skipped++;
+          logger.warn(`Backfill: skipped (empty/missing): ${doc.filename} (id=${doc.id})`);
+        }
+      } catch (err) {
+        result.total_failed++;
+        result.failed_documents.push({
+          documentsId: doc.id,
+          filename: doc.filename || '',
+          error: err?.message || String(err),
+        });
+        logger.error(`Backfill: failed ${doc.filename}: ${err?.message || err}`);
+      }
+    }
+
+    return result;
   }
 }

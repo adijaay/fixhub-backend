@@ -212,4 +212,21 @@ export class StandardPolicyController {
       handleError(error, 'Error updating Standard & Policy');
     }
   }
+
+  @HttpCode(200)
+  @UseGuards(JwtAuthGuard)
+  @Permission(ModuleConstantKey.standard_policy, 'c')
+  @Post('backfill-extractions')
+  async backfillExtractions() {
+    try {
+      const result = await this.standardPolicyService.backfillExtractions();
+      return {
+        statusCode: 200,
+        message: 'Backfill extractions completed',
+        data: result,
+      };
+    } catch (error) {
+      handleError(error, 'Error backfilling document extractions');
+    }
+  }
 }

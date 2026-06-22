@@ -777,8 +777,19 @@ model Documents {
   tenderDocs                 TenderDocs[]
   tenderDetailsDocs          TenderDetailsDocs[]
   tenderUsersDocs            TenderUsersDocs[]
+  extraction                 Document_Extraction?
 
   @@map("documents")
+}
+
+model Document_Extraction {
+  id              Int       @id @default(autoincrement())
+  documentsId     Int       @unique
+  extracted_text  String?   @db.LongText
+  extracted_at    DateTime  @default(now())
+  document        Documents @relation(fields: [documentsId], references: [id], onDelete: Cascade)
+
+  @@map("document_extractions")
 }
 
 model Documents_AssociatedItem {
