@@ -31,4 +31,8 @@ export class UpdateTenderUsersDTO {
     @IsString()
     // @IsIn(allowedRoles, { message: 'role must be one of the predefined roles' })
     role?: string;
+
+    @IsOptional()
+    @IsString()
+    cvLink?: string;
 }

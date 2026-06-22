@@ -175,6 +175,7 @@ export class TendersService {
                             },
                         },
                         role: true,
+                        cvLink: true,
                     }
                 },
             },

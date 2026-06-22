@@ -284,6 +284,7 @@ export class UsersService {
                     create: entry,
                     update: {
                         role: entry.role,
+                        cvLink: entry.cvLink,
                         updated_at: new Date()
                     }
                 });
