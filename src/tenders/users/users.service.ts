@@ -2,6 +2,7 @@ import { Injectable, NotFoundException } from '@nestjs/common';
 import { PrismaService } from 'src/prisma';
 import { LogService, UploadService } from 'src/utils';
 import { TenderUsersDTO } from './dto/tenderusers.dto';
+import { UpdateTenderUsersDTO } from './dto/updatetenderusers.dto';
 import { Table } from 'src/constants';
 import { Prisma } from '@prisma/client';
 
@@ -59,7 +60,15 @@ export class UsersService {
             orderBy: {
                 [sortBy]: order,
             },
-            include: Object.keys(include).length > 0 ? include : undefined,
+            include: {
+                ...(Object.keys(include).length > 0 ? include : {}),
+                user: {
+                    select: {
+                        id: true,
+                        name: true,
+                    },
+                },
+            },
         });
 
         return {
@@ -157,7 +166,7 @@ export class UsersService {
         return result;
     }
 
-    async update(id: number, data: TenderUsersDTO, logs?: any) {
+    async update(id: number, data: UpdateTenderUsersDTO, logs?: any) {
         const prisma = this.prisma;
         const exist = await prisma.tenderUsers.findUnique({
             where: {
@@ -265,7 +274,7 @@ export class UsersService {
                 }
 
                 // UPSERT: Create new atau update existing
-                const result = await tx.tenderUsers.upsert({
+                await tx.tenderUsers.upsert({
                     where: {
                         tenderId_userId: {
                             tenderId: entry.tenderId,
@@ -277,6 +286,24 @@ export class UsersService {
                         role: entry.role,
                         updated_at: new Date()
                     }
+                });
+
+                // Re-fetch with user relation included
+                const result = await tx.tenderUsers.findUnique({
+                    where: {
+                        tenderId_userId: {
+                            tenderId: entry.tenderId,
+                            userId: entry.userId
+                        }
+                    },
+                    include: {
+                        user: {
+                            select: {
+                                id: true,
+                                name: true,
+                            },
+                        },
+                    },
                 });
 
                 if (logs) {

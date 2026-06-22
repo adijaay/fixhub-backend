@@ -17,20 +17,18 @@ import { IsIn, IsNumber, IsOptional, IsString } from "class-validator"
 // ];
 
 export class UpdateTenderUsersDTO {
+    @IsOptional()
     @Transform(({ value }) => (value !== undefined ? parseFloat(value) : value))
     @IsNumber({}, { message: 'userId must be a valid number' })
-    userId: number
+    userId?: number
 
+    @IsOptional()
     @Transform(({ value }) => (value !== undefined ? parseFloat(value) : value))
     @IsNumber({}, { message: 'tenderId must be a valid number' })
-    tenderId: number
+    tenderId?: number
 
-    // @IsOptional()
-    // @Transform(({ value }) => (value !== undefined ? parseFloat(value) : value))
-    // @IsNumber({}, { message: 'roleProjectId must be a valid number' })
-    // roleProjectId: number
-
+    @IsOptional()
     @IsString()
     // @IsIn(allowedRoles, { message: 'role must be one of the predefined roles' })
-    role: string;
+    role?: string;
 }
