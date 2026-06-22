@@ -32,6 +32,7 @@ import { WhatsappModule } from './whatsapp/whatsapp.module';
 import { UserAvailabilityModule } from './user-availability/user-availability.module';
 import { NoDocumentGeneratorModule } from './no_document_generator/no_document_generator.module';
 import { Crmsv2Module } from './crmsv2/crmsv2.module';
+import { TendersModule } from './tenders/tenders.module';
 
 @Module({
   imports: [
@@ -67,6 +68,7 @@ import { Crmsv2Module } from './crmsv2/crmsv2.module';
     UserAvailabilityModule,
     NoDocumentGeneratorModule,
     Crmsv2Module,
+    TendersModule,
     // ServeStaticModule.forRoot({
     //   rootPath: join(__dirname, '..', '..', 'public'),
     //   serveRoot: '/files/',

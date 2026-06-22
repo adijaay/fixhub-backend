@@ -127,41 +127,33 @@ export class LocationService {
   }
 
   async create(data: CreateLocationDto, logs?: any) {
-    try {
-      const prisma = this.prisma;
-      const exist = await prisma.mD_Locations.findFirst({
-        where: {
-          name: data.name,
-        },
-      });
+    const prisma = this.prisma;
+    const exist = await prisma.mD_Locations.findFirst({
+      where: {
+        name: data.name,
+      },
+    });
 
-      if (exist) {
-        throw new BadRequestException('Name already exists');
-      }
-      const transaction = await prisma.$transaction(async (tx) => {
-        const result = await tx.mD_Locations.create({
-          data,
-        });
-
-        if (logs) {
-          await this.logService.createLog(
-            logs.item_type,
-            result,
-            logs.userId,
-            tx,
-          );
-        }
-
-        return result;
-      });
-
-      return transaction;
-    } catch (error) {
-      return {
-        statusCode: 500,
-        message: 'Error while creating',
-        error: error.message,
-      };
+    if (exist) {
+      throw new BadRequestException('Name already exists');
     }
+    const transaction = await prisma.$transaction(async (tx) => {
+      const result = await tx.mD_Locations.create({
+        data,
+      });
+
+      if (logs) {
+        await this.logService.createLog(
+          logs.item_type,
+          result,
+          logs.userId,
+          tx,
+        );
+      }
+
+      return result;
+    });
+
+    return transaction;
   }
 }

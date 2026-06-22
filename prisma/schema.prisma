@@ -78,33 +78,34 @@ model User {
   contractFrom    DateTime? @map("contract_from")
   contractTo      DateTime? @map("contract_to")
 
-  department         MD_Owner?            @relation(fields: [department_id], references: [id])
-  Approval           Approval[]
-  Logs               Logs[]
-  assigneeRelation   Tickets[]            @relation("assigneeRelation")
-  createdByRelation  Tickets[]            @relation("createdByRelation")
-  TicketComment      TicketComment[]
-  TicketHistory      TicketHistory[]
-  KnowledgeBase      KnowledgeBase[]
-  Role               Role?                @relation(fields: [role], references: [id])
-  PermissionsPerUser PermissionsPerUser[]
-  Standard_Policy    Standard_Policy[]
-  JWTToken           JWTToken[]
-  PasswordReset      PasswordReset[]
-  Change_Request     Change_Request[]
-  RoomBooking        RoomBooking[]
-  User_Skills        User_Skills[]
-  Position           Position?            @relation(fields: [positionId], references: [id])
-  User_Detail        Users_Detail[]
-  ProjectUser        ProjectUser[]
-  LoginAttempts      LoginAttempts[]
-  usersBoosters      Users_Booster[]
-  CRMSv2CreatedBy    CRMSv2_ChangeRequest[] @relation("CRMSv2CreatedBy")
-  CRMSv2AssignedTo   CRMSv2_ChangeRequest[] @relation("CRMSv2AssignedTo")
-  CRMSv2Approvals    CRMSv2_Approval[]
-  CRMSv2Comments     CRMSv2_Comment[]
-  CRMSv2Histories    CRMSv2_History[]
+  department          MD_Owner?              @relation(fields: [department_id], references: [id])
+  Approval            Approval[]
+  Logs                Logs[]
+  assigneeRelation    Tickets[]              @relation("assigneeRelation")
+  createdByRelation   Tickets[]              @relation("createdByRelation")
+  TicketComment       TicketComment[]
+  TicketHistory       TicketHistory[]
+  KnowledgeBase       KnowledgeBase[]
+  Role                Role?                  @relation(fields: [role], references: [id])
+  PermissionsPerUser  PermissionsPerUser[]
+  Standard_Policy     Standard_Policy[]
+  JWTToken            JWTToken[]
+  PasswordReset       PasswordReset[]
+  Change_Request      Change_Request[]
+  RoomBooking         RoomBooking[]
+  User_Skills         User_Skills[]
+  Position            Position?              @relation(fields: [positionId], references: [id])
+  User_Detail         Users_Detail[]
+  ProjectUser         ProjectUser[]
+  LoginAttempts       LoginAttempts[]
+  usersBoosters       Users_Booster[]
+  CRMSv2CreatedBy     CRMSv2_ChangeRequest[] @relation("CRMSv2CreatedBy")
+  CRMSv2AssignedTo    CRMSv2_ChangeRequest[] @relation("CRMSv2AssignedTo")
+  CRMSv2Approvals     CRMSv2_Approval[]
+  CRMSv2Comments      CRMSv2_Comment[]
+  CRMSv2Histories     CRMSv2_History[]
   CRMSv2Notifications CRMSv2_Notification[]
+  tenderUsers         TenderUsers[]
 
   @@map("users")
 }
@@ -460,8 +461,132 @@ model Products {
   created_at     DateTime         @default(now())
   updated_at     DateTime?        @updatedAt
   ProjectProduct ProjectProduct[]
+  tenderProducts TenderProduct[]
 
   @@map("products")
+}
+
+model Tenders {
+  id         Int       @id @default(autoincrement())
+  name       String
+  desc       String?   @db.Text
+  start_date DateTime?
+  end_date   DateTime?
+  value      Float?
+  status     String?
+  created_at DateTime  @default(now())
+  updated_at DateTime? @updatedAt
+
+  tenderUsers       TenderUsers[]
+  tenderHistories   TenderHistory[]
+  tenderDocs        TenderDocs[]
+  tenderProducts    TenderProduct[]
+  tenderDetails     TenderDetails[]
+  tenderDetailsDocs TenderDetailsDocs[]
+
+  @@map("tenders")
+}
+
+model TenderProduct {
+  id         Int       @id @default(autoincrement())
+  tenderId   Int
+  productId  Int
+  desc       String?
+  status     String?
+  created_at DateTime  @default(now())
+  updated_at DateTime? @updatedAt
+
+  tender  Tenders  @relation(fields: [tenderId], references: [id], onDelete: Cascade)
+  product Products @relation(fields: [productId], references: [id], onDelete: Cascade)
+
+  @@unique([tenderId, productId])
+  @@map("tender_products")
+}
+
+model TenderDocs {
+  id         Int      @id @default(autoincrement())
+  tenderId   Int
+  documentId Int
+  created_at DateTime @default(now())
+
+  tender   Tenders   @relation(fields: [tenderId], references: [id], onDelete: Cascade)
+  document Documents @relation(fields: [documentId], references: [id], onDelete: Cascade)
+
+  @@unique([tenderId, documentId])
+  @@map("tender_docs")
+}
+
+model TenderHistory {
+  id         Int       @id @default(autoincrement())
+  tenderId   Int
+  value      Json?
+  phase      String?
+  status     String?
+  created_at DateTime  @default(now())
+  updated_at DateTime? @updatedAt
+
+  tender Tenders @relation(fields: [tenderId], references: [id], onDelete: Cascade)
+
+  @@map("tender_history")
+}
+
+model TenderUsers {
+  id         Int       @id @default(autoincrement())
+  tenderId   Int
+  userId     Int
+  role       String?
+  cvLink     String?
+  created_at DateTime  @default(now())
+  updated_at DateTime? @updatedAt
+
+  tender          Tenders           @relation(fields: [tenderId], references: [id], onDelete: Cascade)
+  user            User              @relation(fields: [userId], references: [id], onDelete: Cascade)
+  tenderUsersDocs TenderUsersDocs[]
+
+  @@unique([tenderId, userId])
+  @@map("tender_users")
+}
+
+model TenderUsersDocs {
+  id           Int      @id @default(autoincrement())
+  tenderUserId Int
+  documentId   Int
+  created_at   DateTime @default(now())
+
+  tenderUser TenderUsers @relation(fields: [tenderUserId], references: [id], onDelete: Cascade)
+  document   Documents   @relation(fields: [documentId], references: [id], onDelete: Cascade)
+
+  @@unique([tenderUserId, documentId])
+  @@map("tender_users_docs")
+}
+
+model TenderDetails {
+  id         Int       @id @default(autoincrement())
+  tenderId   Int
+  phase      String?
+  key        String
+  value      String    @db.Text
+  created_at DateTime  @default(now())
+  updated_at DateTime? @updatedAt
+
+  tender Tenders @relation(fields: [tenderId], references: [id], onDelete: Cascade)
+
+  @@unique([tenderId, key])
+  @@map("tender_details")
+}
+
+model TenderDetailsDocs {
+  id         Int      @id @default(autoincrement())
+  tenderId   Int
+  documentId Int
+  phase      String?
+  created_at DateTime @default(now())
+
+  tender   Tenders   @relation(fields: [tenderId], references: [id], onDelete: Cascade)
+  document Documents @relation(fields: [documentId], references: [id], onDelete: Cascade)
+
+  @@unique([tenderId, documentId, phase])
+  @@map("tender_details_docs")
 }
 
 model RoleProject {
@@ -649,6 +774,9 @@ model Documents {
   ProjectDetailsDocs         ProjectDetailsDocs[]
   documentDocsRelateds       Document_DocsRelated[]
   boosterDocs                BoosterDocs[]
+  tenderDocs                 TenderDocs[]
+  tenderDetailsDocs          TenderDetailsDocs[]
+  tenderUsersDocs            TenderUsersDocs[]
 
   @@map("documents")
 }
@@ -1338,38 +1466,38 @@ enum CRMSv2ApprovalStatus {
 }
 
 model CRMSv2_ChangeRequest {
-  id               String                @id @default(uuid()) @db.Char(36)
-  requestNumber    String                @unique @map("request_number")
-  title            String
-  description      String?               @db.Text
-  type             CRMSv2RequestType     @default(STANDARD)
-  priority         CRMSv2Priority        @default(MEDIUM)
-  status           CRMSv2Status          @default(DRAFT)
-  environment      CRMSv2Environment     @default(DEVELOPMENT)
-  riskLevel        String?               @map("risk_level")
-  impactAnalysis   Json?                 @map("impact_analysis")
-  rollbackPlan     String?               @db.Text @map("rollback_plan")
-  startDatetime    DateTime?             @map("start_datetime")
-  endDatetime      DateTime?             @map("end_datetime")
-  deadline         DateTime?
-  justification    String?               @db.Text
-  source           String?               @default("manual")
-  createdById      Int                   @map("created_by_id")
-  assignedToId     Int?                  @map("assigned_to_id")
-  categoryId       Int?                  @map("category_id")
-  createdAt        DateTime              @default(now()) @map("created_at")
-  updatedAt        DateTime?             @updatedAt @map("updated_at")
-  deletedAt        DateTime?             @map("deleted_at")
+  id             String            @id @default(uuid()) @db.Char(36)
+  requestNumber  String            @unique @map("request_number")
+  title          String
+  description    String?           @db.Text
+  type           CRMSv2RequestType @default(STANDARD)
+  priority       CRMSv2Priority    @default(MEDIUM)
+  status         CRMSv2Status      @default(DRAFT)
+  environment    CRMSv2Environment @default(DEVELOPMENT)
+  riskLevel      String?           @map("risk_level")
+  impactAnalysis Json?             @map("impact_analysis")
+  rollbackPlan   String?           @map("rollback_plan") @db.Text
+  startDatetime  DateTime?         @map("start_datetime")
+  endDatetime    DateTime?         @map("end_datetime")
+  deadline       DateTime?
+  justification  String?           @db.Text
+  source         String?           @default("manual")
+  createdById    Int               @map("created_by_id")
+  assignedToId   Int?              @map("assigned_to_id")
+  categoryId     Int?              @map("category_id")
+  createdAt      DateTime          @default(now()) @map("created_at")
+  updatedAt      DateTime?         @updatedAt @map("updated_at")
+  deletedAt      DateTime?         @map("deleted_at")
 
-  createdBy        User                  @relation("CRMSv2CreatedBy", fields: [createdById], references: [id])
-  assignedTo       User?                 @relation("CRMSv2AssignedTo", fields: [assignedToId], references: [id])
-  category         CRMSv2_Category?      @relation(fields: [categoryId], references: [id])
-  subTasks         CRMSv2_SubTask[]
-  approvals        CRMSv2_Approval[]
-  documents        CRMSv2_Document[]
-  comments         CRMSv2_Comment[]
-  histories        CRMSv2_History[]
-  notifications    CRMSv2_Notification[]
+  createdBy     User                  @relation("CRMSv2CreatedBy", fields: [createdById], references: [id])
+  assignedTo    User?                 @relation("CRMSv2AssignedTo", fields: [assignedToId], references: [id])
+  category      CRMSv2_Category?      @relation(fields: [categoryId], references: [id])
+  subTasks      CRMSv2_SubTask[]
+  approvals     CRMSv2_Approval[]
+  documents     CRMSv2_Document[]
+  comments      CRMSv2_Comment[]
+  histories     CRMSv2_History[]
+  notifications CRMSv2_Notification[]
 
   @@index([status])
   @@index([createdById])
@@ -1380,34 +1508,34 @@ model CRMSv2_ChangeRequest {
 }
 
 model CRMSv2_SubTask {
-  id              Int                   @id @default(autoincrement())
-  changeRequestId String                @map("change_request_id")
+  id              Int       @id @default(autoincrement())
+  changeRequestId String    @map("change_request_id")
   text            String
-  completed       Boolean               @default(false)
-  sortOrder       Int?                  @default(0) @map("sort_order")
-  createdAt       DateTime              @default(now()) @map("created_at")
-  updatedAt       DateTime?             @updatedAt @map("updated_at")
+  completed       Boolean   @default(false)
+  sortOrder       Int?      @default(0) @map("sort_order")
+  createdAt       DateTime  @default(now()) @map("created_at")
+  updatedAt       DateTime? @updatedAt @map("updated_at")
 
-  changeRequest   CRMSv2_ChangeRequest  @relation(fields: [changeRequestId], references: [id], onDelete: Cascade)
+  changeRequest CRMSv2_ChangeRequest @relation(fields: [changeRequestId], references: [id], onDelete: Cascade)
 
   @@index([changeRequestId])
   @@map("crmsv2_sub_tasks")
 }
 
 model CRMSv2_Approval {
-  id              Int                   @id @default(autoincrement())
-  changeRequestId String                @map("change_request_id")
-  approverId      Int?                  @map("approver_id")
-  roleName        String?               @map("role_name")
-  status          CRMSv2ApprovalStatus  @default(PENDING)
-  comment         String?               @db.Text
-  approvalOrder   Int                   @default(1) @map("approval_order")
-  approvedAt      DateTime?             @map("approved_at")
-  createdAt       DateTime              @default(now()) @map("created_at")
-  updatedAt       DateTime?             @updatedAt @map("updated_at")
+  id              Int                  @id @default(autoincrement())
+  changeRequestId String               @map("change_request_id")
+  approverId      Int?                 @map("approver_id")
+  roleName        String?              @map("role_name")
+  status          CRMSv2ApprovalStatus @default(PENDING)
+  comment         String?              @db.Text
+  approvalOrder   Int                  @default(1) @map("approval_order")
+  approvedAt      DateTime?            @map("approved_at")
+  createdAt       DateTime             @default(now()) @map("created_at")
+  updatedAt       DateTime?            @updatedAt @map("updated_at")
 
-  changeRequest   CRMSv2_ChangeRequest  @relation(fields: [changeRequestId], references: [id], onDelete: Cascade)
-  approver        User?                 @relation(fields: [approverId], references: [id])
+  changeRequest CRMSv2_ChangeRequest @relation(fields: [changeRequestId], references: [id], onDelete: Cascade)
+  approver      User?                @relation(fields: [approverId], references: [id])
 
   @@index([changeRequestId])
   @@index([approverId])
@@ -1415,14 +1543,14 @@ model CRMSv2_Approval {
 }
 
 model CRMSv2_Document {
-  id              Int                   @id @default(autoincrement())
-  changeRequestId String                @map("change_request_id")
+  id              Int      @id @default(autoincrement())
+  changeRequestId String   @map("change_request_id")
   documentId      Int
-  documentType    String?               @map("document_type")
-  createdAt       DateTime              @default(now()) @map("created_at")
+  documentType    String?  @map("document_type")
+  createdAt       DateTime @default(now()) @map("created_at")
 
-  changeRequest   CRMSv2_ChangeRequest  @relation(fields: [changeRequestId], references: [id], onDelete: Cascade)
-  document        Documents             @relation(fields: [documentId], references: [id], onDelete: Cascade)
+  changeRequest CRMSv2_ChangeRequest @relation(fields: [changeRequestId], references: [id], onDelete: Cascade)
+  document      Documents            @relation(fields: [documentId], references: [id], onDelete: Cascade)
 
   @@unique([changeRequestId, documentId])
   @@index([changeRequestId])
@@ -1430,33 +1558,33 @@ model CRMSv2_Document {
 }
 
 model CRMSv2_Comment {
-  id              Int                   @id @default(autoincrement())
-  changeRequestId String                @map("change_request_id")
+  id              Int       @id @default(autoincrement())
+  changeRequestId String    @map("change_request_id")
   userId          Int
-  content         String                @db.Text
-  createdAt       DateTime              @default(now()) @map("created_at")
-  updatedAt       DateTime?             @updatedAt @map("updated_at")
+  content         String    @db.Text
+  createdAt       DateTime  @default(now()) @map("created_at")
+  updatedAt       DateTime? @updatedAt @map("updated_at")
 
-  changeRequest   CRMSv2_ChangeRequest  @relation(fields: [changeRequestId], references: [id], onDelete: Cascade)
-  user            User                  @relation(fields: [userId], references: [id])
+  changeRequest CRMSv2_ChangeRequest @relation(fields: [changeRequestId], references: [id], onDelete: Cascade)
+  user          User                 @relation(fields: [userId], references: [id])
 
   @@index([changeRequestId])
   @@map("crmsv2_comments")
 }
 
 model CRMSv2_History {
-  id              Int                   @id @default(autoincrement())
-  changeRequestId String                @map("change_request_id")
+  id              Int           @id @default(autoincrement())
+  changeRequestId String        @map("change_request_id")
   userId          Int?
-  fromStatus      CRMSv2Status?         @map("from_status")
-  toStatus        CRMSv2Status?         @map("to_status")
+  fromStatus      CRMSv2Status? @map("from_status")
+  toStatus        CRMSv2Status? @map("to_status")
   action          String
-  description     String?               @db.Text
+  description     String?       @db.Text
   metadata        Json?
-  createdAt       DateTime              @default(now()) @map("created_at")
+  createdAt       DateTime      @default(now()) @map("created_at")
 
-  changeRequest   CRMSv2_ChangeRequest  @relation(fields: [changeRequestId], references: [id], onDelete: Cascade)
-  user            User?                 @relation(fields: [userId], references: [id])
+  changeRequest CRMSv2_ChangeRequest @relation(fields: [changeRequestId], references: [id], onDelete: Cascade)
+  user          User?                @relation(fields: [userId], references: [id])
 
   @@index([changeRequestId])
   @@index([createdAt])
@@ -1464,33 +1592,33 @@ model CRMSv2_History {
 }
 
 model CRMSv2_Category {
-  id              Int                   @id @default(autoincrement())
-  name            String                @unique
-  description     String?               @db.Text
-  color           String?               @default("#3B82F6")
-  isActive        Boolean               @default(true) @map("is_active")
-  createdAt       DateTime              @default(now()) @map("created_at")
-  updatedAt       DateTime?             @updatedAt @map("updated_at")
+  id          Int       @id @default(autoincrement())
+  name        String    @unique
+  description String?   @db.Text
+  color       String?   @default("#3B82F6")
+  isActive    Boolean   @default(true) @map("is_active")
+  createdAt   DateTime  @default(now()) @map("created_at")
+  updatedAt   DateTime? @updatedAt @map("updated_at")
 
-  changeRequests  CRMSv2_ChangeRequest[]
+  changeRequests CRMSv2_ChangeRequest[]
 
   @@map("crmsv2_categories")
 }
 
 model CRMSv2_Notification {
-  id              Int                   @id @default(autoincrement())
-  changeRequestId String                @map("change_request_id")
+  id              Int       @id @default(autoincrement())
+  changeRequestId String    @map("change_request_id")
   userId          Int
   type            String
-  channel         String                @default("email")
+  channel         String    @default("email")
   title           String
-  body            String?               @db.Text
-  isRead          Boolean               @default(false) @map("is_read")
-  sentAt          DateTime?             @default(now()) @map("sent_at")
-  readAt          DateTime?             @map("read_at")
+  body            String?   @db.Text
+  isRead          Boolean   @default(false) @map("is_read")
+  sentAt          DateTime? @default(now()) @map("sent_at")
+  readAt          DateTime? @map("read_at")
 
-  changeRequest   CRMSv2_ChangeRequest  @relation(fields: [changeRequestId], references: [id], onDelete: Cascade)
-  user            User                  @relation(fields: [userId], references: [id])
+  changeRequest CRMSv2_ChangeRequest @relation(fields: [changeRequestId], references: [id], onDelete: Cascade)
+  user          User                 @relation(fields: [userId], references: [id])
 
   @@index([changeRequestId])
   @@index([userId, isRead])

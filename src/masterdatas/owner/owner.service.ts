@@ -1,6 +1,6 @@
 import { BadRequestException, Injectable } from '@nestjs/common';
 import { PrismaService } from 'src/prisma';
-import { LogService } from 'src/utils';
+import { handleError, LogService } from 'src/utils';
 
 @Injectable()
 export class OwnerService {
@@ -53,47 +53,39 @@ export class OwnerService {
   }
 
   async create(data: any, logs?: any) {
-    try {
-      const prisma = this.prisma;
+    const prisma = this.prisma;
 
-      const exist = await prisma.mD_Owner.findFirst({
-        where: {
-          OR: [
-            { name: data.name },
-            { unit_code: data.unit_code }
-          ],
-        },
+    const exist = await prisma.mD_Owner.findFirst({
+      where: {
+        OR: [
+          { name: data.name },
+          { unit_code: data.unit_code }
+        ],
+      },
+    });
+
+    if (exist) {
+      throw new BadRequestException('Owner name or unit code already exists');
+    }
+
+    const transaction = await prisma.$transaction(async (tx) => {
+      const result = await tx.mD_Owner.create({
+        data,
       });
 
-      if (exist) {
-        throw new BadRequestException('Owner name or unit code already exists');
+      if (logs) {
+        await this.logService.createLog(
+          logs.item_type,
+          result,
+          logs.userId,
+          tx,
+        );
       }
 
-      const transaction = await prisma.$transaction(async (tx) => {
-        const result = await tx.mD_Owner.create({
-          data,
-        });
+      return result;
+    });
 
-        if (logs) {
-          await this.logService.createLog(
-            logs.item_type,
-            result,
-            logs.userId,
-            tx,
-          );
-        }
-
-        return result;
-      });
-
-      return transaction;
-    } catch (error) {
-      return {
-        statusCode: 500,
-        message: 'Error while creating owner',
-        error: error.message,
-      };
-    }
+    return transaction;
   }
 
   async findOne(id: number) {
