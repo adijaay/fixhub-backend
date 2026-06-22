@@ -43,44 +43,36 @@ export class SkillsService {
     }
 
     async create(data: any, logs?: any) {
-        try {
-            const prisma = this.prisma;
+        const prisma = this.prisma;
 
-            const exist = await prisma.skills.findFirst({
-                where: {
-                    name: data.name,
-                },
+        const exist = await prisma.skills.findFirst({
+            where: {
+                name: data.name,
+            },
+        });
+
+        if (exist) {
+            throw new BadRequestException('Skills already exists');
+        }
+
+        const transaction = await prisma.$transaction(async (tx) => {
+            const result = await tx.skills.create({
+                data,
             });
 
-            if (exist) {
-                throw new BadRequestException('Skills already exists');
+            if (logs) {
+                await this.logService.createLog(
+                    logs.item_type,
+                    result,
+                    logs.userId,
+                    tx,
+                );
             }
 
-            const transaction = await prisma.$transaction(async (tx) => {
-                const result = await tx.skills.create({
-                    data,
-                });
+            return result;
+        });
 
-                if (logs) {
-                    await this.logService.createLog(
-                        logs.item_type,
-                        result,
-                        logs.userId,
-                        tx,
-                    );
-                }
-
-                return result;
-            });
-
-            return transaction;
-        } catch (error) {
-            return {
-                statusCode: 500,
-                message: 'Error while creating skills',
-                error: error.message,
-            };
-        }
+        return transaction;
     }
 
     async findOne(id: number) {

@@ -14,47 +14,39 @@ export class ItemTypesService {
   }
 
   async create(data: any, logs?: any) {
-    try {
-      const prisma = this.prisma;
+    const prisma = this.prisma;
 
-      const exist = await prisma.mD_Type.findFirst({
-        where: {
-          name: data.name,
-          item_type: data.item_type,
-        },
+    const exist = await prisma.mD_Type.findFirst({
+      where: {
+        name: data.name,
+        item_type: data.item_type,
+      },
+    });
+
+    if (exist) {
+      throw new BadRequestException(
+        'Item Type with this name already exists',
+      );
+    }
+
+    const transaction = await prisma.$transaction(async (tx) => {
+      const result = await tx.mD_Type.create({
+        data,
       });
 
-      if (exist) {
-        throw new BadRequestException(
-          'Item Type with this name already exists',
+      if (logs) {
+        await this.logService.createLog(
+          logs.item_type,
+          result,
+          logs.userId,
+          tx,
         );
       }
 
-      const transaction = await prisma.$transaction(async (tx) => {
-        const result = await tx.mD_Type.create({
-          data,
-        });
+      return result;
+    });
 
-        if (logs) {
-          await this.logService.createLog(
-            logs.item_type,
-            result,
-            logs.userId,
-            tx,
-          );
-        }
-
-        return result;
-      });
-
-      return transaction;
-    } catch (error) {
-      return {
-        statusCode: 500,
-        message: 'Error while creating',
-        error: error.message,
-      };
-    }
+    return transaction;
   }
 
   async findOne(id: number) {
