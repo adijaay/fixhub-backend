@@ -18,7 +18,7 @@ export class SopAssistantController {
 
   @HttpCode(200)
   @UseGuards(JwtAuthGuard)
-  // @Permission(ModuleConstantKey.sop_assistant, 'r')
+  @Permission(ModuleConstantKey.sop_assistant, 'r')
   @Post('search')
   async search(@Body() query: SearchQueryDTO) {
     try {
