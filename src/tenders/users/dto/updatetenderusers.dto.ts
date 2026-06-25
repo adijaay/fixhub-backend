@@ -35,4 +35,12 @@ export class UpdateTenderUsersDTO {
     @IsOptional()
     @IsString()
     cvLink?: string;
+
+    @IsOptional()
+    @IsString()
+    linkIjazah?: string;
+
+    @IsOptional()
+    @IsString()
+    linkSertifikat?: string;
 }

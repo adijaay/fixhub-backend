@@ -285,6 +285,8 @@ export class UsersService {
                     update: {
                         role: entry.role,
                         cvLink: entry.cvLink,
+                        linkIjazah: entry.linkIjazah,
+                        linkSertifikat: entry.linkSertifikat,
                         updated_at: new Date()
                     }
                 });

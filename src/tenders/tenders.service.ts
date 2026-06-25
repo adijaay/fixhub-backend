@@ -176,6 +176,8 @@ export class TendersService {
                         },
                         role: true,
                         cvLink: true,
+                        linkIjazah: true,
+                        linkSertifikat: true,
                     }
                 },
             },
