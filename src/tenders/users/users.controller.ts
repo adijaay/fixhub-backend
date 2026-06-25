@@ -5,14 +5,22 @@ import {
   Delete,
   Get,
   HttpCode,
+  MaxFileSizeValidator,
   NotFoundException,
   Param,
+  ParseFilePipe,
   Post,
   Put,
   Query,
   Request,
+  Res,
+  UploadedFile,
   UseGuards,
+  UseInterceptors,
 } from '@nestjs/common';
+import { FileInterceptor } from '@nestjs/platform-express';
+import { Response } from 'express';
+import { diskStorage } from 'multer';
 import { UsersService } from './users.service';
 import { JwtAuthGuard } from 'src/auth/jwt-auth.guard';
 import { Permission } from 'src/utils/permissions';
@@ -218,6 +226,88 @@ export class UsersController {
       };
     } catch (error) {
       return handleError(error, 'Error deleting tender user');
+    }
+  }
+
+  @UseGuards(JwtAuthGuard)
+  @Post('import')
+  @Permission(ModuleConstantKey.tender, 'x')
+  @UseInterceptors(
+    FileInterceptor('file', {
+      storage: diskStorage({
+        destination: './uploads/xlsx',
+        filename: (req, file, callback) => {
+          const uniqueSuffix = Date.now() + '-' + Math.round(Math.random() * 1e9);
+          callback(null, `tender-users-${uniqueSuffix}.xlsx`);
+        },
+      }),
+      fileFilter: (req, file, callback) => {
+        const allowedMimeTypes = [
+          'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+          'application/vnd.ms-excel'
+        ];
+
+        if (!allowedMimeTypes.includes(file.mimetype)) {
+          return callback(new BadRequestException('Only XLSX files are allowed'), false);
+        }
+        callback(null, true);
+      },
+    }),
+  )
+  async importTenderUsers(
+    @UploadedFile(
+      new ParseFilePipe({
+        validators: [
+          new MaxFileSizeValidator({ maxSize: 10 * 1024 * 1024 }), // 10MB
+        ],
+      }),
+    )
+    file: Express.Multer.File,
+    @Request() req,
+  ) {
+    if (!file) {
+      throw new BadRequestException('Please upload an XLSX file');
+    }
+    const currentUserId = req.user.user_id;
+
+    const log = {
+      userId: currentUserId,
+    };
+
+    try {
+      const result = await this.usersService.processTenderUsersXlsx(file.path, log);
+      return {
+        message: 'XLSX processed successfully',
+        filename: file.originalname,
+        ...result,
+      };
+    } catch (error) {
+      throw new BadRequestException(`Failed to process XLSX: ${error.message}`);
+    }
+  }
+
+  @UseGuards(JwtAuthGuard)
+  @Get('export')
+  @Permission(ModuleConstantKey.tender, 'r')
+  async exportTenderUsers(
+    @Query() query: any,
+    @Request() req,
+    @Res() res: Response,
+  ) {
+    try {
+      const currentUserId = req.user.user_id;
+      const buffer = await this.usersService.exportExcel(query, currentUserId);
+      res.setHeader(
+        'Content-Type',
+        'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+      );
+      res.setHeader(
+        'Content-Disposition',
+        `attachment; filename=tender-users-export-${Date.now()}.xlsx`,
+      );
+      res.send(buffer);
+    } catch (error) {
+      handleError(error, 'Error exporting tender users');
     }
   }
 }
