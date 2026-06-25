@@ -37,4 +37,12 @@ export class TenderUsersDTO {
     @IsOptional()
     @IsString()
     cvLink?: string;
+
+    @IsOptional()
+    @IsString()
+    linkIjazah?: string;
+
+    @IsOptional()
+    @IsString()
+    linkSertifikat?: string;
 }
