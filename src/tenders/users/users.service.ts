@@ -33,6 +33,12 @@ export class UsersService {
             where.userId = Number(data.userId);
         }
 
+        if (data.np) {
+            where.user = {
+                np: data.np,
+            };
+        }
+
         if (data.role) {
             where.role = data.role;
         }
@@ -561,6 +567,49 @@ export class UsersService {
             }
         }
         return null;
+    }
+
+    async generateTemplate(): Promise<Buffer> {
+        const workbook = new ExcelJS.Workbook();
+        const worksheet = workbook.addWorksheet('Template');
+
+        worksheet.columns = [
+            { header: 'Tender ID', key: 'tenderId', width: 12 },
+            { header: 'NP', key: 'np', width: 15 },
+            { header: 'Role', key: 'role', width: 20 },
+            { header: 'CV Link', key: 'cvLink', width: 30 },
+            { header: 'Link Ijazah', key: 'linkIjazah', width: 30 },
+            { header: 'Link Sertifikat', key: 'linkSertifikat', width: 30 },
+        ];
+
+        const headerRow = worksheet.getRow(1);
+        headerRow.font = { bold: true, color: { argb: 'FFFFFF' } };
+        headerRow.fill = {
+            type: 'pattern',
+            pattern: 'solid',
+            fgColor: { argb: '2563EB' },
+        };
+
+        worksheet.addRow({
+            tenderId: 1,
+            np: '12345',
+            role: 'Project Manager',
+            cvLink: 'https://drive.google.com/cv1',
+            linkIjazah: 'https://drive.google.com/ijazah1',
+            linkSertifikat: 'https://drive.google.com/sert1',
+        });
+
+        worksheet.addRow({
+            tenderId: 1,
+            np: '12346',
+            role: 'Engineer',
+            cvLink: 'https://drive.google.com/cv2',
+            linkIjazah: 'https://drive.google.com/ijazah2',
+            linkSertifikat: 'https://drive.google.com/sert2',
+        });
+
+        const buffer = await workbook.xlsx.writeBuffer();
+        return Buffer.from(buffer);
     }
 
     async exportExcel(query: any, userId: number): Promise<Buffer> {

@@ -287,6 +287,26 @@ export class UsersController {
   }
 
   @UseGuards(JwtAuthGuard)
+  @Get('template')
+  @Permission(ModuleConstantKey.tender, 'r')
+  async downloadTemplate(@Res() res: Response) {
+    try {
+      const buffer = await this.usersService.generateTemplate();
+      res.setHeader(
+        'Content-Type',
+        'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+      );
+      res.setHeader(
+        'Content-Disposition',
+        'attachment; filename=template-tender-users.xlsx',
+      );
+      res.send(buffer);
+    } catch (error) {
+      handleError(error, 'Error generating template');
+    }
+  }
+
+  @UseGuards(JwtAuthGuard)
   @Get('export')
   @Permission(ModuleConstantKey.tender, 'r')
   async exportTenderUsers(
