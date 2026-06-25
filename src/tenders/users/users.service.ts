@@ -69,6 +69,7 @@ export class UsersService {
                     select: {
                         id: true,
                         name: true,
+                        np: true,
                     },
                 },
             },
@@ -401,6 +402,21 @@ export class UsersService {
             const errors: string[] = [];
             let totalValidRows = 0;
 
+            // Collect all NP values first for batch lookup
+            const npList: string[] = [];
+            jsonData.forEach((row, index) => {
+                const np = this.getColumnValue(row, ['NP', 'np', 'Nomor Pegawai', 'nomor_pegawai']);
+                if (np) npList.push(np);
+            });
+
+            // Batch lookup users by NP
+            const users = await this.prisma.user.findMany({
+                where: { np: { in: npList } },
+                select: { id: true, np: true },
+            });
+            const npToUserId = new Map<string, number>();
+            users.forEach(u => npToUserId.set(u.np!, u.id));
+
             jsonData.forEach((row, index) => {
                 const rowNumber = index + 2;
 
@@ -415,20 +431,26 @@ export class UsersService {
                 totalValidRows++;
 
                 const tenderId = this.getColumnValue(row, ['Tender ID', 'tenderId', 'tender_id']);
-                const userId = this.getColumnValue(row, ['User ID', 'userId', 'user_id']);
+                const np = this.getColumnValue(row, ['NP', 'np', 'Nomor Pegawai', 'nomor_pegawai']);
                 const role = this.getColumnValue(row, ['Role', 'role']);
                 const cvLink = this.getColumnValue(row, ['CV Link', 'cvLink', 'cv_link']);
                 const linkIjazah = this.getColumnValue(row, ['Link Ijazah', 'linkIjazah', 'link_ijazah']);
                 const linkSertifikat = this.getColumnValue(row, ['Link Sertifikat', 'linkSertifikat', 'link_sertifikat']);
 
-                if (!tenderId || !userId || !role) {
-                    errors.push(`Row ${rowNumber}: Tender ID, User ID, and Role are required`);
+                if (!tenderId || !np || !role) {
+                    errors.push(`Row ${rowNumber}: Tender ID, NP, and Role are required`);
+                    return;
+                }
+
+                const userId = npToUserId.get(np);
+                if (!userId) {
+                    errors.push(`Row ${rowNumber}: User with NP ${np} not found`);
                     return;
                 }
 
                 tenderUsers.push({
                     tenderId: Number(tenderId),
-                    userId: Number(userId),
+                    userId,
                     role,
                     cvLink: cvLink || null,
                     linkIjazah: linkIjazah || null,
@@ -480,14 +502,6 @@ export class UsersService {
                     continue;
                 }
 
-                const user = await tx.user.findUnique({
-                    where: { id: entry.userId }
-                });
-                if (!user) {
-                    errors.push(`User with ID ${entry.userId} not found`);
-                    continue;
-                }
-
                 const existing = await tx.tenderUsers.findUnique({
                     where: {
                         tenderId_userId: {
@@ -516,7 +530,14 @@ export class UsersService {
                     updated++;
                 } else {
                     await tx.tenderUsers.create({
-                        data: entry
+                        data: {
+                            tenderId: entry.tenderId,
+                            userId: entry.userId,
+                            role: entry.role,
+                            cvLink: entry.cvLink,
+                            linkIjazah: entry.linkIjazah,
+                            linkSertifikat: entry.linkSertifikat,
+                        }
                     });
                     created++;
                 }
@@ -550,7 +571,7 @@ export class UsersService {
 
         worksheet.columns = [
             { header: 'Tender ID', key: 'tenderId', width: 12 },
-            { header: 'User ID', key: 'userId', width: 12 },
+            { header: 'NP', key: 'np', width: 15 },
             { header: 'User Name', key: 'userName', width: 25 },
             { header: 'Role', key: 'role', width: 20 },
             { header: 'CV Link', key: 'cvLink', width: 30 },
@@ -570,7 +591,7 @@ export class UsersService {
         result.data.forEach((item: any) => {
             worksheet.addRow({
                 tenderId: item.tenderId,
-                userId: item.userId,
+                np: item.user?.np || '-',
                 userName: item.user?.name || '-',
                 role: item.role || '-',
                 cvLink: item.cvLink || '-',
