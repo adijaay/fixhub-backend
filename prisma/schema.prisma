@@ -536,9 +536,10 @@ model TenderUsers {
   tenderId   Int
   userId     Int
   role       String?
-  cvLink       String?
-  linkIjazah   String?
-  linkSertifikat String?
+  cvLink         String?   @db.Text
+  linkIjazah     String?   @db.Text
+  linkSertifikat String?   @db.Text
+  linkSk         String?   @db.Text
   created_at DateTime  @default(now())
   updated_at DateTime? @updatedAt
 
