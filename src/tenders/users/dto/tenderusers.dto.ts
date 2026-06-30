@@ -45,4 +45,8 @@ export class TenderUsersDTO {
     @IsOptional()
     @IsString()
     linkSertifikat?: string;
+
+    @IsOptional()
+    @IsString()
+    linkSk?: string;
 }

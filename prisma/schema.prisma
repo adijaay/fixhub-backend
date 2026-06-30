@@ -106,6 +106,7 @@ model User {
   CRMSv2Histories     CRMSv2_History[]
   CRMSv2Notifications CRMSv2_Notification[]
   tenderUsers         TenderUsers[]
+  UserDocs            UserDocs[]
 
   @@map("users")
 }
@@ -535,9 +536,10 @@ model TenderUsers {
   tenderId   Int
   userId     Int
   role       String?
-  cvLink       String?
-  linkIjazah   String?
-  linkSertifikat String?
+  cvLink         String?   @db.Text
+  linkIjazah     String?   @db.Text
+  linkSertifikat String?   @db.Text
+  linkSk         String?   @db.Text
   created_at DateTime  @default(now())
   updated_at DateTime? @updatedAt
 
@@ -589,6 +591,20 @@ model TenderDetailsDocs {
 
   @@unique([tenderId, documentId, phase])
   @@map("tender_details_docs")
+}
+
+model UserDocs {
+  id         Int      @id @default(autoincrement())
+  userId     Int
+  documentId Int
+  type       String   // CV, IJAZAH, SERTIFIKAT, SK
+  created_at DateTime @default(now())
+
+  user     User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  document Documents @relation(fields: [documentId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, documentId])
+  @@map("user_docs")
 }
 
 model RoleProject {
@@ -779,6 +795,7 @@ model Documents {
   tenderDocs                 TenderDocs[]
   tenderDetailsDocs          TenderDetailsDocs[]
   tenderUsersDocs            TenderUsersDocs[]
+  userDocs                   UserDocs[]
   extraction                 Document_Extraction?
 
   @@map("documents")

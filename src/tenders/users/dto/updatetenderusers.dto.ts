@@ -43,4 +43,8 @@ export class UpdateTenderUsersDTO {
     @IsOptional()
     @IsString()
     linkSertifikat?: string;
+
+    @IsOptional()
+    @IsString()
+    linkSk?: string;
 }

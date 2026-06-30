@@ -1387,4 +1387,139 @@ export class UsersService {
     const totalLoad = await this.calculateTotalLoadUser(userId);
     return (totalLoad / 20) * 100;
   }
+
+  async uploadUserDocument(
+    userId: number,
+    file: Express.Multer.File,
+    type: string,
+    logs?: any,
+  ) {
+    // Check if user exists
+    const user = await this.prisma.user.findUnique({
+      where: { id: userId },
+    });
+
+    if (!user) {
+      throw new NotFoundException('User not found');
+    }
+
+    // Validate document type
+    const validTypes = ['CV', 'IJAZAH', 'SERTIFIKAT', 'SK'];
+    if (!validTypes.includes(type)) {
+      throw new BadRequestException('Invalid document type');
+    }
+
+    // For CV, check if already exists (single file)
+    if (type === 'CV') {
+      const existingCV = await this.prisma.userDocs.findFirst({
+        where: {
+          userId,
+          type: 'CV',
+        },
+      });
+
+      if (existingCV) {
+        // Delete old document
+        await this.prisma.documents.delete({
+          where: { id: existingCV.documentId },
+        });
+        await this.prisma.userDocs.delete({
+          where: { id: existingCV.id },
+        });
+      }
+    }
+
+    // Create document record
+    const document = await this.prisma.documents.create({
+      data: {
+        name: file.originalname,
+        filename: file.filename,
+        filepath: file.path,
+      },
+    });
+
+    // Create user document relation
+    const userDoc = await this.prisma.userDocs.create({
+      data: {
+        userId,
+        documentId: document.id,
+        type,
+      },
+      include: {
+        document: true,
+      },
+    });
+
+    if (logs) {
+      await this.logService.createLog(
+        logs.item_type,
+        { action: `upload_${type.toLowerCase()}`, userId, documentId: document.id },
+        logs.userId,
+      );
+    }
+
+    return userDoc;
+  }
+
+  async getUserDocuments(userId: number) {
+    // Check if user exists
+    const user = await this.prisma.user.findUnique({
+      where: { id: userId },
+    });
+
+    if (!user) {
+      throw new NotFoundException('User not found');
+    }
+
+    const documents = await this.prisma.userDocs.findMany({
+      where: { userId },
+      include: {
+        document: true,
+      },
+      orderBy: {
+        created_at: 'desc',
+      },
+    });
+
+    return documents;
+  }
+
+  async deleteUserDocument(documentId: number, logs?: any) {
+    // Find the user document
+    const userDoc = await this.prisma.userDocs.findUnique({
+      where: { id: documentId },
+      include: {
+        document: true,
+      },
+    });
+
+    if (!userDoc) {
+      throw new NotFoundException('Document not found');
+    }
+
+    // Delete document file if exists
+    if (userDoc.document.filepath && fs.existsSync(userDoc.document.filepath)) {
+      fs.unlinkSync(userDoc.document.filepath);
+    }
+
+    // Delete document record
+    await this.prisma.documents.delete({
+      where: { id: userDoc.documentId },
+    });
+
+    // Delete user document relation
+    await this.prisma.userDocs.delete({
+      where: { id: documentId },
+    });
+
+    if (logs) {
+      await this.logService.createLog(
+        logs.item_type,
+        { action: 'delete_document', documentId },
+        logs.userId,
+      );
+    }
+
+    return { success: true };
+  }
 }

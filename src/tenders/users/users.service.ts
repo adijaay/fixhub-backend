@@ -297,6 +297,7 @@ export class UsersService {
                         cvLink: entry.cvLink,
                         linkIjazah: entry.linkIjazah,
                         linkSertifikat: entry.linkSertifikat,
+                        linkSk: entry.linkSk,
                         updated_at: new Date()
                     }
                 });
@@ -442,6 +443,7 @@ export class UsersService {
                 const cvLink = this.getColumnValue(row, ['CV Link', 'cvLink', 'cv_link']);
                 const linkIjazah = this.getColumnValue(row, ['Link Ijazah', 'linkIjazah', 'link_ijazah']);
                 const linkSertifikat = this.getColumnValue(row, ['Link Sertifikat', 'linkSertifikat', 'link_sertifikat']);
+                const linkSk = this.getColumnValue(row, ['Link SK', 'linkSk', 'link_sk']);
 
                 if (!tenderId || !np || !role) {
                     errors.push(`Row ${rowNumber}: Tender ID, NP, and Role are required`);
@@ -461,6 +463,7 @@ export class UsersService {
                     cvLink: cvLink || null,
                     linkIjazah: linkIjazah || null,
                     linkSertifikat: linkSertifikat || null,
+                    linkSk: linkSk || null,
                 });
             });
 
@@ -530,6 +533,7 @@ export class UsersService {
                             cvLink: entry.cvLink,
                             linkIjazah: entry.linkIjazah,
                             linkSertifikat: entry.linkSertifikat,
+                            linkSk: entry.linkSk,
                             updated_at: new Date()
                         }
                     });
@@ -543,6 +547,7 @@ export class UsersService {
                             cvLink: entry.cvLink,
                             linkIjazah: entry.linkIjazah,
                             linkSertifikat: entry.linkSertifikat,
+                            linkSk: entry.linkSk,
                         }
                     });
                     created++;
@@ -580,6 +585,7 @@ export class UsersService {
             { header: 'CV Link', key: 'cvLink', width: 30 },
             { header: 'Link Ijazah', key: 'linkIjazah', width: 30 },
             { header: 'Link Sertifikat', key: 'linkSertifikat', width: 30 },
+            { header: 'Link SK', key: 'linkSk', width: 30 },
         ];
 
         const headerRow = worksheet.getRow(1);
@@ -597,6 +603,7 @@ export class UsersService {
             cvLink: 'https://drive.google.com/cv1',
             linkIjazah: 'https://drive.google.com/ijazah1',
             linkSertifikat: 'https://drive.google.com/sert1',
+            linkSk: 'https://drive.google.com/sk1',
         });
 
         worksheet.addRow({
@@ -606,6 +613,7 @@ export class UsersService {
             cvLink: 'https://drive.google.com/cv2',
             linkIjazah: 'https://drive.google.com/ijazah2',
             linkSertifikat: 'https://drive.google.com/sert2',
+            linkSk: 'https://drive.google.com/sk2',
         });
 
         const buffer = await workbook.xlsx.writeBuffer();
@@ -626,6 +634,7 @@ export class UsersService {
             { header: 'CV Link', key: 'cvLink', width: 30 },
             { header: 'Link Ijazah', key: 'linkIjazah', width: 30 },
             { header: 'Link Sertifikat', key: 'linkSertifikat', width: 30 },
+            { header: 'Link SK', key: 'linkSk', width: 30 },
             { header: 'Created At', key: 'createdAt', width: 20 },
         ];
 
@@ -646,6 +655,7 @@ export class UsersService {
                 cvLink: item.cvLink || '-',
                 linkIjazah: item.linkIjazah || '-',
                 linkSertifikat: item.linkSertifikat || '-',
+                linkSk: item.linkSk || '-',
                 createdAt: item.created_at
                     ? new Date(item.created_at).toISOString()
                     : '-',

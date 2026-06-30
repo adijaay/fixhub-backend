@@ -771,6 +771,303 @@ export class UsersController {
     if (!body.ip && !body.all) {
       throw new BadRequestException('parameter required');
     }
-    
+
+  }
+
+  @UseGuards(JwtAuthGuard)
+  @Post('upload-cv/:userId')
+  @Permission('users', 'u')
+  @UseInterceptors(
+    FileInterceptor('file', {
+      storage: multerConfig.documentFile,
+      fileFilter: multerConfig.documentFilter,
+      limits: { fileSize: UploadConstantKey.fileSizeDocument },
+    }),
+  )
+  async uploadCV(
+    @Param('userId') userId: number,
+    @UploadedFile(
+      new ParseFilePipe({
+        validators: [
+          new MaxFileSizeValidator({ maxSize: UploadConstantKey.fileSizeDocument }),
+        ],
+      }),
+    )
+    file: Express.Multer.File,
+    @Request() req,
+  ) {
+    if (!file) {
+      throw new BadRequestException('File is required');
+    }
+
+    const currentUserId = req.user.user_id;
+    const log = {
+      item_type: Table.user,
+      userId: currentUserId,
+    };
+
+    try {
+      const result = await this.usersService.uploadUserDocument(
+        Number(userId),
+        file,
+        'CV',
+        log,
+      );
+
+      return {
+        statusCode: 200,
+        message: 'CV uploaded successfully',
+        data: result,
+      };
+    } catch (error) {
+      handleError(error, 'Error uploading CV');
+    }
+  }
+
+  @UseGuards(JwtAuthGuard)
+  @Post('upload-ijazah/:userId')
+  @Permission('users', 'u')
+  @UseInterceptors(
+    FileInterceptor('file', {
+      storage: multerConfig.documentFile,
+      fileFilter: multerConfig.documentFilter,
+      limits: { fileSize: UploadConstantKey.fileSizeDocument },
+    }),
+  )
+  async uploadIjazah(
+    @Param('userId') userId: number,
+    @UploadedFile(
+      new ParseFilePipe({
+        validators: [
+          new MaxFileSizeValidator({ maxSize: UploadConstantKey.fileSizeDocument }),
+        ],
+      }),
+    )
+    file: Express.Multer.File,
+    @Request() req,
+  ) {
+    if (!file) {
+      throw new BadRequestException('File is required');
+    }
+
+    const currentUserId = req.user.user_id;
+    const log = {
+      item_type: Table.user,
+      userId: currentUserId,
+    };
+
+    try {
+      const result = await this.usersService.uploadUserDocument(
+        Number(userId),
+        file,
+        'IJAZAH',
+        log,
+      );
+
+      return {
+        statusCode: 200,
+        message: 'Ijazah uploaded successfully',
+        data: result,
+      };
+    } catch (error) {
+      handleError(error, 'Error uploading ijazah');
+    }
+  }
+
+  @UseGuards(JwtAuthGuard)
+  @Post('upload-sertifikat/:userId')
+  @Permission('users', 'u')
+  @UseInterceptors(
+    FileInterceptor('file', {
+      storage: multerConfig.documentFile,
+      fileFilter: multerConfig.documentFilter,
+      limits: { fileSize: UploadConstantKey.fileSizeDocument },
+    }),
+  )
+  async uploadSertifikat(
+    @Param('userId') userId: number,
+    @UploadedFile(
+      new ParseFilePipe({
+        validators: [
+          new MaxFileSizeValidator({ maxSize: UploadConstantKey.fileSizeDocument }),
+        ],
+      }),
+    )
+    file: Express.Multer.File,
+    @Request() req,
+  ) {
+    if (!file) {
+      throw new BadRequestException('File is required');
+    }
+
+    const currentUserId = req.user.user_id;
+    const log = {
+      item_type: Table.user,
+      userId: currentUserId,
+    };
+
+    try {
+      const result = await this.usersService.uploadUserDocument(
+        Number(userId),
+        file,
+        'SERTIFIKAT',
+        log,
+      );
+
+      return {
+        statusCode: 200,
+        message: 'Sertifikat uploaded successfully',
+        data: result,
+      };
+    } catch (error) {
+      handleError(error, 'Error uploading sertifikat');
+    }
+  }
+
+  @UseGuards(JwtAuthGuard)
+  @Post('upload-sk/:userId')
+  @Permission('users', 'u')
+  @UseInterceptors(
+    FileInterceptor('file', {
+      storage: multerConfig.documentFile,
+      fileFilter: multerConfig.documentFilter,
+      limits: { fileSize: UploadConstantKey.fileSizeDocument },
+    }),
+  )
+  async uploadSK(
+    @Param('userId') userId: number,
+    @UploadedFile(
+      new ParseFilePipe({
+        validators: [
+          new MaxFileSizeValidator({ maxSize: UploadConstantKey.fileSizeDocument }),
+        ],
+      }),
+    )
+    file: Express.Multer.File,
+    @Request() req,
+  ) {
+    if (!file) {
+      throw new BadRequestException('File is required');
+    }
+
+    const currentUserId = req.user.user_id;
+    const log = {
+      item_type: Table.user,
+      userId: currentUserId,
+    };
+
+    try {
+      const result = await this.usersService.uploadUserDocument(
+        Number(userId),
+        file,
+        'SK',
+        log,
+      );
+
+      return {
+        statusCode: 200,
+        message: 'SK uploaded successfully',
+        data: result,
+      };
+    } catch (error) {
+      handleError(error, 'Error uploading SK');
+    }
+  }
+
+  @UseGuards(JwtAuthGuard)
+  @Get('documents/:userId')
+  @Permission('users', 'r')
+  async getUserDocuments(@Param('userId') userId: number) {
+    try {
+      const documents = await this.usersService.getUserDocuments(Number(userId));
+
+      return {
+        statusCode: 200,
+        message: 'User documents fetched successfully',
+        data: documents,
+      };
+    } catch (error) {
+      handleError(error, 'Error fetching user documents');
+    }
+  }
+
+  @UseGuards(JwtAuthGuard)
+  @Get('document/download/:filename')
+  @Permission('users', 'r')
+  async downloadUserDocument(
+    @Param('filename') filename: string,
+    @Res() res: Response,
+  ) {
+    try {
+      if (!filename) {
+        throw new BadRequestException('Filename is required');
+      }
+
+      const filePath = join(process.cwd(), 'public', 'assets', 'documents', filename);
+
+      const fileExists = fs.existsSync(filePath);
+      if (!fileExists) {
+        throw new NotFoundException('File not found');
+      }
+
+      const fileExt = extname(filename).toLowerCase();
+      let contentType: string;
+
+      switch (fileExt) {
+        case '.pdf':
+          contentType = 'application/pdf';
+          break;
+        case '.doc':
+        case '.docx':
+          contentType = 'application/vnd.openxmlformats-officedocument.wordprocessingml.document';
+          break;
+        case '.xls':
+        case '.xlsx':
+          contentType = 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
+          break;
+        case '.ppt':
+        case '.pptx':
+          contentType = 'application/vnd.openxmlformats-officedocument.presentationml.presentation';
+          break;
+        case '.txt':
+          contentType = 'text/plain';
+          break;
+        default:
+          throw new NotFoundException('Unsupported file type');
+      }
+
+      res.setHeader('Content-Type', contentType);
+      res.setHeader('Content-Disposition', `attachment; filename="${filename}"`);
+
+      const fileStream = createReadStream(filePath);
+      return fileStream.pipe(res);
+    } catch (error) {
+      handleError(error, 'Error downloading document');
+    }
+  }
+
+  @UseGuards(JwtAuthGuard)
+  @Delete('document/:documentId')
+  @Permission('users', 'd')
+  async deleteUserDocument(
+    @Param('documentId') documentId: number,
+    @Request() req,
+  ) {
+    try {
+      const currentUserId = req.user.user_id;
+      const log = {
+        item_type: Table.user,
+        userId: currentUserId,
+      };
+
+      await this.usersService.deleteUserDocument(Number(documentId), log);
+
+      return {
+        statusCode: 200,
+        message: 'Document deleted successfully',
+      };
+    } catch (error) {
+      handleError(error, 'Error deleting document');
+    }
   }
 }
