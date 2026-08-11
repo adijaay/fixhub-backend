@@ -235,10 +235,10 @@ export class AuthService {
         });
       }
 
-      // Minimal JWT payload - fetch other data from DB when needed
       const payload = {
         user_id: result.id,
         roleId: result.role,
+        permission: permissions,
       };
 
       const expiresIn = process.env.EXP_JWT_ACCESS || '1h';
