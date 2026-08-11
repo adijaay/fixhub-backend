@@ -253,8 +253,7 @@ export class AuthService {
         },
       });
 
-      const userWithRoleName = { ...result, roleName: payload.roleName };
-      const { Role, ...resultWithoutRole } = userWithRoleName;
+      const { Role, ...resultWithoutRole } = result;
 
       // Log system activity
       await this.prisma.logs.create({

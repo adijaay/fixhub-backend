@@ -411,22 +411,6 @@ export class UsersService {
 
     const hashedPassword = await bcrypt.hash(data.password, 10);
 
-    let roleToAssign = null;
-    if (data.role) {
-      data.role = Number(data.role);
-      roleToAssign = await this.prisma.role.findFirst({
-        where: {
-          id: data.role,
-        },
-      });
-
-      if (!roleToAssign) {
-        throw new BadRequestException('Role not found');
-      }
-
-      delete data.role;
-    }
-
     let deptToAssign = null;
     if (data.department_id) {
       data.department_id = Number(data.department_id);
@@ -480,14 +464,14 @@ export class UsersService {
             name: data.name,
             email: data.email,
             password: hashedPassword,
-            role: roleToAssign?.id || null,
+            role: null,
             department_id: deptToAssign?.id || null,
             image: imageUrl || null,
             np: data.np || null,
             phone: data.phone || null,
             positionId: data.positionId || null,
             levels: data.levels || null,
-            isActive: data.isActive || false,
+            isActive: false,
             availability: data.availability || null,
             isManualAvail: data.isManualAvail || false,
             contractFrom: data.contractFrom || null,
@@ -705,27 +689,6 @@ export class UsersService {
     // delete data.role;
     // }
 
-    let roleToAssign = null;
-    if (data.role) {
-      data.role = Number(data.role);
-      roleToAssign = await this.prisma.role.findFirst({
-        where: {
-          id: data.role,
-        },
-      });
-
-      if (!roleToAssign) {
-        throw new BadRequestException('Role not found');
-      }
-      delete data.role;
-
-      await this.prisma.jWTToken.deleteMany({
-        where: {
-          userId: id,
-        },
-      });
-    }
-
     let deptToAssign = undefined;
 
     if (data.department_id == null || data.department_id == undefined) {
@@ -787,14 +750,11 @@ export class UsersService {
       ...data,
       ...(hashedPassword && { password: hashedPassword }),
       ...(imageUrl && { image: imageUrl }),
-      // role: roleToAssign?.id || null,
-      ...(roleToAssign && { role: roleToAssign.id }),
       ...(deptToAssign === null && { department_id: null }),
       ...(deptToAssign && { department_id: deptToAssign.id }),
       phone: data.phone || null,
       positionId: data.positionId || null,
       levels: data.levels || null,
-      isActive: data.isActive || false,
       availability: data.availability || null,
       isManualAvail: data.isManualAvail || false,
       contractFrom: data.contractFrom || null,
@@ -842,10 +802,6 @@ export class UsersService {
 
     let hashedPassword = null;
     if (data.password) hashedPassword = await bcrypt.hash(data.password, 10);
-
-    if (id && 'role' in data) {
-      delete data.role;
-    }
 
     let deptToAssign = null;
     if (data.department_id) {
