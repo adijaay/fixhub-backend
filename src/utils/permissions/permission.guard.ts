@@ -14,7 +14,7 @@ export class PermissionsGuard implements CanActivate {
       module: string;
       action: string;
     }>('permission', context.getHandler());
-    if (!requiredPermission) return true; // Jika tidak ada metadata permission, izinkan akses.
+    if (!requiredPermission) return false; // Default deny if no permission metadata
 
     const { module, action } = requiredPermission;
 

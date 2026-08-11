@@ -1,11 +1,15 @@
-import { Controller, Post, Body, HttpCode, HttpStatus } from '@nestjs/common';
+import { Controller, Post, Body, HttpCode, HttpStatus, UseGuards } from '@nestjs/common';
 import { EmailService } from './email.service';
+import { JwtAuthGuard } from 'src/auth/jwt-auth.guard';
+import { Permission } from 'src/utils/permissions';
 
 @Controller('email')
+@UseGuards(JwtAuthGuard)
 export class EmailController {
   constructor(private readonly emailService: EmailService) { }
 
   @Post('send')
+  @Permission('email', 'c')
   async sendEmail(
     @Body() body: { to: string; subject: string; text: string; html?: string },
   ) {
@@ -15,6 +19,7 @@ export class EmailController {
 
   @Post('notify-registered')
   @HttpCode(HttpStatus.OK)
+  @Permission('email', 'c')
   async notifyRegistered(@Body() body: { email: string }) {
     const { email } = body;
     if (!email) {

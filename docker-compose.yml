@@ -3,12 +3,12 @@ services:
     image: mysql:8
     container_name: mysql-db
     environment:
-      MYSQL_ROOT_PASSWORD: rootpassword
-      MYSQL_DATABASE: project_peruri
-      MYSQL_USER: aja
-      MYSQL_PASSWORD: rootpassword
+      MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD}
+      MYSQL_DATABASE: ${MYSQL_DATABASE:-project_peruri}
+      MYSQL_USER: ${MYSQL_USER:-aja}
+      MYSQL_PASSWORD: ${MYSQL_PASSWORD}
     ports:
-      - "3306:3306"
+      - "127.0.0.1:3306:3306"
     volumes:
       - mysql-data:/var/lib/mysql
 
@@ -19,14 +19,14 @@ services:
     ports:
       - "3002:3001"
     environment:
-      - DATABASE_URL=mysql://root:rootpassword@db:3306/project_peruri
-      - JWT_SECRET=keysupersecret
-      - EMAIL_HOST=mail.guntursatya.com
-      - EMAIL_PORT=465
-      - EMAIL_USER=saya@guntursatya.com
-      - EMAIL_PASS=Pramudya69
-      - EMAIL_NAME=GunturSatyaa
-      - EMAIL_SECURE=true
+      - DATABASE_URL=${DATABASE_URL}
+      - JWT_SECRET=${JWT_SECRET}
+      - EMAIL_HOST=${EMAIL_HOST}
+      - EMAIL_PORT=${EMAIL_PORT}
+      - EMAIL_USER=${EMAIL_USER}
+      - EMAIL_PASS=${EMAIL_PASS}
+      - EMAIL_NAME=${EMAIL_NAME}
+      - EMAIL_SECURE=${EMAIL_SECURE}
     depends_on:
       - db
 

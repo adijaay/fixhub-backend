@@ -39,7 +39,7 @@ export class UserRateLimiterService {
 
         await this.prisma.user.update({
             where: { email },
-            data: { lockedUntil, isActive: false },
+            data: { lockedUntil },
         });
     }
 }

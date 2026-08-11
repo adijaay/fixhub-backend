@@ -3,6 +3,7 @@ import { JwtService } from '@nestjs/jwt';
 import * as bcrypt from 'bcrypt';
 import { Request } from 'express';
 import * as ms from 'ms';
+import { randomBytes } from 'crypto';
 import { PrismaService } from 'src/prisma';
 import { UsersService } from 'src/users/users.service';
 import { EmailService } from 'src/utils';
@@ -73,59 +74,50 @@ export class AuthService {
   }
 
   async signIn(data: LoginDto, @Req() req?: Request): Promise<any> {
-    const userIp = (req.headers['x-forwarded-for'] as string) || req.socket.remoteAddress || 'unknown';
+    // Use req.ip which respects trust proxy setting (prevents IP spoofing)
+    const userIp = req?.ip || req?.socket?.remoteAddress || 'unknown';
     const userAgent = req.headers['user-agent'] as string || '';
 
     try {
-      const environment = process.env.ENVIRONMENT || 'prod';
       const user = await this.usersService.findEmail(data.email);
 
-      if (environment !== 'dev') {
-        const { recaptchaToken } = data;
+      // Security controls always active (no environment check)
+      const { recaptchaToken } = data;
 
-        const secretKey = process.env.SECRET_KEY_RECAPTCHA || '';
-        if (!secretKey) {
-          throw new Error('reCAPTCHA secret key is not configured');
-        }
+      const secretKey = process.env.SECRET_KEY_RECAPTCHA || '';
+      if (!secretKey) {
+        throw new Error('reCAPTCHA secret key is not configured');
+      }
 
-        const isRecaptchaValid = await this.verifyRecaptcha(recaptchaToken, secretKey);
+      const isRecaptchaValid = await this.verifyRecaptcha(recaptchaToken, secretKey);
 
-        if (!isRecaptchaValid) {
-          throw new UnauthorizedException('Invalid reCAPTCHA verification');
-        }
+      if (!isRecaptchaValid) {
+        throw new UnauthorizedException('Invalid reCAPTCHA verification');
+      }
 
-        // if (data.secret !== secretKey || !data.secret) {
-        //   await this.logFailedAttempt(userIp, data.email, null, userAgent, 'Invalid secret key');
-        //   throw new UnauthorizedException('Invalid secret key');
-        // }
+      // ===== 1. RATE LIMITING CHECKS =====
 
-        // ===== 1. RATE LIMITING CHECKS =====
+      // Check IP-based rate limiting
+      const ipLimited = await this.rateLimiterService.checkIpRateLimit(userIp);
+      if (ipLimited) {
+        await this.logFailedAttempt(userIp, data.email, null, userAgent, 'IP rate limit exceeded');
+        throw new UnauthorizedException('Invalid credentials');
+      }
 
-        // Check IP-based rate limiting
-        const ipLimited = await this.rateLimiterService.checkIpRateLimit(userIp);
-        if (ipLimited) {
-          await this.logFailedAttempt(userIp, data.email, null, userAgent, 'IP rate limit exceeded');
-          throw new UnauthorizedException('Too many requests from this IP. Please try again later.');
-        }
+      // ===== 2. USER ACCOUNT RATE LIMITING =====
+      // Check if user account is locked
+      const userLocked = await this.userRateLimiterService.isUserLocked(data.email);
+      if (userLocked.locked) {
+        await this.logFailedAttempt(userIp, data.email, user.id, userAgent, 'Account locked');
+        throw new UnauthorizedException('Invalid credentials');
+      }
 
-        // ===== 2. USER EXISTENCE CHECK =====
-        // const user = await this.usersService.findEmail(data.email);
-
-        // ===== 3. USER ACCOUNT RATE LIMITING =====
-        // Check if user account is locked
-        const userLocked = await this.userRateLimiterService.isUserLocked(data.email);
-        if (userLocked.locked) {
-          await this.logFailedAttempt(userIp, data.email, user.id, userAgent, 'Account locked');
-          throw new UnauthorizedException(`Account is temporarily locked until ${userLocked.lockedUntil}`);
-        }
-
-        // Check user-specific rate limiting
-        const userLimited = await this.userRateLimiterService.checkUserRateLimit(data.email);
-        if (userLimited) {
-          await this.userRateLimiterService.lockUser(data.email);
-          await this.logFailedAttempt(userIp, data.email, user.id, userAgent, 'Too many failed attempts - account locked');
-          throw new UnauthorizedException('Too many failed attempts. Account is now locked.');
-        }
+      // Check user-specific rate limiting
+      const userLimited = await this.userRateLimiterService.checkUserRateLimit(data.email);
+      if (userLimited) {
+        await this.userRateLimiterService.lockUser(data.email);
+        await this.logFailedAttempt(userIp, data.email, user.id, userAgent, 'Too many failed attempts - account locked');
+        throw new UnauthorizedException('Invalid credentials');
       }
 
       // ===== 2. USER EXISTENCE CHECK =====
@@ -241,15 +233,10 @@ export class AuthService {
         });
       }
 
+      // Minimal JWT payload - fetch other data from DB when needed
       const payload = {
-        name: result.name,
         user_id: result.id,
-        email: result.email,
         roleId: result.role,
-        roleName: result.Role?.name,
-        permission: permissions,
-        phone: result.phone || null,
-        department: department || null,
       };
 
       const expiresIn = process.env.EXP_JWT_ACCESS || '1h';
@@ -363,8 +350,7 @@ export class AuthService {
         user: {
           id: user.id,
           email: user.email
-        },
-        payload
+        }
       };
     } catch (error) {
       return {
@@ -386,16 +372,16 @@ export class AuthService {
       // Office IP allowlist (hardcoded in service)
       const allowedList = this.officeAllowedIps;
 
-      // if (!this.isIpAllowed(userIp, allowedList)) {
-      //   await this.prisma.logs.create({
-      //     data: {
-      //       item_type: 'security',
-      //       userId: null,
-      //       action_type: 'Forgot-password access from disallowed IP: ' + userIp,
-      //     },
-      //   });
-      //   throw new BadRequestException('Endpoint hanya bisa diakses dari jaringan kantor');
-      // }
+      if (!this.isIpAllowed(userIp, allowedList)) {
+        await this.prisma.logs.create({
+          data: {
+            item_type: 'security',
+            userId: null,
+            action_type: 'Forgot-password access from disallowed IP: ' + userIp,
+          },
+        });
+        throw new BadRequestException('Endpoint hanya bisa diakses dari jaringan kantor');
+      }
 
       // IP rate limit: max 5 requests per 15 minutes
       const ipLimited = await this.rateLimiterService.checkIpRateLimit(userIp, 5, 15 * 60 * 1000);
@@ -406,20 +392,34 @@ export class AuthService {
 
       const user = await this.usersService.findEmail(data.email);
 
+      // Generic response to prevent user enumeration
+      const genericMessage = 'Jika email terdaftar, token reset password telah dikirim.';
+
       if (!user) {
-        // don't reveal whether email exists; still log attempt
         await this.rateLimiterService.logFailedAttempt(userIp);
-        throw new BadRequestException('Gagal memproses permintaan.');
+        return {
+          statusCode: 200,
+          message: genericMessage,
+          data: { emailSent: false },
+        };
       }
 
       if (!user.np || user.np !== data.np) {
         await this.rateLimiterService.logFailedAttempt(userIp, user.id);
-        throw new BadRequestException('Gagal memproses permintaan.');
+        return {
+          statusCode: 200,
+          message: genericMessage,
+          data: { emailSent: false },
+        };
       }
 
       if (user.deleted_at) {
         await this.rateLimiterService.logFailedAttempt(userIp, user.id);
-        throw new BadRequestException('Gagal memproses permintaan.');
+        return {
+          statusCode: 200,
+          message: genericMessage,
+          data: { emailSent: false },
+        };
       }
 
       // Optional: check user-specific rate limiting (protect against abuse per account)
@@ -491,28 +491,21 @@ export class AuthService {
         });
       }
 
-      // Return token ke user (UI bisa display atau copy token)
-      let tokens = null;
-      if (!emailEnabled) {
-        tokens = resetRecord.token;
-      }
+      // Never return token in response for security
       const responseData: any = {
-        token: tokens,
         expiresAt: resetRecord.expiresAt,
-        note: 'Token ini berlaku selama 30 menit. Gunakan token ini untuk reset password.',
-        emailSent: false,
+        emailSent: emailEnabled,
       };
 
       if (emailEnabled) {
-        responseData.emailSent = true;
-        responseData.emailNote = `Token telah dikirim ke email ${user.email}`;
+        responseData.emailNote = 'Jika email terdaftar, token reset password telah dikirim.';
+      } else {
+        responseData.note = 'Email tidak aktif. Hubungi administrator untuk reset password.';
       }
 
       return {
         statusCode: 200,
-        message: emailEnabled
-          ? `Token reset password telah dikirim ke email ${user.email}`
-          : 'Reset password token telah digenerate',
+        message: 'Jika email terdaftar, token reset password telah dikirim.',
         data: responseData,
       };
     } catch (error) {
@@ -587,7 +580,8 @@ export class AuthService {
       }
 
       // Hash password baru
-      const hashedPassword = await bcrypt.hash(data.newPassword, 10);
+      const saltRounds = parseInt(process.env.BCRYPT_SALT_ROUNDS || '12', 10);
+      const hashedPassword = await bcrypt.hash(data.newPassword, saltRounds);
 
       // Update password user
       await this.prisma.user.update({
@@ -678,12 +672,7 @@ export class AuthService {
    * Generate random token untuk reset password
    */
   private generateResetToken(): string {
-    const characters = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789';
-    let result = '';
-    for (let i = 0; i < 32; i++) {
-      result += characters.charAt(Math.floor(Math.random() * characters.length));
-    }
-    return result;
+    return randomBytes(24).toString('hex');
   }
 
   /**

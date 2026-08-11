@@ -24,7 +24,7 @@ import { Response } from 'express';
 import * as fs from 'fs';
 import { createReadStream } from 'fs';
 import { multerConfig } from 'multer.config';
-import { extname, join } from 'path';
+import { extname, join, resolve } from 'path';
 import { JwtAuthGuard } from 'src/auth/jwt-auth.guard';
 import { Table } from 'src/constants';
 import { handleError } from 'src/utils';
@@ -220,7 +220,7 @@ export class DocumentsController {
     }
   }
 
-  // @UseGuards(JwtAuthGuard)
+  @UseGuards(JwtAuthGuard)
   @Get('/view/:filepath')
   async getDocument(@Param('filepath') filepath: string, @Res() res: Response) {
     if (!filepath) {
@@ -239,13 +239,12 @@ export class DocumentsController {
       );
     }
 
-    const filePath = join(
-      process.cwd(),
-      'public',
-      'assets',
-      'documents',
-      filepath,
-    );
+    // Path traversal protection
+    const baseDir = resolve(process.cwd(), 'public', 'assets', 'documents');
+    const filePath = resolve(baseDir, filepath);
+    if (!filePath.startsWith(baseDir)) {
+      throw new BadRequestException('Invalid filepath');
+    }
 
     const fileExists = fs.existsSync(filePath);
     if (!fileExists) {
@@ -313,13 +312,12 @@ export class DocumentsController {
     //   );
     // }
 
-    const filePath = join(
-      process.cwd(),
-      'public',
-      'assets',
-      'documents',
-      filepath,
-    );
+    // Path traversal protection
+    const baseDir = resolve(process.cwd(), 'public', 'assets', 'documents');
+    const filePath = resolve(baseDir, filepath);
+    if (!filePath.startsWith(baseDir)) {
+      throw new BadRequestException('Invalid filepath');
+    }
 
     try {
       const fileStream = createReadStream(filePath);
