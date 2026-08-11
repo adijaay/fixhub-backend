@@ -45,7 +45,13 @@ export class AuthController {
       const data = await this.authService.signIn(loginDto, req);
       return data;
     } catch (error) {
-      // Generic error message to prevent information leakage
+      // Log the real error for debugging
+      console.error('Login error:', error.message);
+      // Re-throw UnauthorizedException and BadRequestException as-is
+      if (error instanceof UnauthorizedException || error instanceof BadRequestException) {
+        throw error;
+      }
+      // Generic error message for unexpected errors
       throw new UnauthorizedException('Invalid credentials');
     }
   }

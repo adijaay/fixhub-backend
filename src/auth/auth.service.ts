@@ -81,18 +81,20 @@ export class AuthService {
     try {
       const user = await this.usersService.findEmail(data.email);
 
-      // Security controls always active (no environment check)
-      const { recaptchaToken } = data;
+      // Security controls - only in production
+      if (process.env.ENVIRONMENT !== 'dev') {
+        const { recaptchaToken } = data;
 
-      const secretKey = process.env.SECRET_KEY_RECAPTCHA || '';
-      if (!secretKey) {
-        throw new Error('reCAPTCHA secret key is not configured');
-      }
+        const secretKey = process.env.SECRET_KEY_RECAPTCHA || '';
+        if (!secretKey) {
+          throw new Error('reCAPTCHA secret key is not configured');
+        }
 
-      const isRecaptchaValid = await this.verifyRecaptcha(recaptchaToken, secretKey);
+        const isRecaptchaValid = await this.verifyRecaptcha(recaptchaToken, secretKey);
 
-      if (!isRecaptchaValid) {
-        throw new UnauthorizedException('Invalid reCAPTCHA verification');
+        if (!isRecaptchaValid) {
+          throw new UnauthorizedException('Invalid reCAPTCHA verification');
+        }
       }
 
       // ===== 1. RATE LIMITING CHECKS =====
