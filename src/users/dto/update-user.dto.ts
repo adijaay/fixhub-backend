@@ -30,10 +30,10 @@ export class UpdateUserDto {
   // @IsOptional()
   // username: string;
 
-  @IsOptional()
-  @Type(() => Number)
-  @IsNumber({}, { message: 'role must be a valid number' })
-  role: number;
+  // @IsOptional()
+  // @Type(() => Number)
+  // @IsNumber({}, { message: 'role must be a valid number' })
+  // role: number; // Removed for security - use dedicated admin endpoint
 
   @IsOptional()
   image?: string;
@@ -62,15 +62,15 @@ export class UpdateUserDto {
   @IsNumber({}, { message: 'positionId must be a valid number' })
   positionId?: number;
 
-  @IsBoolean()
-  @IsOptional()
-  @Transform(({ value }) => {
-    if (typeof value === 'string') {
-      return value.toLowerCase() === 'true';
-    }
-    return Boolean(value);
-  })
-  isActive?: boolean;
+  // @IsBoolean()
+  // @IsOptional()
+  // @Transform(({ value }) => {
+  //   if (typeof value === 'string') {
+  //     return value.toLowerCase() === 'true';
+  //   }
+  //   return Boolean(value);
+  // })
+  // isActive?: boolean; // Removed for security - use /update-status endpoint
 
   @IsOptional()
   @Type(() => Number)

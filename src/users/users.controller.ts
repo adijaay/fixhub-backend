@@ -24,7 +24,7 @@ import * as fs from 'fs';
 import { createReadStream } from 'fs';
 import { diskStorage } from 'multer';
 import { multerConfig } from 'multer.config';
-import { extname, join } from 'path';
+import { extname, resolve } from 'path';
 import { JwtAuthGuard } from 'src/auth/jwt-auth.guard';
 import { Table } from 'src/constants';
 import { UploadConstantKey } from 'src/constants/upload.constant';
@@ -227,9 +227,7 @@ export class UsersController {
         throw new BadRequestException('data is required');
       }
 
-      if (data.role) {
-        data.role = Number(data.role);
-      }
+      // Role assignment removed for security - use dedicated admin endpoint
 
       const userId = Number(id);
       const user = await this.usersService.findOne(userId);
@@ -240,6 +238,11 @@ export class UsersController {
         };
       }
       const currentUserId = req.user.user_id;
+
+      // IDOR protection: only allow self-update or admin
+      if (currentUserId !== userId && req.user.roleId !== 1) {
+        throw new BadRequestException('You can only update your own profile');
+      }
 
       const { password: _, ...restUser } = user;
 
@@ -440,7 +443,12 @@ export class UsersController {
       throw new NotFoundException('Image not found');
     }
 
-    const filePath = join(process.cwd(), 'public', 'assets', 'img', filename);
+    // Path traversal protection
+    const baseDir = resolve(process.cwd(), 'public', 'assets', 'img');
+    const filePath = resolve(baseDir, filename);
+    if (!filePath.startsWith(baseDir)) {
+      throw new BadRequestException('Invalid filename');
+    }
 
     const fileExists = fs.existsSync(filePath);
     if (!fileExists) {
@@ -476,7 +484,9 @@ export class UsersController {
     }
 
     res.setHeader('Content-Type', contentType);
-    res.setHeader('Content-Disposition', `inline; filename="${filename}"`);
+    // Sanitize filename to prevent header injection
+    const safeFilename = filename.replace(/[^a-zA-Z0-9._-]/g, '_');
+    res.setHeader('Content-Disposition', `inline; filename="${safeFilename}"`);
 
     const fileStream = createReadStream(filePath);
     return fileStream.pipe(res);
@@ -739,14 +749,14 @@ export class UsersController {
     }
   }
 
-  // @UseGuards(JwtAuthGuard)
-  // @Permission('users', 'x')
+  @UseGuards(JwtAuthGuard)
+  @Permission('users', 'x')
   @Post('reset-rate-limit-ip')
-  async resetRateLimitIp(@Body() body: { ip?: string, all?: boolean, secret?: string },) {
-    if (body.secret == "Fixhub@2025!") {
-      this.RateLimiterService.resetAll();
+  async resetRateLimitIp(@Body() body: { ip?: string, all?: boolean }) {
+    if (body.all) {
+      const count = this.RateLimiterService.resetAll();
       return {
-        message: 'All rate limits reset successfully',
+        message: `Rate limit for ${count} IP(s) reset successfully`,
       };
     }
 
@@ -761,17 +771,7 @@ export class UsersController {
       };
     }
 
-    if (body.all) {
-      this.RateLimiterService.resetAll();
-      return {
-        message: 'All rate limits reset successfully',
-      };
-    }
-    
-    if (!body.ip && !body.all) {
-      throw new BadRequestException('parameter required');
-    }
-
+    throw new BadRequestException('IP parameter or "all" flag required');
   }
 
   @UseGuards(JwtAuthGuard)
@@ -801,6 +801,12 @@ export class UsersController {
     }
 
     const currentUserId = req.user.user_id;
+
+    // IDOR protection: only allow self-upload or admin
+    if (currentUserId !== Number(userId) && req.user.roleId !== 1) {
+      throw new BadRequestException('You can only upload documents for yourself');
+    }
+
     const log = {
       item_type: Table.user,
       userId: currentUserId,
@@ -851,6 +857,12 @@ export class UsersController {
     }
 
     const currentUserId = req.user.user_id;
+
+    // IDOR protection: only allow self-upload or admin
+    if (currentUserId !== Number(userId) && req.user.roleId !== 1) {
+      throw new BadRequestException('You can only upload documents for yourself');
+    }
+
     const log = {
       item_type: Table.user,
       userId: currentUserId,
@@ -901,6 +913,12 @@ export class UsersController {
     }
 
     const currentUserId = req.user.user_id;
+
+    // IDOR protection: only allow self-upload or admin
+    if (currentUserId !== Number(userId) && req.user.roleId !== 1) {
+      throw new BadRequestException('You can only upload documents for yourself');
+    }
+
     const log = {
       item_type: Table.user,
       userId: currentUserId,
@@ -951,6 +969,12 @@ export class UsersController {
     }
 
     const currentUserId = req.user.user_id;
+
+    // IDOR protection: only allow self-upload or admin
+    if (currentUserId !== Number(userId) && req.user.roleId !== 1) {
+      throw new BadRequestException('You can only upload documents for yourself');
+    }
+
     const log = {
       item_type: Table.user,
       userId: currentUserId,
@@ -1003,7 +1027,12 @@ export class UsersController {
         throw new BadRequestException('Filename is required');
       }
 
-      const filePath = join(process.cwd(), 'public', 'assets', 'documents', filename);
+      // Path traversal protection
+      const baseDir = resolve(process.cwd(), 'public', 'assets', 'documents');
+      const filePath = resolve(baseDir, filename);
+      if (!filePath.startsWith(baseDir)) {
+        throw new BadRequestException('Invalid filename');
+      }
 
       const fileExists = fs.existsSync(filePath);
       if (!fileExists) {
@@ -1037,7 +1066,9 @@ export class UsersController {
       }
 
       res.setHeader('Content-Type', contentType);
-      res.setHeader('Content-Disposition', `attachment; filename="${filename}"`);
+      // Sanitize filename to prevent header injection
+      const safeFilename = filename.replace(/[^a-zA-Z0-9._-]/g, '_');
+      res.setHeader('Content-Disposition', `attachment; filename="${safeFilename}"`);
 
       const fileStream = createReadStream(filePath);
       return fileStream.pipe(res);

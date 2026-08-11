@@ -10,7 +10,7 @@ import {
 import { Response } from 'express';
 import * as fs from 'fs';
 import { createReadStream } from 'fs';
-import { extname, join } from 'path';
+import { extname, join, resolve } from 'path';
 import { JwtAuthGuard } from 'src/auth/jwt-auth.guard';
 import { TicketsService } from './tickets.service';
 
@@ -25,13 +25,12 @@ export class TicketsController {
       throw new BadRequestException('Filename is required');
     }
 
-    const filePath = join(
-      process.cwd(),
-      'public',
-      'assets',
-      'tickets',
-      filename,
-    );
+    // Path traversal protection
+    const baseDir = resolve(process.cwd(), 'public', 'assets', 'tickets');
+    const filePath = resolve(baseDir, filename);
+    if (!filePath.startsWith(baseDir)) {
+      throw new BadRequestException('Invalid filename');
+    }
 
     const fileExists = fs.existsSync(filePath);
     if (!fileExists) {
@@ -85,7 +84,9 @@ export class TicketsController {
         throw new NotFoundException('Unsupported file type');
     }
     res.setHeader('Content-Type', contentType);
-    res.setHeader('Content-Disposition', `inline; filename="${filename}"`);
+    // Sanitize filename to prevent header injection
+    const safeFilename = filename.replace(/[^a-zA-Z0-9._-]/g, '_');
+    res.setHeader('Content-Disposition', `inline; filename="${safeFilename}"`);
 
     const fileStream = createReadStream(filePath);
     return fileStream.pipe(res);

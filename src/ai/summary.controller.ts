@@ -12,6 +12,7 @@ import { DashboardsService } from 'src/dashboards/dashboards.service';
 import { Permission } from 'src/utils/permissions';
 import { PdfParserService } from './pdfparse.service';
 import { SummaryService } from './summary.service';
+import * as path from 'path';
 
 @Controller('summary')
 export class SummaryController {
@@ -32,9 +33,14 @@ export class SummaryController {
   @UseGuards(JwtAuthGuard)
   async parsePdf(@Body('filePath') filePath: string) {
     try {
-      const text = await this.pdfParserService.parsePdf(
-        `public/assets/documents/${filePath}`,
-      );
+      // Path traversal protection
+      const baseDir = path.resolve(process.cwd(), 'public', 'assets', 'documents');
+      const resolvedPath = path.resolve(baseDir, filePath);
+      if (!resolvedPath.startsWith(baseDir)) {
+        throw new BadRequestException('Invalid file path');
+      }
+
+      const text = await this.pdfParserService.parsePdf(resolvedPath);
 
       if (text === 'File tidak ditemukan') {
         throw new BadRequestException('File tidak ditemukan');

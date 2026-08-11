@@ -45,8 +45,10 @@ export class RateLimiterService {
         return this.ipCache.delete(ip);
     }
 
-    // Optional: reset semua IP
-    resetAll(): void {
+    // Reset semua rate limit
+    resetAll(): number {
+        const count = this.ipCache.size;
         this.ipCache.clear();
+        return count;
     }
 }

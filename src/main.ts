@@ -4,7 +4,7 @@ import * as dotenv from 'dotenv';
 import { ValidationPipe } from '@nestjs/common';
 // import { join } from 'path';
 import { NestExpressApplication } from '@nestjs/platform-express';
-import { ConfigService } from '@nestjs/config';
+import helmet from 'helmet';
 
 dotenv.config();
 
@@ -24,6 +24,12 @@ async function bootstrap() {
 
   const environment = process.env.ENVIRONMENT || 'prod';
 
+  // Trust proxy for correct req.ip when behind reverse proxy
+  app.set('trust proxy', 1);
+
+  // Security headers
+  app.use(helmet());
+
   app.enableCors({
     origin:
       environment === 'dev'
@@ -37,7 +43,7 @@ async function bootstrap() {
           'http://10.30.11.150:3005',
           'http://10.30.11.150:3006',
         ]
-        : ['https://fixhub.peruri.co.id', 'http://10.30.11.150:3000'],
+        : ['https://fixhub.peruri.co.id'],
     credentials: true,
   });
 

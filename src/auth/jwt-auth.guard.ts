@@ -36,6 +36,12 @@ export class JwtAuthGuard implements CanActivate {
     }
 
     try {
+      // Verify JWT signature FIRST (prevents DoS via random token strings hitting DB)
+      const payload = await this.jwtService.verifyAsync(token, {
+        secret: process.env.JWT_SECRET,
+      });
+
+      // Then check DB for token revocation
       const tokenInDb = await this.prisma.jWTToken.findFirst({
         where: { token },
       });
@@ -43,10 +49,6 @@ export class JwtAuthGuard implements CanActivate {
       if (!tokenInDb) {
         throw new UnauthorizedException('Token not found');
       }
-
-      const payload = await this.jwtService.verifyAsync(token, {
-        secret: process.env.JWT_SECRET,
-      });
 
       request['user'] = payload;
 
@@ -77,7 +79,7 @@ export class JwtAuthGuard implements CanActivate {
       });
       const perUserPermission = await this.prisma.permissionsPerUser.findFirst({
         where: {
-          userId: payload.id,
+          userId: payload.user_id,
           module,
           actions: {
             contains: action,

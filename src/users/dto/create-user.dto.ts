@@ -30,10 +30,10 @@ export class CreateUserDto {
   // @IsNotEmpty()
   // username: string;
 
-  @IsOptional()
-  @Type(() => Number)
-  @IsNumber({}, { message: 'role must be a valid number' })
-  role: number;
+  // @IsOptional()
+  // @Type(() => Number)
+  // @IsNumber({}, { message: 'role must be a valid number' })
+  // role: number; // Removed for security - use dedicated admin endpoint
 
   @IsOptional()
   image?: string;
@@ -62,10 +62,10 @@ export class CreateUserDto {
   @IsNumber({}, { message: 'positionId must be a valid number' })
   positionId?: number;
 
-  @IsBoolean()
-  @IsOptional()
-  @Type(() => Boolean)
-  isActive?: boolean;
+  // @IsBoolean()
+  // @IsOptional()
+  // @Type(() => Boolean)
+  // isActive?: boolean; // Removed for security - use /update-status endpoint
 
   @IsOptional()
   @Type(() => Number)

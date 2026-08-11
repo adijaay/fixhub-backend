@@ -10,6 +10,7 @@ import {
   HttpStatus,
   Post,
   Req,
+  UnauthorizedException,
   UploadedFile,
   UseInterceptors,
   ValidationPipe,
@@ -44,7 +45,14 @@ export class AuthController {
       const data = await this.authService.signIn(loginDto, req);
       return data;
     } catch (error) {
-      throw new BadRequestException(error.message);
+      // Log the real error for debugging
+      console.error('Login error:', error.message);
+      // Re-throw UnauthorizedException and BadRequestException as-is
+      if (error instanceof UnauthorizedException || error instanceof BadRequestException) {
+        throw error;
+      }
+      // Generic error message for unexpected errors
+      throw new UnauthorizedException('Invalid credentials');
     }
   }
 
