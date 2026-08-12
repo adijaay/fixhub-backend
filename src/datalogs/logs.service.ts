@@ -14,11 +14,28 @@ export class DataLogsService {
       ];
     }
 
-    if (data.startDate && data.endDate) {
+    if (data.action_type) {
+      where.action_type = { startsWith: data.action_type };
+    }
+
+    const dateFrom = data.date_from || data.startDate;
+    const dateTo = data.date_to || data.endDate;
+
+    if (dateFrom && dateTo) {
       where.created_at = {
-        gte: new Date(data.startDate),
+        gte: new Date(dateFrom),
         lte: new Date(
-          new Date(data.endDate).setDate(new Date(data.endDate).getDate() + 1),
+          new Date(dateTo).setDate(new Date(dateTo).getDate() + 1),
+        ),
+      };
+    } else if (dateFrom) {
+      where.created_at = {
+        gte: new Date(dateFrom),
+      };
+    } else if (dateTo) {
+      where.created_at = {
+        lte: new Date(
+          new Date(dateTo).setDate(new Date(dateTo).getDate() + 1),
         ),
       };
     }
