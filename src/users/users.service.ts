@@ -596,6 +596,7 @@ export class UsersService {
   // }
 
   async getImgUrl(image: string) {
+    if (!image || image === 'null' || image === 'undefined') return null;
     return '/image/' + image;
   }
 

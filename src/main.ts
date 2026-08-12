@@ -27,8 +27,10 @@ async function bootstrap() {
   // Trust proxy for correct req.ip when behind reverse proxy
   app.set('trust proxy', 1);
 
-  // Security headers
-  app.use(helmet());
+  // Security headers — CORP: cross-origin for public image/assets endpoints
+  app.use(helmet({
+    crossOriginResourcePolicy: { policy: "cross-origin" },
+  }));
 
   app.enableCors({
     origin:

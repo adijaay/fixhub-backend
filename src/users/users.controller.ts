@@ -430,7 +430,6 @@ export class UsersController {
     }
   }
 
-  @UseGuards(JwtAuthGuard)
   @Get('/image/:filename')
   async getImage(@Param('filename') filename: string, @Res() res: Response) {
     if (!filename) {
