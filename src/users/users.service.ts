@@ -984,7 +984,7 @@ export class UsersService {
     // Get IPs that failed login for this user (by email, case-insensitive)
     const failedAttempts = await prisma.loginAttempts.findMany({
       where: {
-        email: { equals: normalizedEmail, mode: 'insensitive' },
+        email: { equals: normalizedEmail },
         success: false,
       },
       select: { ip: true },
@@ -1005,7 +1005,7 @@ export class UsersService {
       // Delete only FAILED login attempts by email (case-insensitive)
       await tx.loginAttempts.deleteMany({
         where: {
-          email: { equals: normalizedEmail, mode: 'insensitive' },
+          email: { equals: normalizedEmail },
           success: false,
         },
       });

@@ -13,15 +13,18 @@ export class OwnerService {
     const where: any = {};
 
     if (data.search) {
-      where.OR = [{ name: { contains: data.search }, unit_code: { contains: data.search } }];
+      where.OR = [{ name: { contains: data.search } }, { unit_code: { contains: data.search } }];
     }
-    const isParent = data.isParent;
 
-    if (isParent) {
-      if (data.isParent == true) {
-        where.parent_id = { not: null };
-      } else {
+    // Filter by parent_id (for department/section filtering)
+    if (data.parent_id !== undefined && data.parent_id !== null && data.parent_id !== '') {
+      where.parent_id = Number(data.parent_id);
+    } else if (data.isParent !== undefined) {
+      // isParent=true means top-level (parent_id IS NULL)
+      if (data.isParent == true || data.isParent === 'true') {
         where.parent_id = null;
+      } else {
+        where.parent_id = { not: null };
       }
     }
 
