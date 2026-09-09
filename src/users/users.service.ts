@@ -969,6 +969,28 @@ export class UsersService {
   async unlockUser(id: number, logs?: any) {
     const prisma = this.prisma;
 
+    // Get user email first
+    const userBefore = await prisma.user.findUnique({
+      where: { id: id },
+      select: { email: true },
+    });
+
+    if (!userBefore) {
+      throw new NotFoundException('User not found');
+    }
+
+    // Get IPs that failed login for this user
+    const failedAttempts = await prisma.loginAttempts.findMany({
+      where: {
+        email: userBefore.email,
+        success: false,
+      },
+      select: { ip: true },
+      distinct: ['ip'],
+    });
+
+    const ipsToReset = failedAttempts.map((a) => a.ip);
+
     const transaction = await prisma.$transaction(async (tx) => {
       const user = await tx.user.update({
         where: { id: id },
@@ -998,7 +1020,7 @@ export class UsersService {
       return user;
     });
 
-    return transaction;
+    return { user: transaction, ipsToReset };
   }
 
   async updateStatus(id: number, isActive: boolean, logs?: any) {
