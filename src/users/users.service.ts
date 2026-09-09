@@ -966,6 +966,41 @@ export class UsersService {
     return transaction;
   }
 
+  async unlockUser(id: number, logs?: any) {
+    const prisma = this.prisma;
+
+    const transaction = await prisma.$transaction(async (tx) => {
+      const user = await tx.user.update({
+        where: { id: id },
+        data: {
+          lockedUntil: null,
+          failedAttempts: 0,
+        },
+      });
+
+      await tx.loginAttempts.deleteMany({
+        where: { userId: id },
+      });
+
+      const { password, ...rest } = user;
+
+      if (logs) {
+        await this.logService.updateLog(
+          logs.item_id,
+          logs.item_type,
+          logs.old_value,
+          rest,
+          logs.userId,
+          tx,
+        );
+      }
+
+      return user;
+    });
+
+    return transaction;
+  }
+
   async updateStatus(id: number, isActive: boolean, logs?: any) {
     const prisma = this.prisma;
 

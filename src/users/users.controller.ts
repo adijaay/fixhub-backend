@@ -619,6 +619,46 @@ export class UsersController {
   }
 
   @UseGuards(JwtAuthGuard)
+  @Put('/unlock')
+  @Permission('users', 'u')
+  async unlockUser(@Query('id') id: number, @Request() req: any) {
+    try {
+      if (!id) {
+        throw new BadRequestException('id is required');
+      }
+
+      const userId = Number(id);
+      const user = await this.usersService.findOne(userId);
+
+      if (!user) {
+        throw new NotFoundException('User #' + id + ' not found');
+      }
+
+      const currentUserId = req.user.user_id;
+
+      const log = {
+        item_id: userId,
+        item_type: Table.user,
+        old_value: { lockedUntil: user.lockedUntil, failedAttempts: user.failedAttempts },
+        userId: currentUserId,
+      };
+
+      const result = await this.usersService.unlockUser(userId, log);
+
+      // eslint-disable-next-line @typescript-eslint/no-unused-vars
+      const { password, ...rest } = result;
+
+      return {
+        statusCode: 200,
+        message: 'User unlocked successfully',
+        data: rest,
+      };
+    } catch (error) {
+      return handleError(error, 'Error unlocking user');
+    }
+  }
+
+  @UseGuards(JwtAuthGuard)
   @Put('/change-password')
   async changePassword(@Body() body: ChangePasswordDto, @Request() req: any) {
     try {
