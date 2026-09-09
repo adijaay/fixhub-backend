@@ -103,23 +103,23 @@ export class AuthService {
       const ipLimited = await this.rateLimiterService.checkIpRateLimit(userIp);
       if (ipLimited) {
         await this.logFailedAttempt(userIp, data.email, null, userAgent, 'IP rate limit exceeded');
-        throw new UnauthorizedException('Invalid credentials');
+        throw new UnauthorizedException('Too many login attempts from this device. Please try again later.');
       }
 
       // ===== 2. USER ACCOUNT RATE LIMITING =====
       // Check if user account is locked
       const userLocked = await this.userRateLimiterService.isUserLocked(data.email);
       if (userLocked.locked) {
-        await this.logFailedAttempt(userIp, data.email, user.id, userAgent, 'Account locked');
-        throw new UnauthorizedException('Invalid credentials');
+        await this.logFailedAttempt(userIp, data.email, user?.id, userAgent, 'Account locked');
+        throw new UnauthorizedException('Account is locked due to too many failed login attempts. Please contact admin to unlock.');
       }
 
       // Check user-specific rate limiting
       const userLimited = await this.userRateLimiterService.checkUserRateLimit(data.email);
       if (userLimited) {
         await this.userRateLimiterService.lockUser(data.email);
-        await this.logFailedAttempt(userIp, data.email, user.id, userAgent, 'Too many failed attempts - account locked');
-        throw new UnauthorizedException('Invalid credentials');
+        await this.logFailedAttempt(userIp, data.email, user?.id, userAgent, 'Too many failed attempts - account locked');
+        throw new UnauthorizedException('Account is locked due to too many failed login attempts. Please contact admin to unlock.');
       }
 
       // ===== 2. USER EXISTENCE CHECK =====

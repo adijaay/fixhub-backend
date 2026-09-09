@@ -643,15 +643,22 @@ export class UsersController {
         userId: currentUserId,
       };
 
-      const result = await this.usersService.unlockUser(userId, log);
+      const { user: unlockedUser, ipsToReset } = await this.usersService.unlockUser(userId, log);
+
+      // Reset IP rate limits for IPs that failed login for this user
+      let resetIps = 0;
+      for (const ip of ipsToReset) {
+        if (this.RateLimiterService.resetIp(ip)) resetIps++;
+      }
 
       // eslint-disable-next-line @typescript-eslint/no-unused-vars
-      const { password, ...rest } = result;
+      const { password, ...rest } = unlockedUser;
 
       return {
         statusCode: 200,
         message: 'User unlocked successfully',
         data: rest,
+        resetIps,
       };
     } catch (error) {
       return handleError(error, 'Error unlocking user');
