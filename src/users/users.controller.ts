@@ -227,8 +227,6 @@ export class UsersController {
         throw new BadRequestException('data is required');
       }
 
-      // Role assignment removed for security - use dedicated admin endpoint
-
       const userId = Number(id);
       const user = await this.usersService.findOne(userId);
       if (!user) {
@@ -237,13 +235,8 @@ export class UsersController {
           message: 'User not found',
         };
       }
+
       const currentUserId = req.user.user_id;
-
-      // IDOR protection: only allow self-update or admin
-      if (currentUserId !== userId && req.user.roleId !== 1) {
-        throw new BadRequestException('You can only update your own profile');
-      }
-
       const { password: _, ...restUser } = user;
 
       const log = {

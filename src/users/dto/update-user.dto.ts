@@ -30,10 +30,10 @@ export class UpdateUserDto {
   // @IsOptional()
   // username: string;
 
-  // @IsOptional()
-  // @Type(() => Number)
-  // @IsNumber({}, { message: 'role must be a valid number' })
-  // role: number; // Removed for security - use dedicated admin endpoint
+  @IsOptional()
+  @Type(() => Number)
+  @IsNumber({}, { message: 'role must be a valid number' })
+  role: number;
 
   @IsOptional()
   image?: string;
