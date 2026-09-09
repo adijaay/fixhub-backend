@@ -979,10 +979,12 @@ export class UsersService {
       throw new NotFoundException('User not found');
     }
 
-    // Get IPs that failed login for this user
+    const normalizedEmail = userBefore.email.trim().toLowerCase();
+
+    // Get IPs that failed login for this user (by email, case-insensitive)
     const failedAttempts = await prisma.loginAttempts.findMany({
       where: {
-        email: userBefore.email,
+        email: { equals: normalizedEmail, mode: 'insensitive' },
         success: false,
       },
       select: { ip: true },
@@ -1000,8 +1002,12 @@ export class UsersService {
         },
       });
 
+      // Delete only FAILED login attempts by email (case-insensitive)
       await tx.loginAttempts.deleteMany({
-        where: { userId: id },
+        where: {
+          email: { equals: normalizedEmail, mode: 'insensitive' },
+          success: false,
+        },
       });
 
       const { password, ...rest } = user;
