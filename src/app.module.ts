@@ -34,6 +34,8 @@ import { UserAvailabilityModule } from './user-availability/user-availability.mo
 import { NoDocumentGeneratorModule } from './no_document_generator/no_document_generator.module';
 import { Crmsv2Module } from './crmsv2/crmsv2.module';
 import { TendersModule } from './tenders/tenders.module';
+import { TasksModule } from './tasks/tasks.module';
+import { WorkspacesModule } from './workspaces/workspaces.module';
 
 @Module({
   imports: [
@@ -71,6 +73,8 @@ import { TendersModule } from './tenders/tenders.module';
     NoDocumentGeneratorModule,
     Crmsv2Module,
     TendersModule,
+    TasksModule,
+    WorkspacesModule,
     // ServeStaticModule.forRoot({
     //   rootPath: join(__dirname, '..', '..', 'public'),
     //   serveRoot: '/files/',

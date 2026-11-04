@@ -107,6 +107,10 @@ model User {
   CRMSv2Notifications CRMSv2_Notification[]
   tenderUsers         TenderUsers[]
   UserDocs            UserDocs[]
+  taskAssignee        Task[]              @relation("taskAssignee")
+  taskCreator         Task[]              @relation("taskCreator")
+  workspaceCreator    Workspace[]         @relation("workspaceCreator")
+  workspaceMembers    WorkspaceMember[]
 
   @@map("users")
 }
@@ -1206,6 +1210,8 @@ model MD_Owner {
   ATS              ATS[]
   User             User[]
   standardPolicies Standard_Policy[]
+  Task             Task[] @relation("taskDepartment")
+  Workspace        Workspace[] @relation("workspaceDepartment")
 
   @@map("md_owner")
 }
@@ -1653,4 +1659,81 @@ model CRMSv2_Notification {
   @@index([changeRequestId])
   @@index([userId, isRead])
   @@map("crmsv2_notifications")
+}
+
+enum TaskStatus {
+  BACKLOG
+  TO_DO
+  IN_PROGRESS
+  REVIEW
+  DONE
+}
+
+enum TaskPriority {
+  LOW
+  MEDIUM
+  HIGH
+  CRITICAL
+}
+
+model Task {
+  id            Int          @id @default(autoincrement())
+  title         String
+  description   String?      @db.Text
+  status        TaskStatus   @default(BACKLOG)
+  priority      TaskPriority @default(MEDIUM)
+  due_date      DateTime?
+  assignee_id   Int?
+  creator_id    Int
+  department_id Int?
+  workspace_id  Int?
+  order         Int          @default(0)
+  created_at    DateTime     @default(now())
+  updated_at    DateTime?    @updatedAt
+  deleted_at    DateTime?
+
+  assignee   User?        @relation("taskAssignee", fields: [assignee_id], references: [id])
+  creator    User         @relation("taskCreator", fields: [creator_id], references: [id])
+  department MD_Owner?    @relation("taskDepartment", fields: [department_id], references: [id])
+  workspace  Workspace?   @relation(fields: [workspace_id], references: [id])
+
+  @@index([department_id])
+  @@index([assignee_id])
+  @@index([status])
+  @@index([workspace_id])
+  @@map("tasks")
+}
+
+model Workspace {
+  id            Int      @id @default(autoincrement())
+  name          String
+  description   String?  @db.Text
+  creator_id    Int
+  department_id Int
+  created_at    DateTime @default(now())
+  updated_at    DateTime? @updatedAt
+  deleted_at    DateTime?
+
+  creator    User              @relation("workspaceCreator", fields: [creator_id], references: [id])
+  department MD_Owner          @relation("workspaceDepartment", fields: [department_id], references: [id])
+  members    WorkspaceMember[]
+  tasks      Task[]
+
+  @@index([department_id])
+  @@index([creator_id])
+  @@map("workspaces")
+}
+
+model WorkspaceMember {
+  id          Int      @id @default(autoincrement())
+  workspaceId Int
+  userId      Int
+  role        String   @default("member")
+  joined_at   DateTime @default(now())
+
+  workspace Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([workspaceId, userId])
+  @@map("workspace_members")
 }

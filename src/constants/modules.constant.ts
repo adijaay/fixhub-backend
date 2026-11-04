@@ -40,7 +40,8 @@ export const ModulesConstant = [
   'client',
   'ndoc_generator',
   'crmsv2',
-  'sop_assistant'
+  'sop_assistant',
+  'tasks'
 ];
 
 export const ModuleConstantKey = {
@@ -87,4 +88,5 @@ export const ModuleConstantKey = {
   crmsv2: 'crmsv2',
   tender: 'tender',
   sop_assistant: 'sop_assistant',
+  tasks: 'tasks',
 };
