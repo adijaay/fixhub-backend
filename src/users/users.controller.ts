@@ -794,9 +794,9 @@ export class UsersController {
   @Post('reset-rate-limit-ip')
   async resetRateLimitIp(@Body() body: { ip?: string, all?: boolean }) {
     if (body.all) {
-      const count = await this.RateLimiterService.resetAll();
+      const result = await this.RateLimiterService.resetAll();
       return {
-        message: `Rate limit for ${count} IP(s) reset successfully`,
+        message: `Rate limit for ${result.count} IP(s) reset successfully`,
       };
     }
 
