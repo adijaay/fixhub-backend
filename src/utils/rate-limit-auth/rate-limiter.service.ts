@@ -30,13 +30,13 @@ export class RateLimiterService {
         });
     }
 
-    async resetIp(ip: string): Promise<number> {
+    async resetIp(ip: string): Promise<{ count: number }> {
         return this.prisma.loginAttempts.deleteMany({
             where: { ip },
         });
     }
 
-    async resetAll(): Promise<number> {
+    async resetAll(): Promise<{ count: number }> {
         const windowStart = new Date(Date.now() - 15 * 60 * 1000);
         return this.prisma.loginAttempts.deleteMany({
             where: { attemptedAt: { gte: windowStart } },
