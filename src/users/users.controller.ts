@@ -648,7 +648,8 @@ export class UsersController {
       // Reset IP rate limits for IPs that failed login for this user
       let resetIps = 0;
       for (const ip of ipsToReset) {
-        if (this.RateLimiterService.resetIp(ip)) resetIps++;
+        const result = await this.RateLimiterService.resetIp(ip);
+        if (result.count > 0) resetIps++;
       }
 
       // eslint-disable-next-line @typescript-eslint/no-unused-vars
@@ -793,7 +794,7 @@ export class UsersController {
   @Post('reset-rate-limit-ip')
   async resetRateLimitIp(@Body() body: { ip?: string, all?: boolean }) {
     if (body.all) {
-      const count = this.RateLimiterService.resetAll();
+      const count = await this.RateLimiterService.resetAll();
       return {
         message: `Rate limit for ${count} IP(s) reset successfully`,
       };
@@ -801,8 +802,8 @@ export class UsersController {
 
     if (body.ip) {
       const ip = body.ip;
-      const result = this.RateLimiterService.resetIp(ip);
-      if (!result) {
+      const result = await this.RateLimiterService.resetIp(ip);
+      if (result.count === 0) {
         throw new NotFoundException('No rate limit data found for the specified IP');
       }
       return {
