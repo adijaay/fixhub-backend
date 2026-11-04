@@ -91,13 +91,28 @@ export class JwtAuthGuard implements CanActivate {
         return true;
       }
 
-      if (!hasPermission) {
-        const actionDescription = actionMapping[action] || action;
-
-        throw new ForbiddenException(
-          `You do not have permission to ${actionDescription} on ${module}`,
-        );
+      // Workspace owners/admins bypass global permissions for workspace-scoped modules
+      const workspaceScopedModules = ['tasks', 'incidents', 'problems', 'change_request'];
+      if (workspaceScopedModules.includes(module)) {
+        const workspaceId = request.body?.workspace_id || request.query?.workspace_id;
+        if (workspaceId) {
+          const membership = await this.prisma.workspaceMember.findFirst({
+            where: {
+              workspaceId: Number(workspaceId),
+              userId: payload.user_id,
+              role: { in: ['owner', 'admin'] },
+            },
+          });
+          if (membership) {
+            return true;
+          }
+        }
       }
+
+      const actionDescription = actionMapping[action] || action;
+      throw new ForbiddenException(
+        `You do not have permission to ${actionDescription} on ${module}`,
+      );
     } catch (error) {
       if (error.name === 'TokenExpiredError') {
         throw new UnauthorizedException('Token has expired');

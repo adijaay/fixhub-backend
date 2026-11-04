@@ -269,7 +269,12 @@ export class AuthService {
       return {
         status: 'true',
         access_token: token,
-        user: { ...resultWithoutRole, roleName: Role?.name ?? null },
+        user: {
+          ...resultWithoutRole,
+          roleName: Role?.name ?? null,
+          department_id: result.department_id,
+          department_name: department?.name ?? null,
+        },
       };
 
     } catch (error) {
