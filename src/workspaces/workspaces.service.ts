@@ -373,10 +373,38 @@ export class WorkspacesService {
   async getColumns(workspaceId: number, userId: number) {
     await this.findOne(workspaceId, userId);
 
-    return this.prisma.workspaceColumn.findMany({
+    let columns = await this.prisma.workspaceColumn.findMany({
       where: { workspace_id: workspaceId },
       orderBy: { order: 'asc' },
     });
+
+    // Auto-create default columns if none exist
+    if (columns.length === 0) {
+      const DEFAULT_COLUMNS = [
+        { name: 'Backlog', color: '#6b7280', is_default: true },
+        { name: 'To Do', color: '#003B71', is_default: false },
+        { name: 'In Progress', color: '#FFD700', is_default: false },
+        { name: 'Review', color: '#001F3F', is_default: false },
+        { name: 'Done', color: '#002B5C', is_default: false },
+      ];
+
+      for (let i = 0; i < DEFAULT_COLUMNS.length; i++) {
+        await this.prisma.workspaceColumn.create({
+          data: {
+            workspace_id: workspaceId,
+            ...DEFAULT_COLUMNS[i],
+            order: i,
+          },
+        });
+      }
+
+      columns = await this.prisma.workspaceColumn.findMany({
+        where: { workspace_id: workspaceId },
+        orderBy: { order: 'asc' },
+      });
+    }
+
+    return columns;
   }
 
   async createColumn(workspaceId: number, dto: any, userId: number) {

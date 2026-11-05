@@ -159,13 +159,27 @@ export class TasksService {
     });
   }
 
-  async move(id: number, status: any, order: number) {
+  async move(id: number, status: any, order: number, userId: number) {
     const task = await this.prisma.task.findUnique({
       where: { id, deleted_at: null },
     });
 
     if (!task) {
       throw new NotFoundException('Task not found');
+    }
+
+    // Check if user is member of the workspace
+    if (task.workspace_id) {
+      const membership = await this.prisma.workspaceMember.findFirst({
+        where: {
+          workspaceId: task.workspace_id,
+          userId: userId,
+        },
+      });
+
+      if (!membership) {
+        throw new ForbiddenException('You are not a member of this workspace');
+      }
     }
 
     return this.prisma.task.update({
