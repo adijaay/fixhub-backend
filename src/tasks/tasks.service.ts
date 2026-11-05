@@ -20,15 +20,6 @@ export class TasksService {
       throw new ForbiddenException('You are not a member of this workspace');
     }
 
-    const user = await this.prisma.user.findUnique({
-      where: { id: userId },
-      select: { department_id: true },
-    });
-
-    if (!user?.department_id) {
-      throw new NotFoundException('User department not found');
-    }
-
     return this.prisma.task.create({
       data: {
         title: dto.title,
@@ -37,7 +28,6 @@ export class TasksService {
         due_date: dto.due_date ? new Date(dto.due_date) : null,
         assignee_id: dto.assignee_id,
         creator_id: userId,
-        department_id: user.department_id,
         workspace_id: dto.workspace_id,
         status: dto.status || 'BACKLOG',
       },
@@ -159,13 +149,27 @@ export class TasksService {
     });
   }
 
-  async move(id: number, status: any, order: number) {
+  async move(id: number, status: any, order: number, userId: number) {
     const task = await this.prisma.task.findUnique({
       where: { id, deleted_at: null },
     });
 
     if (!task) {
       throw new NotFoundException('Task not found');
+    }
+
+    // Check if user is member of the workspace
+    if (task.workspace_id) {
+      const membership = await this.prisma.workspaceMember.findFirst({
+        where: {
+          workspaceId: task.workspace_id,
+          userId: userId,
+        },
+      });
+
+      if (!membership) {
+        throw new ForbiddenException('You are not a member of this workspace');
+      }
     }
 
     return this.prisma.task.update({

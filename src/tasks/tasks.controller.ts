@@ -130,7 +130,6 @@ export class TasksController {
 
   @UseGuards(JwtAuthGuard)
   @Patch(':id/move')
-  @Permission(ModuleConstantKey.tasks, 'u')
   async move(
     @Param('id', ParseIntPipe) id: number,
     @Body() dto: MoveTaskDto,
@@ -138,7 +137,7 @@ export class TasksController {
   ) {
     try {
       const userId = req.user.user_id;
-      const task = await this.tasksService.move(id, dto.status, dto.order);
+      const task = await this.tasksService.move(id, dto.status, dto.order, userId);
 
       return {
         statusCode: 200,

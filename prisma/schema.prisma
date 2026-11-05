@@ -1680,7 +1680,7 @@ model Task {
   id            Int          @id @default(autoincrement())
   title         String
   description   String?      @db.Text
-  status        TaskStatus   @default(BACKLOG)
+  status        String       @default("Backlog")
   priority      TaskPriority @default(MEDIUM)
   due_date      DateTime?
   assignee_id   Int?
@@ -1709,19 +1709,36 @@ model Workspace {
   name          String
   description   String?  @db.Text
   creator_id    Int
-  department_id Int
+  department_id Int?
   created_at    DateTime @default(now())
   updated_at    DateTime? @updatedAt
   deleted_at    DateTime?
 
   creator    User              @relation("workspaceCreator", fields: [creator_id], references: [id])
-  department MD_Owner          @relation("workspaceDepartment", fields: [department_id], references: [id])
+  department MD_Owner?         @relation("workspaceDepartment", fields: [department_id], references: [id])
   members    WorkspaceMember[]
   tasks      Task[]
+  columns    WorkspaceColumn[]
 
   @@index([department_id])
   @@index([creator_id])
   @@map("workspaces")
+}
+
+model WorkspaceColumn {
+  id           Int       @id @default(autoincrement())
+  workspace_id Int
+  name         String
+  color        String    @default("#6b7280")
+  order        Int       @default(0)
+  is_default   Boolean   @default(false)
+  created_at   DateTime  @default(now())
+  updated_at   DateTime  @updatedAt
+
+  workspace    Workspace @relation(fields: [workspace_id], references: [id], onDelete: Cascade)
+
+  @@index([workspace_id])
+  @@map("workspace_columns")
 }
 
 model WorkspaceMember {
