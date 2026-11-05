@@ -1709,13 +1709,13 @@ model Workspace {
   name          String
   description   String?  @db.Text
   creator_id    Int
-  department_id Int
+  department_id Int?
   created_at    DateTime @default(now())
   updated_at    DateTime? @updatedAt
   deleted_at    DateTime?
 
   creator    User              @relation("workspaceCreator", fields: [creator_id], references: [id])
-  department MD_Owner          @relation("workspaceDepartment", fields: [department_id], references: [id])
+  department MD_Owner?         @relation("workspaceDepartment", fields: [department_id], references: [id])
   members    WorkspaceMember[]
   tasks      Task[]
   columns    WorkspaceColumn[]

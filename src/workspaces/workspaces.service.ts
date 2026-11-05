@@ -9,15 +9,6 @@ export class WorkspacesService {
   constructor(private prisma: PrismaService) {}
 
   async create(dto: CreateWorkspaceDto, userId: number) {
-    const user = await this.prisma.user.findUnique({
-      where: { id: userId },
-      select: { department_id: true },
-    });
-
-    if (!user?.department_id) {
-      throw new ForbiddenException('User department not found');
-    }
-
     const DEFAULT_COLUMNS = [
       { name: 'Backlog', color: '#6b7280', is_default: true },
       { name: 'To Do', color: '#003B71', is_default: false },
@@ -31,7 +22,6 @@ export class WorkspacesService {
         name: dto.name,
         description: dto.description,
         creator_id: userId,
-        department_id: user.department_id,
         members: {
           create: {
             userId: userId,
