@@ -18,6 +18,14 @@ export class WorkspacesService {
       throw new ForbiddenException('User department not found');
     }
 
+    const DEFAULT_COLUMNS = [
+      { name: 'Backlog', color: '#6b7280', is_default: true },
+      { name: 'To Do', color: '#003B71', is_default: false },
+      { name: 'In Progress', color: '#FFD700', is_default: false },
+      { name: 'Review', color: '#001F3F', is_default: false },
+      { name: 'Done', color: '#002B5C', is_default: false },
+    ];
+
     const workspace = await this.prisma.workspace.create({
       data: {
         name: dto.name,
@@ -29,6 +37,14 @@ export class WorkspacesService {
             userId: userId,
             role: 'owner',
           },
+        },
+        columns: {
+          create: DEFAULT_COLUMNS.map((col, i) => ({
+            name: col.name,
+            color: col.color,
+            order: i,
+            is_default: col.is_default,
+          })),
         },
       },
       include: {
@@ -55,6 +71,9 @@ export class WorkspacesService {
               },
             },
           },
+        },
+        columns: {
+          orderBy: { order: 'asc' },
         },
       },
     });
@@ -349,5 +368,172 @@ export class WorkspacesService {
         },
       },
     });
+  }
+
+  async getColumns(workspaceId: number, userId: number) {
+    await this.findOne(workspaceId, userId);
+
+    return this.prisma.workspaceColumn.findMany({
+      where: { workspace_id: workspaceId },
+      orderBy: { order: 'asc' },
+    });
+  }
+
+  async createColumn(workspaceId: number, dto: any, userId: number) {
+    const workspace = await this.findOne(workspaceId, userId);
+
+    const isOwnerOrAdmin = workspace.members.some(
+      (m) => m.userId === userId && (m.role === 'owner' || m.role === 'admin'),
+    );
+    if (!isOwnerOrAdmin) {
+      throw new ForbiddenException('Only workspace owner or admin can manage columns');
+    }
+
+    const existingColumn = await this.prisma.workspaceColumn.findFirst({
+      where: {
+        workspace_id: workspaceId,
+        name: dto.name,
+      },
+    });
+
+    if (existingColumn) {
+      throw new ForbiddenException('Column name already exists');
+    }
+
+    const maxOrder = await this.prisma.workspaceColumn.aggregate({
+      where: { workspace_id: workspaceId },
+      _max: { order: true },
+    });
+
+    return this.prisma.workspaceColumn.create({
+      data: {
+        workspace_id: workspaceId,
+        name: dto.name,
+        color: dto.color || '#6b7280',
+        order: (maxOrder._max.order || 0) + 1,
+        is_default: dto.is_default || false,
+      },
+    });
+  }
+
+  async updateColumn(workspaceId: number, columnId: number, dto: any, userId: number) {
+    const workspace = await this.findOne(workspaceId, userId);
+
+    const isOwnerOrAdmin = workspace.members.some(
+      (m) => m.userId === userId && (m.role === 'owner' || m.role === 'admin'),
+    );
+    if (!isOwnerOrAdmin) {
+      throw new ForbiddenException('Only workspace owner or admin can manage columns');
+    }
+
+    const column = await this.prisma.workspaceColumn.findUnique({
+      where: { id: columnId },
+    });
+
+    if (!column || column.workspace_id !== workspaceId) {
+      throw new NotFoundException('Column not found');
+    }
+
+    if (dto.name) {
+      const existingColumn = await this.prisma.workspaceColumn.findFirst({
+        where: {
+          workspace_id: workspaceId,
+          name: dto.name,
+          id: { not: columnId },
+        },
+      });
+
+      if (existingColumn) {
+        throw new ForbiddenException('Column name already exists');
+      }
+    }
+
+    return this.prisma.workspaceColumn.update({
+      where: { id: columnId },
+      data: {
+        ...(dto.name !== undefined && { name: dto.name }),
+        ...(dto.color !== undefined && { color: dto.color }),
+        ...(dto.order !== undefined && { order: dto.order }),
+        ...(dto.is_default !== undefined && { is_default: dto.is_default }),
+      },
+    });
+  }
+
+  async deleteColumn(workspaceId: number, columnId: number, userId: number) {
+    const workspace = await this.findOne(workspaceId, userId);
+
+    const isOwnerOrAdmin = workspace.members.some(
+      (m) => m.userId === userId && (m.role === 'owner' || m.role === 'admin'),
+    );
+    if (!isOwnerOrAdmin) {
+      throw new ForbiddenException('Only workspace owner or admin can manage columns');
+    }
+
+    const column = await this.prisma.workspaceColumn.findUnique({
+      where: { id: columnId },
+    });
+
+    if (!column || column.workspace_id !== workspaceId) {
+      throw new NotFoundException('Column not found');
+    }
+
+    const defaultColumn = await this.prisma.workspaceColumn.findFirst({
+      where: {
+        workspace_id: workspaceId,
+        is_default: true,
+        id: { not: columnId },
+      },
+    });
+
+    if (!defaultColumn) {
+      throw new ForbiddenException('Cannot delete column. Set another column as default first');
+    }
+
+    await this.prisma.task.updateMany({
+      where: {
+        workspace_id: workspaceId,
+        status: column.name,
+      },
+      data: {
+        status: defaultColumn.name,
+      },
+    });
+
+    return this.prisma.workspaceColumn.delete({
+      where: { id: columnId },
+    });
+  }
+
+  async reorderColumns(workspaceId: number, columnIds: number[], userId: number) {
+    const workspace = await this.findOne(workspaceId, userId);
+
+    const isOwnerOrAdmin = workspace.members.some(
+      (m) => m.userId === userId && (m.role === 'owner' || m.role === 'admin'),
+    );
+    if (!isOwnerOrAdmin) {
+      throw new ForbiddenException('Only workspace owner or admin can manage columns');
+    }
+
+    const columns = await this.prisma.workspaceColumn.findMany({
+      where: { workspace_id: workspaceId },
+    });
+
+    const columnIdSet = new Set(columns.map((c) => c.id));
+    for (const id of columnIds) {
+      if (!columnIdSet.has(id)) {
+        throw new NotFoundException(`Column ${id} not found in this workspace`);
+      }
+    }
+
+    const updates = columnIds.map((id, index) =>
+      this.prisma.workspaceColumn.update({
+        where: { id },
+        data: { order: index },
+      }),
+    );
+
+    await this.prisma.$transaction(updates);
+
+    return this.getColumns(workspaceId, userId);
   }
 }

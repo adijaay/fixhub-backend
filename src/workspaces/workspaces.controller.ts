@@ -15,6 +15,9 @@ import { WorkspacesService } from './workspaces.service';
 import { CreateWorkspaceDto } from './dto/create-workspace.dto';
 import { UpdateWorkspaceDto } from './dto/update-workspace.dto';
 import { AddMemberDto } from './dto/add-member.dto';
+import { CreateColumnDto } from './dto/create-column.dto';
+import { UpdateColumnDto } from './dto/update-column.dto';
+import { ReorderColumnsDto } from './dto/reorder-columns.dto';
 
 @Controller('workspaces')
 @UseGuards(JwtAuthGuard)
@@ -128,6 +131,76 @@ export class WorkspacesController {
       statusCode: 200,
       message: 'Member role updated successfully',
       data: member,
+    };
+  }
+
+  @Get(':id/columns')
+  async getColumns(@Param('id', ParseIntPipe) id: number, @Request() req) {
+    const userId = req.user.user_id;
+    const columns = await this.workspacesService.getColumns(id, userId);
+    return {
+      statusCode: 200,
+      data: columns,
+    };
+  }
+
+  @Post(':id/columns')
+  async createColumn(
+    @Param('id', ParseIntPipe) id: number,
+    @Body() dto: CreateColumnDto,
+    @Request() req,
+  ) {
+    const userId = req.user.user_id;
+    const column = await this.workspacesService.createColumn(id, dto, userId);
+    return {
+      statusCode: 201,
+      message: 'Column created successfully',
+      data: column,
+    };
+  }
+
+  @Patch(':id/columns/:columnId')
+  async updateColumn(
+    @Param('id', ParseIntPipe) id: number,
+    @Param('columnId', ParseIntPipe) columnId: number,
+    @Body() dto: UpdateColumnDto,
+    @Request() req,
+  ) {
+    const userId = req.user.user_id;
+    const column = await this.workspacesService.updateColumn(id, columnId, dto, userId);
+    return {
+      statusCode: 200,
+      message: 'Column updated successfully',
+      data: column,
+    };
+  }
+
+  @Delete(':id/columns/:columnId')
+  async deleteColumn(
+    @Param('id', ParseIntPipe) id: number,
+    @Param('columnId', ParseIntPipe) columnId: number,
+    @Request() req,
+  ) {
+    const userId = req.user.user_id;
+    await this.workspacesService.deleteColumn(id, columnId, userId);
+    return {
+      statusCode: 200,
+      message: 'Column deleted successfully',
+    };
+  }
+
+  @Post(':id/columns/reorder')
+  async reorderColumns(
+    @Param('id', ParseIntPipe) id: number,
+    @Body() dto: ReorderColumnsDto,
+    @Request() req,
+  ) {
+    const userId = req.user.user_id;
+    const columns = await this.workspacesService.reorderColumns(id, dto.columnIds, userId);
+    return {
+      statusCode: 200,
+      message: 'Columns reordered successfully',
+      data: columns,
     };
   }
 }
