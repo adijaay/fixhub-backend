@@ -9,6 +9,18 @@ export class WorkspacesService {
   constructor(private prisma: PrismaService) {}
 
   async create(dto: CreateWorkspaceDto, userId: number) {
+    const MAX_WORKSPACES_PER_USER = 5;
+
+    const ownedCount = await this.prisma.workspaceMember.count({
+      where: { userId, role: 'owner', workspace: { deleted_at: null } },
+    });
+
+    if (ownedCount >= MAX_WORKSPACES_PER_USER) {
+      throw new ForbiddenException(
+        `Maximum ${MAX_WORKSPACES_PER_USER} workspaces allowed per user`,
+      );
+    }
+
     const DEFAULT_COLUMNS = [
       { name: 'Backlog', color: '#6b7280', is_default: true },
       { name: 'To Do', color: '#003B71', is_default: false },

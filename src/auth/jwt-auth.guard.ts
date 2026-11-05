@@ -94,7 +94,26 @@ export class JwtAuthGuard implements CanActivate {
       // Workspace owners/admins bypass global permissions for workspace-scoped modules
       const workspaceScopedModules = ['tasks', 'incidents', 'problems', 'change_request'];
       if (workspaceScopedModules.includes(module)) {
-        const workspaceId = request.body?.workspace_id || request.query?.workspace_id;
+        let workspaceId = request.body?.workspace_id || request.query?.workspace_id;
+
+        // If workspace_id not in body/query, look it up from the record by params.id
+        if (!workspaceId && request.params?.id) {
+          const modelMap: Record<string, string> = {
+            tasks: 'task',
+            incidents: 'incident',
+            problems: 'problem',
+            change_request: 'changeRequest',
+          };
+          const modelName = modelMap[module];
+          if (modelName) {
+            const record = await (this.prisma as any)[modelName].findUnique({
+              where: { id: Number(request.params.id) },
+              select: { workspace_id: true },
+            });
+            workspaceId = record?.workspace_id;
+          }
+        }
+
         if (workspaceId) {
           const membership = await this.prisma.workspaceMember.findFirst({
             where: {
