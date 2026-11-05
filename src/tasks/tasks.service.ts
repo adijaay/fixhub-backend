@@ -29,7 +29,7 @@ export class TasksService {
         assignee_id: dto.assignee_id,
         creator_id: userId,
         workspace_id: dto.workspace_id,
-        status: dto.status || 'BACKLOG',
+        status: dto.status || 'Backlog',
       },
       include: {
         assignee: { select: { id: true, name: true, email: true } },
