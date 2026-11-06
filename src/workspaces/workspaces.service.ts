@@ -476,6 +476,14 @@ export class WorkspacesService {
       if (existingColumn) {
         throw new ForbiddenException('Column name already exists');
       }
+
+      // Cascade rename to tasks
+      if (dto.name !== column.name) {
+        await this.prisma.task.updateMany({
+          where: { workspace_id: workspaceId, status: column.name },
+          data: { status: dto.name },
+        });
+      }
     }
 
     return this.prisma.workspaceColumn.update({
