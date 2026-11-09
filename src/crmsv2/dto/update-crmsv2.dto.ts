@@ -80,8 +80,8 @@ export class UpdateCrmsv2Dto {
   assignedToId?: number;
 
   @IsOptional()
-  @IsInt()
-  categoryId?: number;
+  @IsString()
+  category?: string;
 
   @IsOptional()
   @IsArray()

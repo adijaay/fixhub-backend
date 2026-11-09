@@ -19,7 +19,8 @@ import {
 import { FilesInterceptor } from '@nestjs/platform-express';
 import { Response } from 'express';
 import { diskStorage } from 'multer';
-import { extname } from 'path';
+import { extname, join } from 'path';
+import { existsSync } from 'fs';
 import { JwtAuthGuard } from 'src/auth/jwt-auth.guard';
 import { Table } from 'src/constants';
 import { UploadConstantKey } from 'src/constants/upload.constant';
@@ -529,6 +530,22 @@ export class Crmsv2Controller {
   }
 
   // ──────────────────────────────────────────────
+  // SERVE DOCUMENTS
+  // ──────────────────────────────────────────────
+  @UseGuards(JwtAuthGuard)
+  @Get('documents/:filepath')
+  async serveDocument(
+    @Param('filepath') filepath: string,
+    @Res() res: Response,
+  ) {
+    const filePath = join(process.cwd(), 'public', 'assets', 'documents', 'crmsv2', filepath);
+    if (!existsSync(filePath)) {
+      throw new NotFoundException('File not found');
+    }
+    return res.sendFile(filePath);
+  }
+
+  // ──────────────────────────────────────────────
   // GET ALL STATUSES
   // ──────────────────────────────────────────────
   @UseGuards(JwtAuthGuard)
@@ -547,4 +564,5 @@ export class Crmsv2Controller {
       handleError(error, 'Error getting statuses');
     }
   }
+
 }

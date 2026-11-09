@@ -69,7 +69,7 @@ export class Crmsv2Service {
             source: sanitizedData.source || 'manual',
             createdById: userId,
             assignedToId: sanitizedData.assignedToId || undefined,
-            categoryId: sanitizedData.categoryId || undefined,
+            category: sanitizedData.category || undefined,
             subTasks:
               sanitizedData.subTasks.length > 0
                 ? {
@@ -124,7 +124,6 @@ export class Crmsv2Service {
             subTasks: true,
             approvals: true,
             documents: { include: { document: true } },
-            category: true,
             createdBy: { select: { name: true, email: true, image: true } },
             assignedTo: {
               select: { name: true, email: true, image: true },
@@ -179,8 +178,8 @@ export class Crmsv2Service {
       where.assignedToId = Number(data.assignedToId);
     }
 
-    if (data.categoryId) {
-      where.categoryId = Number(data.categoryId);
+    if (data.category) {
+      where.category = data.category;
     }
 
     if (data.startDate && data.endDate) {
@@ -217,7 +216,6 @@ export class Crmsv2Service {
       start_datetime: 'startDatetime',
       end_datetime: 'endDatetime',
       assigned_to_id: 'assignedToId',
-      category_id: 'categoryId',
       created_by_id: 'createdById',
     };
     const rawSortBy = data.sortBy || 'createdAt';
@@ -238,7 +236,6 @@ export class Crmsv2Service {
       include: {
         subTasks: { orderBy: { sortOrder: 'asc' } },
         approvals: true,
-        category: true,
         createdBy: {
           select: { id: true, name: true, email: true, image: true },
         },
@@ -283,7 +280,6 @@ export class Crmsv2Service {
           },
           orderBy: { createdAt: 'desc' },
         },
-        category: true,
         createdBy: {
           select: { id: true, name: true, email: true, image: true },
         },
@@ -334,7 +330,7 @@ export class Crmsv2Service {
             justification: dto.justification ?? existing.justification,
             assignedToId:
               dto.assignedToId ?? existing.assignedToId,
-            categoryId: dto.categoryId ?? existing.categoryId,
+            category: dto.category ?? existing.category,
           },
         });
 
