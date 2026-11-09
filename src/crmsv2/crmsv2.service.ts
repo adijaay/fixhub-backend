@@ -510,13 +510,16 @@ export class Crmsv2Service {
         );
 
         const targetStatus = allApproved ? 'APPROVED' : 'IN_APPROVAL';
+        const statusChanged = targetStatus !== changeRequest.status;
 
-        validateTransition(changeRequest.status, targetStatus);
+        if (statusChanged) {
+          validateTransition(changeRequest.status, targetStatus);
 
-        await tx.cRMSv2_ChangeRequest.update({
-          where: { id },
-          data: { status: targetStatus as any },
-        });
+          await tx.cRMSv2_ChangeRequest.update({
+            where: { id },
+            data: { status: targetStatus as any },
+          });
+        }
 
         await tx.cRMSv2_History.create({
           data: {
