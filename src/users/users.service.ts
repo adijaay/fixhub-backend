@@ -464,7 +464,7 @@ export class UsersService {
             name: data.name,
             email: data.email,
             password: hashedPassword,
-            role: null,
+            role: data.role || null,
             department_id: deptToAssign?.id || null,
             image: imageUrl || null,
             np: data.np || null,
