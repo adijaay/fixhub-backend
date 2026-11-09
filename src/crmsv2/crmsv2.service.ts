@@ -87,6 +87,7 @@ export class Crmsv2Service {
                       approverId: approval.approverId || undefined,
                       roleName: approval.roleName || undefined,
                       approvalOrder: approval.approvalOrder || 1,
+                      transitionType: approval.transitionType || undefined,
                     })),
                   }
                 : undefined,
@@ -509,31 +510,38 @@ export class Crmsv2Service {
           (a) => a.status === 'APPROVED' || a.status === 'SKIPPED',
         );
 
-        const targetStatus = allApproved ? 'APPROVED' : 'IN_APPROVAL';
-        const statusChanged = targetStatus !== changeRequest.status;
-
-        if (statusChanged) {
-          validateTransition(changeRequest.status, targetStatus);
+        // When all approvals complete: IN_APPROVAL → IN_PROGRESS
+        if (allApproved) {
+          validateTransition(changeRequest.status, 'IN_PROGRESS');
 
           await tx.cRMSv2_ChangeRequest.update({
             where: { id },
-            data: { status: targetStatus as any },
+            data: { status: 'IN_PROGRESS' as any },
+          });
+
+          await tx.cRMSv2_History.create({
+            data: {
+              changeRequestId: id,
+              userId,
+              action: 'IN_PROGRESS',
+              description: 'All approvals completed, moving to implementation',
+              fromStatus: changeRequest.status as any,
+              toStatus: 'IN_PROGRESS' as any,
+            },
+          });
+        } else {
+          // Individual approval recorded, status stays IN_APPROVAL
+          await tx.cRMSv2_History.create({
+            data: {
+              changeRequestId: id,
+              userId,
+              action: 'APPROVED',
+              description: `Approved by user #${userId}`,
+              fromStatus: changeRequest.status as any,
+              toStatus: changeRequest.status as any,
+            },
           });
         }
-
-        await tx.cRMSv2_History.create({
-          data: {
-            changeRequestId: id,
-            userId,
-            action: targetStatus === 'APPROVED' ? 'APPROVED' : 'IN_APPROVAL',
-            description:
-              targetStatus === 'APPROVED'
-                ? 'All approvals completed'
-                : `Approved by user #${userId}`,
-            fromStatus: changeRequest.status as any,
-            toStatus: targetStatus as any,
-          },
-        });
 
         return await this.findOne(id);
       } catch (error) {
@@ -635,6 +643,39 @@ export class Crmsv2Service {
 
     const transaction = await this.prisma.$transaction(async (tx) => {
       try {
+        // Check transition permissions if configured
+        const transitionType = `${changeRequest.status}_TO_${targetStatus}`;
+        const requiredApprovals = await tx.cRMSv2_Approval.findMany({
+          where: {
+            changeRequestId: id,
+            transitionType,
+            status: 'PENDING',
+          },
+        });
+
+        if (requiredApprovals.length > 0) {
+          // Check if current user is authorized
+          const userApproval = requiredApprovals.find(
+            (a) => a.approverId === userId || !a.approverId,
+          );
+
+          if (!userApproval) {
+            throw new BadRequestException(
+              'You are not authorized to perform this transition',
+            );
+          }
+
+          // Mark approval as completed
+          await tx.cRMSv2_Approval.update({
+            where: { id: userApproval.id },
+            data: {
+              status: 'APPROVED',
+              approvedAt: new Date(),
+              comment: notes || `Transition approved by user #${userId}`,
+            },
+          });
+        }
+
         await tx.cRMSv2_ChangeRequest.update({
           where: { id },
           data: { status: targetStatus as any },

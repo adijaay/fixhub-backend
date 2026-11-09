@@ -1565,6 +1565,7 @@ model CRMSv2_Approval {
   status          CRMSv2ApprovalStatus @default(PENDING)
   comment         String?              @db.Text
   approvalOrder   Int                  @default(1) @map("approval_order")
+  transitionType  String?              @map("transition_type")
   approvedAt      DateTime?            @map("approved_at")
   createdAt       DateTime             @default(now()) @map("created_at")
   updatedAt       DateTime?            @updatedAt @map("updated_at")
