@@ -4,7 +4,7 @@ export async function generateRequestNumber(prisma: PrismaService): Promise<stri
   const now = new Date();
   const year = now.getFullYear().toString();
   const month = String(now.getMonth() + 1).padStart(2, '0');
-  const prefix = `CRMSV2-${year}${month}-`;
+  const prefix = `REQ-${year}${month}-`;
 
   const lastRecord = await prisma.cRMSv2_ChangeRequest.findFirst({
     where: {

@@ -37,9 +37,8 @@ export class QueryCrmsv2Dto {
   assignedToId?: number;
 
   @IsOptional()
-  @IsInt()
-  @Type(() => Number)
-  categoryId?: number;
+  @IsString()
+  category?: string;
 
   @IsOptional()
   @IsString()

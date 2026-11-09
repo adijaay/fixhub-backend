@@ -107,8 +107,8 @@ export class CreateCrmsv2Dto {
   assignedToId?: number;
 
   @IsOptional()
-  @IsInt()
-  categoryId?: number;
+  @IsString()
+  category?: string;
 
   @IsOptional()
   @IsArray()
