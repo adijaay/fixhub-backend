@@ -41,6 +41,10 @@ export class ApprovalDto {
 
   @IsInt()
   approvalOrder: number;
+
+  @IsOptional()
+  @IsString()
+  transitionType?: string;
 }
 
 export class CreateCrmsv2Dto {
