@@ -1,5 +1,6 @@
 import {
   BadRequestException,
+  ForbiddenException,
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
@@ -408,11 +409,50 @@ export class Crmsv2Service {
     return transaction;
   }
 
-  async delete(id: string, userId: number, logs: any): Promise<any> {
+  async delete(id: string, userId: number, canDeleteAll: boolean, logs: any): Promise<any> {
     const existing = await this.findOne(id);
+
+    // Only allow delete for DRAFT, REJECTED, or CANCELLED status
+    const allowedStatuses = ['DRAFT', 'REJECTED', 'CANCELLED'];
+    if (!allowedStatuses.includes(existing.status)) {
+      throw new BadRequestException(
+        `Cannot delete request with status ${existing.status}. Only DRAFT, REJECTED, or CANCELLED requests can be deleted.`,
+      );
+    }
+
+    // Check ownership: canDeleteAll OR must be creator
+    if (!canDeleteAll && existing.createdById !== userId) {
+      throw new ForbiddenException(
+        'You can only delete your own requests',
+      );
+    }
 
     const transaction = await this.prisma.$transaction(async (tx) => {
       try {
+        // Find and delete physical files
+        const docs = await tx.cRMSv2_Document.findMany({
+          where: { changeRequestId: id },
+          include: { document: true },
+        });
+
+        for (const doc of docs) {
+          if (doc.document?.filepath) {
+            const filepath = path.join(
+              process.cwd(),
+              'public',
+              'assets',
+              'documents',
+              'crmsv2',
+              doc.document.filepath,
+            );
+            try {
+              await fs.unlink(filepath);
+            } catch {
+              // File might not exist, continue
+            }
+          }
+        }
+
         // Soft delete
         const result = await tx.cRMSv2_ChangeRequest.update({
           where: { id },
