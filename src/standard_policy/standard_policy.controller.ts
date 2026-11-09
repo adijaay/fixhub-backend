@@ -32,7 +32,6 @@ export class StandardPolicyController {
   constructor(private readonly standardPolicyService: StandardPolicyService) {}
 
   @HttpCode(200)
-  @UseGuards(JwtAuthGuard)
   @Post()
   @Permission(ModuleConstantKey.standard_policy, 'r')
   async index(@Body() data?: any) {

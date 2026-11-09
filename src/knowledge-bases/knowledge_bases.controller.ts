@@ -29,7 +29,6 @@ export class KnowledgeBasesController {
   constructor(private readonly knowledgeBasesService: KnowledgeBasesService) {}
 
   @HttpCode(200)
-  @UseGuards(JwtAuthGuard)
   @Post()
   @Permission('knowledge', 'r')
   async index(@Body() data?: any) {
