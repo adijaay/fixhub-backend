@@ -52,7 +52,7 @@ export class AuthController {
         throw error;
       }
       // Generic error message for unexpected errors
-      throw new UnauthorizedException('Invalid credentials');
+      throw new UnauthorizedException(error.message || 'Invalid credentials');
     }
   }
 
