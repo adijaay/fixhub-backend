@@ -24,10 +24,8 @@ import { OwnerService } from './owner.service';
 export class OwnerController {
   constructor(private readonly ownerService: OwnerService) {}
 
-  @UseGuards(JwtAuthGuard)
   @HttpCode(200)
   @Post()
-  @Permission(ModuleConstantKey.owner, 'r')
   async findAll(@Body() data?: any) {
     try {
       const result = await this.ownerService.findAll(data);

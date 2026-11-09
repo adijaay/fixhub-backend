@@ -30,7 +30,6 @@ export class KnowledgeBasesController {
 
   @HttpCode(200)
   @Post()
-  @Permission('knowledge', 'r')
   async index(@Body() data?: any) {
     try {
       const result = await this.knowledgeBasesService.findAll(data);
