@@ -3,6 +3,7 @@ import {
   Body,
   Controller,
   Delete,
+  ForbiddenException,
   Get,
   HttpCode,
   NotFoundException,
@@ -232,6 +233,33 @@ export class Crmsv2Controller {
     try {
       const currentUserId = req.user.user_id;
 
+      // Check if user can delete all requests (has 'crmsv2'/'x' permission)
+      const user = await this.prisma.user.findUnique({
+        where: { id: currentUserId },
+        include: {
+          Role: {
+            include: {
+              permissions: {
+                where: { module: 'crmsv2', actions: { contains: 'x' } },
+              },
+            },
+          },
+        },
+      });
+
+      const hasSpecialPermission = user?.Role?.permissions?.length > 0;
+
+      const perUserSpecialPermission =
+        await this.prisma.permissionsPerUser.findFirst({
+          where: {
+            userId: Number(currentUserId),
+            module: 'crmsv2',
+            actions: { contains: 'x' },
+          },
+        });
+
+      const canDeleteAll = !!(hasSpecialPermission || perUserSpecialPermission);
+
       const log = {
         item_type: Table.crmsv2,
         userId: currentUserId,
@@ -240,6 +268,7 @@ export class Crmsv2Controller {
       const result = await this.crmsv2Service.delete(
         id,
         currentUserId,
+        canDeleteAll,
         log,
       );
 
@@ -250,6 +279,51 @@ export class Crmsv2Controller {
       };
     } catch (error) {
       handleError(error, 'Error deleting change request');
+    }
+  }
+
+  // ──────────────────────────────────────────────
+  // CHECK PERMISSIONS
+  // ──────────────────────────────────────────────
+  @UseGuards(JwtAuthGuard)
+  @Get('permissions/check')
+  async checkPermissions(@Request() req: any) {
+    try {
+      const currentUserId = req.user.user_id;
+
+      const user = await this.prisma.user.findUnique({
+        where: { id: currentUserId },
+        include: {
+          Role: {
+            include: {
+              permissions: {
+                where: { module: 'crmsv2', actions: { contains: 'x' } },
+              },
+            },
+          },
+        },
+      });
+
+      const hasSpecialPermission = user?.Role?.permissions?.length > 0;
+
+      const perUserSpecialPermission =
+        await this.prisma.permissionsPerUser.findFirst({
+          where: {
+            userId: Number(currentUserId),
+            module: 'crmsv2',
+            actions: { contains: 'x' },
+          },
+        });
+
+      const canDeleteAll = !!(hasSpecialPermission || perUserSpecialPermission);
+
+      return {
+        statusCode: 200,
+        message: 'Permissions checked',
+        data: { canDeleteAll },
+      };
+    } catch (error) {
+      handleError(error, 'Error checking permissions');
     }
   }
 
