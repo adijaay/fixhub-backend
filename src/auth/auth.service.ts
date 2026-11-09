@@ -193,25 +193,37 @@ export class AuthService {
 
       const { password, ...result } = user;
 
+      // Handle users without a role assigned
+      if (!result.role) {
+        console.warn(`User ${result.email} has no role assigned. Login denied.`);
+        throw new UnauthorizedException('User has no role assigned. Please contact admin.');
+      }
+
       const permission_role = await this.prisma.permission.findMany({
         where: { roleId: result.role },
+      }).catch((err) => {
+        console.error('Permission query failed for roleId:', result.role, err.message);
+        return [];
       });
 
       const permission_per_user = await this.prisma.permissionsPerUser.findMany({
         where: { userId: result.id },
+      }).catch((err) => {
+        console.error('Permission per user query failed for userId:', result.id, err.message);
+        return [];
       });
 
       const allPermissions = [...permission_role, ...permission_per_user];
 
-      const permissionMap = allPermissions.reduce(
-        (acc: Record<string, Set<string>>, item: { module: string; actions: string | string[] }) => {
+      const permissionMap: Record<string, Set<string>> = allPermissions.reduce(
+        (acc, item: { module: string; actions: string | string[] | null }) => {
           const { module, actions } = item;
 
           if (!acc[module]) {
             acc[module] = new Set();
           }
 
-          if (typeof actions === 'string') {
+          if (typeof actions === 'string' && actions) {
             actions.split(',').forEach((action) => acc[module].add(action));
           } else if (Array.isArray(actions)) {
             actions.forEach((action) => acc[module].add(action));
@@ -219,12 +231,12 @@ export class AuthService {
 
           return acc;
         },
-        {},
+        {} as Record<string, Set<string>>,
       );
 
-      const permissions = Object.entries(permissionMap).map(([module, actions]) => ({
+      const permissions = Object.entries(permissionMap).map(([module, actionsSet]) => ({
         module,
-        actions: Array.from(actions),
+        actions: Array.from(actionsSet),
       }));
 
       let department = null;
