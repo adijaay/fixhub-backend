@@ -1,4 +1,4 @@
-import { Controller, Get, Patch, Param, Query, UseGuards, Request, ParseIntPipe } from '@nestjs/common';
+import { Controller, Get, Patch, Put, Param, Query, Body, UseGuards, Request, ParseIntPipe } from '@nestjs/common';
 import { NotificationsService } from './notifications.service';
 import { JwtAuthGuard } from '../auth/jwt-auth.guard';
 
@@ -38,5 +38,31 @@ export class NotificationsController {
   async markAllAsRead(@Request() req) {
     const userId = req.user.user_id;
     return this.notificationsService.markAllAsRead(userId);
+  }
+
+  @Get('preferences')
+  async getNotificationPreferences(@Request() req) {
+    const userId = req.user.user_id;
+    return this.notificationsService.getNotificationPreferences(userId);
+  }
+
+  @Put('preferences')
+  async updateNotificationPreference(
+    @Request() req,
+    @Body() body: {
+      notificationType: string;
+      channelInApp: boolean;
+      channelEmail: boolean;
+    },
+  ) {
+    const userId = req.user.user_id;
+    const { notificationType, channelInApp, channelEmail } = body;
+
+    return this.notificationsService.updateNotificationPreference(
+      userId,
+      notificationType,
+      channelInApp,
+      channelEmail,
+    );
   }
 }

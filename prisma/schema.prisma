@@ -105,6 +105,7 @@ model User {
   CRMSv2Comments      CRMSv2_Comment[]
   CRMSv2Histories     CRMSv2_History[]
   CRMSv2Notifications CRMSv2_Notification[]
+  NotificationPrefs   UserNotificationPreference[]
   tenderUsers         TenderUsers[]
   UserDocs            UserDocs[]
   taskAssignee        Task[]              @relation("taskAssignee")
@@ -1751,4 +1752,19 @@ model WorkspaceMember {
 
   @@unique([workspaceId, userId])
   @@map("workspace_members")
+}
+
+model UserNotificationPreference {
+  id                Int      @id @default(autoincrement())
+  userId            Int
+  notificationType  String   @map("notification_type")
+  channelInApp      Boolean  @default(true) @map("channel_in_app")
+  channelEmail      Boolean  @default(false) @map("channel_email")
+  createdAt         DateTime @default(now()) @map("created_at")
+  updatedAt         DateTime @updatedAt @map("updated_at")
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, notificationType])
+  @@map("user_notification_preferences")
 }

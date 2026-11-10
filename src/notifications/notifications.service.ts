@@ -61,6 +61,7 @@ export class NotificationsService {
 
   /**
    * Orchestrate notification for workflow events
+   * Checks user preferences before sending email
    */
   async notifyWorkflowEvent(event: {
     type: string;
@@ -69,9 +70,9 @@ export class NotificationsService {
     recipientIds: number[];
     title: string;
     body?: string;
-    sendEmail?: boolean;
+    sendEmail?: boolean; // deprecated, kept for backward compatibility
   }) {
-    const { type, changeRequestId, actorId, recipientIds, title, body, sendEmail = false } = event;
+    const { type, changeRequestId, actorId, recipientIds, title, body } = event;
 
     // Filter out actor from recipients (don't notify yourself)
     const filteredRecipients = recipientIds.filter(id => id !== actorId);
@@ -101,17 +102,36 @@ export class NotificationsService {
       ),
     );
 
-    // Send email notifications if requested
-    if (sendEmail) {
-      const recipients = await this.prisma.user.findMany({
-        where: { id: { in: filteredRecipients } },
-        select: { email: true, name: true },
-      });
+    // Check user preferences and send email only to those who opted in
+    const recipientsWithEmail = await this.prisma.user.findMany({
+      where: { id: { in: filteredRecipients } },
+      select: { id: true, email: true, name: true },
+    });
 
+    // Get preferences for this notification type
+    const preferences = await this.prisma.userNotificationPreference.findMany({
+      where: {
+        userId: { in: filteredRecipients },
+        notificationType: type,
+      },
+    });
+
+    // Create a map for quick lookup
+    const prefMap = new Map(preferences.map(p => [p.userId, p]));
+
+    // Filter recipients who want email for this notification type
+    const emailRecipients = recipientsWithEmail.filter(r => {
+      const pref = prefMap.get(r.id);
+      // Default: email disabled unless user explicitly enabled it
+      return pref?.channelEmail === true;
+    });
+
+    // Send email only to opted-in recipients
+    if (emailRecipients.length > 0) {
       const emailHtml = this.buildEmailTemplate(title, body, changeRequest.id);
 
       await Promise.all(
-        recipients.map(recipient =>
+        emailRecipients.map(recipient =>
           this.sendEmailNotification(recipient.email, title, emailHtml).catch(err =>
             console.error(`Failed to send email to ${recipient.email}:`, err),
           ),
@@ -228,5 +248,54 @@ export class NotificationsService {
         </div>
       </div>
     `;
+  }
+
+  /**
+   * Get user's notification preferences
+   */
+  async getNotificationPreferences(userId: number) {
+    const preferences = await this.prisma.userNotificationPreference.findMany({
+      where: { userId },
+      orderBy: { notificationType: 'asc' },
+    });
+
+    // Return all notification types with defaults for missing ones
+    const allTypes = ['CREATED', 'SUBMITTED', 'APPROVED', 'REJECTED', 'CANCELLED', 'STATUS_CHANGE', 'COMMENT'];
+    const prefMap = new Map(preferences.map(p => [p.notificationType, p]));
+
+    return allTypes.map(type => ({
+      notificationType: type,
+      channelInApp: prefMap.get(type)?.channelInApp ?? true,
+      channelEmail: prefMap.get(type)?.channelEmail ?? false,
+    }));
+  }
+
+  /**
+   * Update notification preference for a specific type
+   */
+  async updateNotificationPreference(
+    userId: number,
+    notificationType: string,
+    channelInApp: boolean,
+    channelEmail: boolean,
+  ) {
+    return this.prisma.userNotificationPreference.upsert({
+      where: {
+        userId_notificationType: {
+          userId,
+          notificationType,
+        },
+      },
+      update: {
+        channelInApp,
+        channelEmail,
+      },
+      create: {
+        userId,
+        notificationType,
+        channelInApp,
+        channelEmail,
+      },
+    });
   }
 }

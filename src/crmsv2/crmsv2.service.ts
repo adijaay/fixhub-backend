@@ -163,62 +163,69 @@ export class Crmsv2Service {
     data: any,
     canViewAll?: boolean,
   ): Promise<IPaginatedResult<any>> {
-    const where: any = { deletedAt: null };
+    const conditions: any[] = [{ deletedAt: null }];
 
     if (data.search) {
-      where.OR = [
-        { title: { contains: data.search } },
-        { requestNumber: { contains: data.search } },
-        { description: { contains: data.search } },
-      ];
+      conditions.push({
+        OR: [
+          { title: { contains: data.search } },
+          { requestNumber: { contains: data.search } },
+          { description: { contains: data.search } },
+        ],
+      });
     }
 
     if (data.status) {
-      where.status = data.status;
+      conditions.push({ status: data.status });
     }
 
     if (data.type) {
-      where.type = data.type;
+      conditions.push({ type: data.type });
     }
 
     if (data.priority) {
-      where.priority = data.priority;
+      conditions.push({ priority: data.priority });
     }
 
     if (data.environment) {
-      where.environment = data.environment;
+      conditions.push({ environment: data.environment });
     }
 
     if (data.createdById) {
-      where.createdById = Number(data.createdById);
+      conditions.push({ createdById: Number(data.createdById) });
     }
 
     if (data.assignedToId) {
-      where.assignedToId = Number(data.assignedToId);
+      conditions.push({ assignedToId: Number(data.assignedToId) });
     }
 
     if (data.category) {
-      where.category = data.category;
+      conditions.push({ category: data.category });
     }
 
     if (data.startDate && data.endDate) {
-      where.createdAt = {
-        gte: new Date(data.startDate),
-        lte: new Date(
-          new Date(data.endDate).setDate(
-            new Date(data.endDate).getDate() + 1,
+      conditions.push({
+        createdAt: {
+          gte: new Date(data.startDate),
+          lte: new Date(
+            new Date(data.endDate).setDate(
+              new Date(data.endDate).getDate() + 1,
+            ),
           ),
-        ),
-      };
+        },
+      });
     }
 
     if (!canViewAll && data.currentUserId) {
-      where.OR = [
-        ...(where.OR || []),
-        { createdById: Number(data.currentUserId) },
-        { assignedToId: Number(data.currentUserId) },
-      ];
+      conditions.push({
+        OR: [
+          { createdById: Number(data.currentUserId) },
+          { assignedToId: Number(data.currentUserId) },
+        ],
+      });
     }
+
+    const where = { AND: conditions };
 
     const page = Number(data.page) || 1;
     const perPage = Number(data.per_page) || 10;
