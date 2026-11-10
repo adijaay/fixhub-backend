@@ -15,6 +15,7 @@ import { CRMSv2_MESSAGES } from './constants';
 import { generateRequestNumber } from './helpers/request-number.helper';
 import { validateTransition } from './helpers/workflow.helper';
 import { IPaginatedResult } from './interfaces';
+import { NotificationsService } from '../notifications/notifications.service';
 
 @Injectable()
 export class Crmsv2Service {
@@ -22,6 +23,7 @@ export class Crmsv2Service {
     private prisma: PrismaService,
     private logService: LogService,
     private uploadService: UploadService,
+    private notificationsService: NotificationsService,
   ) {}
 
   async create(
@@ -138,6 +140,21 @@ export class Crmsv2Service {
         handleError(error, 'Error creating change request');
       }
     });
+
+    // Notify assigned user if exists
+    if (transaction && transaction.assignedToId) {
+      await this.notificationsService.notifyWorkflowEvent({
+        type: 'CREATED',
+        changeRequestId: transaction.id,
+        actorId: userId,
+        recipientIds: [transaction.assignedToId],
+        title: `Change Request "${transaction.title}" Assigned to You`,
+        body:
+          transaction.description?.substring(0, 200) ||
+          'A change request has been assigned to you.',
+        sendEmail: true,
+      });
+    }
 
     return transaction;
   }
@@ -494,7 +511,40 @@ export class Crmsv2Service {
     dto: any,
     userId: number,
   ): Promise<any> {
-    return this.transitionStatus(id, 'SUBMITTED', userId, dto?.notes);
+    const result = await this.transitionStatus(id, 'SUBMITTED', userId, dto?.notes);
+
+    // Notify approvers about submission
+    const changeRequest = await this.prisma.cRMSv2_ChangeRequest.findUnique({
+      where: { id },
+      select: {
+        id: true,
+        title: true,
+        createdById: true,
+        approvals: {
+          select: { approverId: true },
+        },
+      },
+    });
+
+    if (changeRequest) {
+      const approverIds = changeRequest.approvals
+        .map(a => a.approverId)
+        .filter((id): id is number => id !== null);
+
+      if (approverIds.length > 0) {
+        await this.notificationsService.notifyWorkflowEvent({
+          type: 'SUBMITTED',
+          changeRequestId: id,
+          actorId: userId,
+          recipientIds: approverIds,
+          title: `Change Request "${changeRequest.title}" Submitted for Review`,
+          body: `A change request has been submitted and requires your review.`,
+          sendEmail: true,
+        });
+      }
+    }
+
+    return result;
   }
 
   async approve(
@@ -589,6 +639,26 @@ export class Crmsv2Service {
       }
     });
 
+    // Notify creator about approval
+    if (transaction) {
+      const changeRequest = await this.prisma.cRMSv2_ChangeRequest.findUnique({
+        where: { id },
+        select: { id: true, title: true, createdById: true },
+      });
+
+      if (changeRequest) {
+        await this.notificationsService.notifyWorkflowEvent({
+          type: 'APPROVED',
+          changeRequestId: id,
+          actorId: userId,
+          recipientIds: [changeRequest.createdById],
+          title: `Change Request "${changeRequest.title}" Approved`,
+          body: dto?.comment || `Your change request has been approved.`,
+          sendEmail: true,
+        });
+      }
+    }
+
     return transaction;
   }
 
@@ -634,6 +704,26 @@ export class Crmsv2Service {
       }
     });
 
+    // Notify creator about rejection
+    if (transaction) {
+      const changeRequest = await this.prisma.cRMSv2_ChangeRequest.findUnique({
+        where: { id },
+        select: { id: true, title: true, createdById: true },
+      });
+
+      if (changeRequest) {
+        await this.notificationsService.notifyWorkflowEvent({
+          type: 'REJECTED',
+          changeRequestId: id,
+          actorId: userId,
+          recipientIds: [changeRequest.createdById],
+          title: `Change Request "${changeRequest.title}" Rejected`,
+          body: dto?.reason || `Your change request has been rejected.`,
+          sendEmail: true,
+        });
+      }
+    }
+
     return transaction;
   }
 
@@ -667,6 +757,19 @@ export class Crmsv2Service {
         handleError(error, 'Error cancelling change request');
       }
     });
+
+    // Notify creator about cancellation
+    if (transaction) {
+      await this.notificationsService.notifyWorkflowEvent({
+        type: 'CANCELLED',
+        changeRequestId: id,
+        actorId: userId,
+        recipientIds: [changeRequest.createdById],
+        title: `Change Request "${changeRequest.title}" Cancelled`,
+        body: reason || `The change request has been cancelled.`,
+        sendEmail: true,
+      });
+    }
 
     return transaction;
   }
@@ -738,6 +841,19 @@ export class Crmsv2Service {
       }
     });
 
+    // Notify creator about status change
+    if (transaction) {
+      await this.notificationsService.notifyWorkflowEvent({
+        type: 'STATUS_CHANGE',
+        changeRequestId: id,
+        actorId: userId,
+        recipientIds: [changeRequest.createdById],
+        title: `Change Request "${changeRequest.title}" Status: ${targetStatus}`,
+        body: notes || `The status has been changed to ${targetStatus}.`,
+        sendEmail: true,
+      });
+    }
+
     return transaction;
   }
 
@@ -746,7 +862,7 @@ export class Crmsv2Service {
     content: string,
     userId: number,
   ): Promise<any> {
-    await this.findOne(id);
+    const changeRequest = await this.findOne(id);
 
     const comment = await this.prisma.cRMSv2_Comment.create({
       data: {
@@ -759,6 +875,17 @@ export class Crmsv2Service {
           select: { id: true, name: true, email: true, image: true },
         },
       },
+    });
+
+    // Notify creator about new comment
+    await this.notificationsService.notifyWorkflowEvent({
+      type: 'COMMENT',
+      changeRequestId: id,
+      actorId: userId,
+      recipientIds: [changeRequest.createdById],
+      title: `New comment on "${changeRequest.title}"`,
+      body: content.substring(0, 200), // Truncate long comments
+      sendEmail: true,
     });
 
     return comment;
