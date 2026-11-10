@@ -29,7 +29,7 @@ export class JwtAuthGuard implements CanActivate {
 
   async canActivate(context: ExecutionContext): Promise<boolean> {
     const request = context.switchToHttp().getRequest();
-    const token = this.extractTokenFromHeader(request);
+    const token = this.extractToken(request);
 
     if (!token) {
       throw new UnauthorizedException('Token not provided');
@@ -144,8 +144,15 @@ export class JwtAuthGuard implements CanActivate {
     }
   }
 
-  private extractTokenFromHeader(request: Request): string | undefined {
-    const [type, token] = request.headers.authorization?.split(' ') ?? [];
-    return type === 'Bearer' ? token : undefined;
+  private extractToken(request: Request): string | undefined {
+    // Priority 1: Authorization header (backward compat)
+    // Skip if token is literally "undefined" or empty (frontend bug during httpOnly migration)
+    const [type, headerToken] = request.headers.authorization?.split(' ') ?? [];
+    if (type === 'Bearer' && headerToken && headerToken !== 'undefined' && headerToken !== 'null') {
+      return headerToken;
+    }
+
+    // Priority 2: httpOnly cookie
+    return (request as any).cookies?.access_token;
   }
 }

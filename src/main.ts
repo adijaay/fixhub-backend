@@ -5,6 +5,7 @@ import { ValidationPipe } from '@nestjs/common';
 // import { join } from 'path';
 import { NestExpressApplication } from '@nestjs/platform-express';
 import helmet from 'helmet';
+import * as cookieParser from 'cookie-parser';
 
 dotenv.config();
 
@@ -31,6 +32,8 @@ async function bootstrap() {
   app.use(helmet({
     crossOriginResourcePolicy: { policy: "cross-origin" },
   }));
+
+  app.use(cookieParser());
 
   app.enableCors({
     origin:

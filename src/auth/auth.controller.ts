@@ -10,17 +10,21 @@ import {
   HttpStatus,
   Post,
   Req,
+  Res,
   UnauthorizedException,
   UploadedFile,
+  UseGuards,
   UseInterceptors,
   ValidationPipe,
 } from '@nestjs/common';
+import { Response } from 'express';
 import { multerConfig } from 'multer.config';
 import { CreateUserDto } from 'src/users/dto';
 import { UsersService } from 'src/users/users.service';
 import { LoginDto, ForgotPasswordDto, ResetPasswordDto } from './dto';
 import { Request } from 'express';
 import { UploadConstantKey } from 'src/constants/upload.constant';
+import { JwtAuthGuard } from './jwt-auth.guard';
 
 @Controller('auth')
 export class AuthController {
@@ -36,13 +40,23 @@ export class AuthController {
 
   @HttpCode(HttpStatus.OK)
   @Post('login')
-  async login(@Body() loginDto: LoginDto, @Req() req: Request) {
+  async login(@Body() loginDto: LoginDto, @Req() req: Request, @Res({ passthrough: true }) res: Response) {
     if (!loginDto.email || !loginDto.password) {
       throw new BadRequestException('Email and password are required');
     }
 
     try {
       const data = await this.authService.signIn(loginDto, req);
+
+      // Set httpOnly cookie for secure token storage
+      res.cookie('access_token', data.access_token, {
+        httpOnly: true,
+        secure: process.env.NODE_ENV === 'production' || process.env.ENVIRONMENT === 'prod',
+        sameSite: 'lax',
+        path: '/',
+        maxAge: 8 * 60 * 60 * 1000, // 8 hours
+      });
+
       return data;
     } catch (error) {
       // Log the real error for debugging
@@ -139,5 +153,23 @@ export class AuthController {
     } catch (error) {
       throw new BadRequestException(error.message);
     }
+  }
+
+  @HttpCode(HttpStatus.OK)
+  @Post('logout')
+  async logout(@Req() req: Request, @Res({ passthrough: true }) res: Response) {
+    const token = (req as any).cookies?.access_token;
+    if (token) {
+      await this.authService.invalidateToken(token);
+    }
+    res.clearCookie('access_token', { path: '/' });
+    return { success: true };
+  }
+
+  @Get('me')
+  @UseGuards(JwtAuthGuard)
+  async me(@Req() req: Request) {
+    // JwtAuthGuard already validated token and populated req.user
+    return (req as any).user;
   }
 }
