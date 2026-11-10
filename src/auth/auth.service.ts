@@ -349,6 +349,10 @@ export class AuthService {
   //   return null;
   // }
 
+  async invalidateToken(token: string): Promise<void> {
+    await this.prisma.jWTToken.deleteMany({ where: { token } });
+  }
+
   async checkToken(token: string) {
     try {
       const payload = await this.jwtService.verifyAsync(token, {
