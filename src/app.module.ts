@@ -36,6 +36,7 @@ import { Crmsv2Module } from './crmsv2/crmsv2.module';
 import { TendersModule } from './tenders/tenders.module';
 import { TasksModule } from './tasks/tasks.module';
 import { WorkspacesModule } from './workspaces/workspaces.module';
+import { NotificationsModule } from './notifications/notifications.module';
 
 @Module({
   imports: [
@@ -75,6 +76,7 @@ import { WorkspacesModule } from './workspaces/workspaces.module';
     TendersModule,
     TasksModule,
     WorkspacesModule,
+    NotificationsModule,
     // ServeStaticModule.forRoot({
     //   rootPath: join(__dirname, '..', '..', 'public'),
     //   serveRoot: '/files/',
