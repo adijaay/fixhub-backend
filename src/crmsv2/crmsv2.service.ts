@@ -511,7 +511,7 @@ export class Crmsv2Service {
     dto: any,
     userId: number,
   ): Promise<any> {
-    const result = await this.transitionStatus(id, 'SUBMITTED', userId, dto?.notes);
+    const result = await this.transitionStatus(id, 'IN_REVIEW', userId, dto?.notes);
 
     // Notify approvers about submission
     const changeRequest = await this.prisma.cRMSv2_ChangeRequest.findUnique({
@@ -537,8 +537,8 @@ export class Crmsv2Service {
           changeRequestId: id,
           actorId: userId,
           recipientIds: approverIds,
-          title: `Change Request "${changeRequest.title}" Submitted for Review`,
-          body: `A change request has been submitted and requires your review.`,
+          title: `Change Request "${changeRequest.title}" Moved to In Review`,
+          body: `A change request has been moved to In Review status.`,
           sendEmail: true,
         });
       }
@@ -786,37 +786,42 @@ export class Crmsv2Service {
 
     const transaction = await this.prisma.$transaction(async (tx) => {
       try {
-        // Check transition permissions if configured
-        const transitionType = `${changeRequest.status}_TO_${targetStatus}`;
-        const requiredApprovals = await tx.cRMSv2_Approval.findMany({
-          where: {
-            changeRequestId: id,
-            transitionType,
-            status: 'PENDING',
-          },
-        });
+        // Allow assigned user to transition without approval chain
+        const isAssignedUser = changeRequest.assignedToId === userId;
 
-        if (requiredApprovals.length > 0) {
-          // Check if current user is authorized
-          const userApproval = requiredApprovals.find(
-            (a) => a.approverId === userId || !a.approverId,
-          );
-
-          if (!userApproval) {
-            throw new BadRequestException(
-              'You are not authorized to perform this transition',
-            );
-          }
-
-          // Mark approval as completed
-          await tx.cRMSv2_Approval.update({
-            where: { id: userApproval.id },
-            data: {
-              status: 'APPROVED',
-              approvedAt: new Date(),
-              comment: notes || `Transition approved by user #${userId}`,
+        if (!isAssignedUser) {
+          // Check transition permissions if configured
+          const transitionType = `${changeRequest.status}_TO_${targetStatus}`;
+          const requiredApprovals = await tx.cRMSv2_Approval.findMany({
+            where: {
+              changeRequestId: id,
+              transitionType,
+              status: 'PENDING',
             },
           });
+
+          if (requiredApprovals.length > 0) {
+            // Check if current user is authorized
+            const userApproval = requiredApprovals.find(
+              (a) => a.approverId === userId || !a.approverId,
+            );
+
+            if (!userApproval) {
+              throw new BadRequestException(
+                'You are not authorized to perform this transition',
+              );
+            }
+
+            // Mark approval as completed
+            await tx.cRMSv2_Approval.update({
+              where: { id: userApproval.id },
+              data: {
+                status: 'APPROVED',
+                approvedAt: new Date(),
+                comment: notes || `Transition approved by user #${userId}`,
+              },
+            });
+          }
         }
 
         await tx.cRMSv2_ChangeRequest.update({
