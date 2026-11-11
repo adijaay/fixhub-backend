@@ -867,7 +867,7 @@ export class AuthService {
       return {
         status: 'true',
         access_token: token,
-        needsClaim: true,
+        needsClaim: user.needsClaim,
         user: {
           ...resultWithoutRole,
           roleName: Role?.name ?? null,
@@ -923,6 +923,7 @@ export class AuthService {
         data: {
           email,
           password: hashedPassword,
+          needsClaim: false,
         },
       });
 
