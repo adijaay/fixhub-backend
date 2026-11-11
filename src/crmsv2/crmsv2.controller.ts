@@ -616,6 +616,18 @@ export class Crmsv2Controller {
     if (!existsSync(filePath)) {
       throw new NotFoundException('File not found');
     }
+
+    // Set Content-Type based on file extension
+    const ext = filepath.split('.').pop()?.toLowerCase();
+    const mimeTypes: Record<string, string> = {
+      pdf: 'application/pdf',
+      png: 'image/png',
+      jpg: 'image/jpeg',
+      jpeg: 'image/jpeg',
+    };
+    const contentType = mimeTypes[ext || ''] || 'application/octet-stream';
+
+    res.setHeader('Content-Type', contentType);
     return res.sendFile(filePath);
   }
 
