@@ -4,7 +4,7 @@ export const CRMSv2_STATUS_TRANSITIONS: Record<string, string[]> = {
   IN_APPROVAL: ['IN_PROGRESS', 'REJECTED', 'CANCELLED'],
   IN_PROGRESS: ['TESTING', 'CANCELLED'],
   TESTING: ['IMPLEMENTED', 'CANCELLED'],
-  IMPLEMENTED: ['CLOSED', 'CANCELLED'],
+  IMPLEMENTED: ['CANCELLED'], // CLOSED handled by auto-close cron
   CLOSED: [],
   CANCELLED: [],
 };

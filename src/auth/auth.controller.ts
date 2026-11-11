@@ -52,10 +52,11 @@ export class AuthController {
       const data = await this.authService.signIn(loginDto, req);
 
       // Set httpOnly cookie for secure token storage
+      const isDev = process.env.ENVIRONMENT === 'dev';
       res.cookie('access_token', data.access_token, {
         httpOnly: true,
-        secure: process.env.NODE_ENV === 'production' || process.env.ENVIRONMENT === 'prod',
-        sameSite: 'lax',
+        secure: isDev ? false : true,
+        sameSite: isDev ? 'lax' : 'lax',
         path: '/',
         maxAge: 8 * 60 * 60 * 1000, // 8 hours
       });
@@ -176,10 +177,11 @@ export class AuthController {
       const result = await this.authService.verifyClaim(data.np, data.code, req);
 
       // Set httpOnly cookie
+      const isDev = process.env.ENVIRONMENT === 'dev';
       res.cookie('access_token', result.access_token, {
         httpOnly: true,
-        secure: process.env.NODE_ENV === 'production' || process.env.ENVIRONMENT === 'prod',
-        sameSite: 'lax',
+        secure: !isDev,
+        sameSite: isDev ? 'none' : 'lax',
         path: '/',
         maxAge: 8 * 60 * 60 * 1000,
       });
