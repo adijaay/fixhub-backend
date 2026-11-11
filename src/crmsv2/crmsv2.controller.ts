@@ -21,7 +21,7 @@ import { FilesInterceptor } from '@nestjs/platform-express';
 import { Response } from 'express';
 import { diskStorage } from 'multer';
 import { extname, join } from 'path';
-import { existsSync } from 'fs';
+import { existsSync, createReadStream } from 'fs';
 import { JwtAuthGuard } from 'src/auth/jwt-auth.guard';
 import { Table } from 'src/constants';
 import { UploadConstantKey } from 'src/constants/upload.constant';
@@ -610,6 +610,7 @@ export class Crmsv2Controller {
   @Get('documents/:filepath')
   async serveDocument(
     @Param('filepath') filepath: string,
+    @Query('filename') filename: string,
     @Res() res: Response,
   ) {
     const filePath = join(process.cwd(), 'public', 'assets', 'documents', 'crmsv2', filepath);
@@ -628,7 +629,9 @@ export class Crmsv2Controller {
     const contentType = mimeTypes[ext || ''] || 'application/octet-stream';
 
     res.setHeader('Content-Type', contentType);
-    return res.sendFile(filePath);
+    res.setHeader('Content-Disposition', `inline; filename="${filename || filepath}"`);
+    const fileStream = createReadStream(filePath);
+    return fileStream.pipe(res);
   }
 
   // ──────────────────────────────────────────────
