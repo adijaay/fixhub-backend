@@ -15,7 +15,7 @@ model EmailNotification {
   status         String    @default("PENDING")
   createdAt      DateTime  @default(now()) @map("created_at")
   sentAt         DateTime? @map("sent_at")
-  errorMessage   String?   @map("error_message")
+  errorMessage   String?   @map("error_message") @db.Text
 
   @@map("email_notifications")
 }
