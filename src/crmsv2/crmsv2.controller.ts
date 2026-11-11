@@ -464,6 +464,89 @@ export class Crmsv2Controller {
   }
 
   // ──────────────────────────────────────────────
+  // REQUEST CANCELLATION (for IMPLEMENTED status)
+  // ──────────────────────────────────────────────
+  @UseGuards(JwtAuthGuard)
+  @Post(':id/request-cancellation')
+  @Permission('changes', 'u')
+  async requestCancellation(
+    @Param('id') id: string,
+    @Body('reason') reason: string,
+    @Request() req,
+  ) {
+    try {
+      const currentUserId = req.user.user_id;
+      const result = await this.crmsv2Service.requestCancellation(
+        id,
+        reason,
+        currentUserId,
+      );
+
+      return {
+        statusCode: 200,
+        message: 'Cancellation request submitted',
+        data: result,
+      };
+    } catch (error) {
+      handleError(error, 'Error requesting cancellation');
+    }
+  }
+
+  // ──────────────────────────────────────────────
+  // CONFIRM CANCELLATION (creator only)
+  // ──────────────────────────────────────────────
+  @UseGuards(JwtAuthGuard)
+  @Post(':id/confirm-cancellation')
+  @Permission('changes', 'u')
+  async confirmCancellation(
+    @Param('id') id: string,
+    @Request() req,
+  ) {
+    try {
+      const currentUserId = req.user.user_id;
+      const result = await this.crmsv2Service.confirmCancellation(
+        id,
+        currentUserId,
+      );
+
+      return {
+        statusCode: 200,
+        message: 'Cancellation confirmed',
+        data: result,
+      };
+    } catch (error) {
+      handleError(error, 'Error confirming cancellation');
+    }
+  }
+
+  // ──────────────────────────────────────────────
+  // REJECT CANCELLATION (creator only)
+  // ──────────────────────────────────────────────
+  @UseGuards(JwtAuthGuard)
+  @Post(':id/reject-cancellation')
+  @Permission('changes', 'u')
+  async rejectCancellation(
+    @Param('id') id: string,
+    @Request() req,
+  ) {
+    try {
+      const currentUserId = req.user.user_id;
+      const result = await this.crmsv2Service.rejectCancellation(
+        id,
+        currentUserId,
+      );
+
+      return {
+        statusCode: 200,
+        message: 'Cancellation rejected',
+        data: result,
+      };
+    } catch (error) {
+      handleError(error, 'Error rejecting cancellation');
+    }
+  }
+
+  // ──────────────────────────────────────────────
   // TRANSITION STATUS
   // ──────────────────────────────────────────────
   @UseGuards(JwtAuthGuard)

@@ -13,6 +13,7 @@ import { ProjectsService } from 'src/projects/projects.service';
 import { UsersProjectService } from 'src/projects/users/projectusers.service';
 import { WeightService } from 'src/projects/weights/weights.service';
 import { EmailService } from 'src/utils';
+import { NotificationsService } from 'src/notifications/notifications.service';
 import { createLogger, format, transports } from 'winston';
 import 'winston-daily-rotate-file';
 
@@ -88,6 +89,7 @@ export class SchedulerService {
     private readonly projectUsersService: UsersProjectService,
     private readonly datalogsService: DataLogsService,
     private readonly weightService: WeightService,
+    private readonly notificationsService: NotificationsService,
   ) { }
 
   // @Cron('*/2 * * * *') // Berjalan setiap 2 menit
@@ -645,11 +647,19 @@ export class SchedulerService {
           status: 'IMPLEMENTED' as any,
           updatedAt: { lt: twentyFourHoursAgo },
           deletedAt: null,
+          cancellationRequestedBy: null, // Skip pending cancellation requests
         },
         select: {
           id: true,
           title: true,
           createdById: true,
+          createdBy: {
+            select: {
+              id: true,
+              name: true,
+              email: true,
+            },
+          },
         },
       });
 
@@ -660,23 +670,49 @@ export class SchedulerService {
       loggerRotate.info(`Auto-closing ${implementedRequests.length} IMPLEMENTED requests older than 24h`);
 
       for (const request of implementedRequests) {
-        await this.prisma.cRMSv2_ChangeRequest.update({
-          where: { id: request.id },
-          data: { status: 'CLOSED' as any },
-        });
+        try {
+          // Optimistic locking: verify status is still IMPLEMENTED
+          const updated = await this.prisma.cRMSv2_ChangeRequest.updateMany({
+            where: {
+              id: request.id,
+              status: 'IMPLEMENTED' as any, // Atomic check
+            },
+            data: { status: 'CLOSED' as any },
+          });
 
-        await this.prisma.cRMSv2_History.create({
-          data: {
-            changeRequestId: request.id,
-            userId: request.createdById,
-            action: 'AUTO_CLOSED',
-            description: 'Auto-closed after 24 hours in IMPLEMENTED status',
-            fromStatus: 'IMPLEMENTED' as any,
-            toStatus: 'CLOSED' as any,
-          },
-        });
+          // Only create history if update succeeded
+          if (updated.count > 0) {
+            await this.prisma.cRMSv2_History.create({
+              data: {
+                changeRequestId: request.id,
+                userId: null, // System action, not creator
+                action: 'AUTO_CLOSED',
+                description: 'Auto-closed after 24 hours in IMPLEMENTED status',
+                fromStatus: 'IMPLEMENTED' as any,
+                toStatus: 'CLOSED' as any,
+              },
+            });
 
-        loggerRotate.info(`Auto-closed CRMSv2 request ${request.id}: ${request.title}`);
+            // Send notification to creator
+            await this.notificationsService.createInAppNotification(
+              request.createdById,
+              request.id,
+              'AUTO_CLOSED',
+              'Request Auto-Closed',
+              `Your request "${request.title}" has been automatically closed after 24 hours in IMPLEMENTED status.`,
+            );
+
+            loggerRotate.info(`Auto-closed CRMSv2 request ${request.id}: ${request.title}`);
+          } else {
+            loggerRotate.info(`Skipped request ${request.id}: status changed from IMPLEMENTED`);
+          }
+        } catch (error) {
+          loggerRotate.error({
+            message: `Failed to auto-close request ${request.id}`,
+            error: error.message,
+          });
+          // Continue to next request
+        }
       }
 
       loggerRotate.info(`Auto-close completed: ${implementedRequests.length} requests closed`);

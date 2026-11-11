@@ -339,11 +339,20 @@ export class Crmsv2Service {
         assignedTo: {
           select: { id: true, name: true, email: true, image: true },
         },
+        cancellationRequestedByUser: {
+          select: { id: true, name: true, email: true },
+        },
       },
     });
 
     if (!item || item.deletedAt) {
       throw new NotFoundException(CRMSv2_MESSAGES.NOT_FOUND);
+    }
+
+    // Add autoCloseAt for IMPLEMENTED status
+    if (item.status === 'IMPLEMENTED' && item.updatedAt) {
+      const autoCloseAt = new Date(item.updatedAt.getTime() + 24 * 60 * 60 * 1000);
+      return { ...item, autoCloseAt: autoCloseAt.toISOString() };
     }
 
     return item;
@@ -835,6 +844,179 @@ export class Crmsv2Service {
         body: reason || `The change request has been cancelled.`,
         sendEmail: true,
       });
+    }
+
+    return transaction;
+  }
+
+  async requestCancellation(
+    id: string,
+    reason: string,
+    userId: number,
+  ): Promise<any> {
+    const changeRequest = await this.findOne(id);
+
+    if (changeRequest.status !== 'IMPLEMENTED') {
+      throw new BadRequestException('Can only request cancellation for IMPLEMENTED requests');
+    }
+
+    if (changeRequest.cancellationRequestedBy) {
+      throw new BadRequestException('Cancellation already requested');
+    }
+
+    const transaction = await this.prisma.$transaction(async (tx) => {
+      try {
+        await tx.cRMSv2_ChangeRequest.update({
+          where: { id },
+          data: {
+            cancellationRequestedBy: userId,
+            cancellationReason: reason,
+            cancellationRequestedAt: new Date(),
+          },
+        });
+
+        await tx.cRMSv2_History.create({
+          data: {
+            changeRequestId: id,
+            userId,
+            action: 'CANCELLATION_REQUESTED',
+            description: reason || 'Cancellation requested',
+            fromStatus: changeRequest.status as any,
+            toStatus: changeRequest.status as any,
+          },
+        });
+
+        return await this.findOne(id);
+      } catch (error) {
+        handleError(error, 'Error requesting cancellation');
+      }
+    });
+
+    // Notify creator
+    if (transaction) {
+      const requester = await this.prisma.user.findUnique({
+        where: { id: userId },
+        select: { name: true },
+      });
+
+      await this.notificationsService.createInAppNotification(
+        changeRequest.createdById,
+        id,
+        'CANCELLATION_REQUESTED',
+        'Cancellation Requested',
+        `${requester?.name || 'Someone'} requested to cancel "${changeRequest.title}": ${reason}`,
+      );
+    }
+
+    return transaction;
+  }
+
+  async confirmCancellation(id: string, userId: number): Promise<any> {
+    const changeRequest = await this.findOne(id);
+
+    if (changeRequest.createdById !== userId) {
+      throw new ForbiddenException('Only the creator can confirm cancellation');
+    }
+
+    if (!changeRequest.cancellationRequestedBy) {
+      throw new BadRequestException('No cancellation request pending');
+    }
+
+    const requesterId = changeRequest.cancellationRequestedBy;
+
+    const transaction = await this.prisma.$transaction(async (tx) => {
+      try {
+        await tx.cRMSv2_ChangeRequest.update({
+          where: { id },
+          data: {
+            status: 'CANCELLED' as any,
+            cancellationRequestedBy: null,
+            cancellationReason: null,
+            cancellationRequestedAt: null,
+          },
+        });
+
+        await tx.cRMSv2_History.create({
+          data: {
+            changeRequestId: id,
+            userId,
+            action: 'CANCELLED',
+            description: `Cancellation confirmed by creator. Reason: ${changeRequest.cancellationReason || 'N/A'}`,
+            fromStatus: 'IMPLEMENTED' as any,
+            toStatus: 'CANCELLED' as any,
+          },
+        });
+
+        return await this.findOne(id);
+      } catch (error) {
+        handleError(error, 'Error confirming cancellation');
+      }
+    });
+
+    // Notify requester
+    if (transaction) {
+      await this.notificationsService.createInAppNotification(
+        requesterId,
+        id,
+        'CANCELLED',
+        'Cancellation Confirmed',
+        `Your cancellation request for "${changeRequest.title}" has been confirmed by the creator.`,
+      );
+    }
+
+    return transaction;
+  }
+
+  async rejectCancellation(id: string, userId: number): Promise<any> {
+    const changeRequest = await this.findOne(id);
+
+    if (changeRequest.createdById !== userId) {
+      throw new ForbiddenException('Only the creator can reject cancellation');
+    }
+
+    if (!changeRequest.cancellationRequestedBy) {
+      throw new BadRequestException('No cancellation request pending');
+    }
+
+    const requesterId = changeRequest.cancellationRequestedBy;
+
+    const transaction = await this.prisma.$transaction(async (tx) => {
+      try {
+        await tx.cRMSv2_ChangeRequest.update({
+          where: { id },
+          data: {
+            cancellationRequestedBy: null,
+            cancellationReason: null,
+            cancellationRequestedAt: null,
+          },
+        });
+
+        await tx.cRMSv2_History.create({
+          data: {
+            changeRequestId: id,
+            userId,
+            action: 'CANCELLATION_REJECTED',
+            description: 'Cancellation request rejected by creator',
+            fromStatus: 'IMPLEMENTED' as any,
+            toStatus: 'IMPLEMENTED' as any,
+          },
+        });
+
+        return await this.findOne(id);
+      } catch (error) {
+        handleError(error, 'Error rejecting cancellation');
+      }
+    });
+
+    // Notify requester
+    if (transaction) {
+      await this.notificationsService.createInAppNotification(
+        requesterId,
+        id,
+        'CANCELLATION_REJECTED',
+        'Cancellation Rejected',
+        `Your cancellation request for "${changeRequest.title}" has been rejected by the creator.`,
+      );
     }
 
     return transaction;
