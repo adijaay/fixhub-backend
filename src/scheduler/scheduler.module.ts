@@ -5,6 +5,7 @@ import { DomainService } from 'src/assets/domain/domain.service';
 import { LicensesService } from 'src/assets/licenses';
 import { DataLogsService } from 'src/datalogs/logs.service';
 import { EmailModule } from 'src/email/email.module';
+import { NotificationsModule } from 'src/notifications/notifications.module';
 import { ProjectsService } from 'src/projects/projects.service';
 import { UsersProjectService } from 'src/projects/users/projectusers.service';
 import { WeightService } from 'src/projects/weights/weights.service';
@@ -27,6 +28,6 @@ import { SchedulerService } from './scheduler.service';
     UsersProjectService,
     WeightService
   ],
-  imports: [EmailModule],
+  imports: [EmailModule, NotificationsModule],
 })
 export class SchedulerModule { }

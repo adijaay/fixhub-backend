@@ -346,6 +346,12 @@ export class Crmsv2Service {
       throw new NotFoundException(CRMSv2_MESSAGES.NOT_FOUND);
     }
 
+    // Add autoCloseAt for IMPLEMENTED status
+    if (item.status === 'IMPLEMENTED' && item.updatedAt) {
+      const autoCloseAt = new Date(item.updatedAt.getTime() + 24 * 60 * 60 * 1000);
+      return { ...item, autoCloseAt: autoCloseAt.toISOString() };
+    }
+
     return item;
   }
 
