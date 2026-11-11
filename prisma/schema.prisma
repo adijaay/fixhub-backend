@@ -77,6 +77,8 @@ model User {
   lastFailedLogin DateTime?
   contractFrom    DateTime? @map("contract_from")
   contractTo      DateTime? @map("contract_to")
+  claimCode       String?
+  claimCodeExpiresAt DateTime? @map("claim_code_expires_at")
 
   department          MD_Owner?              @relation(fields: [department_id], references: [id])
   Approval            Approval[]
