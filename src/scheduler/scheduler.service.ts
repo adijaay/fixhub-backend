@@ -608,7 +608,7 @@ export class SchedulerService {
         });
         const newLoad = Number(loadResult.totalPerProject.toFixed(2));
         // console.log(`Project ID ${p.id}: current load=${p.load}, new load=${newLoad}`);
-        
+
         if (p.load === newLoad) {
           skipped += 1;
           continue;
@@ -632,5 +632,59 @@ export class SchedulerService {
     }
 
     loggerRotate.info('Recompute Project.load finished');
+  }
+
+  // Auto-close CRMSv2 requests that have been IMPLEMENTED for 24+ hours
+  @Cron('0 * * * *') // Every hour
+  async autoCloseImplemented() {
+    try {
+      const twentyFourHoursAgo = new Date(Date.now() - 24 * 60 * 60 * 1000);
+
+      const implementedRequests = await this.prisma.cRMSv2_ChangeRequest.findMany({
+        where: {
+          status: 'IMPLEMENTED' as any,
+          updatedAt: { lt: twentyFourHoursAgo },
+          deletedAt: null,
+        },
+        select: {
+          id: true,
+          title: true,
+          createdById: true,
+        },
+      });
+
+      if (implementedRequests.length === 0) {
+        return;
+      }
+
+      loggerRotate.info(`Auto-closing ${implementedRequests.length} IMPLEMENTED requests older than 24h`);
+
+      for (const request of implementedRequests) {
+        await this.prisma.cRMSv2_ChangeRequest.update({
+          where: { id: request.id },
+          data: { status: 'CLOSED' as any },
+        });
+
+        await this.prisma.cRMSv2_History.create({
+          data: {
+            changeRequestId: request.id,
+            userId: request.createdById,
+            action: 'AUTO_CLOSED',
+            description: 'Auto-closed after 24 hours in IMPLEMENTED status',
+            fromStatus: 'IMPLEMENTED' as any,
+            toStatus: 'CLOSED' as any,
+          },
+        });
+
+        loggerRotate.info(`Auto-closed CRMSv2 request ${request.id}: ${request.title}`);
+      }
+
+      loggerRotate.info(`Auto-close completed: ${implementedRequests.length} requests closed`);
+    } catch (error) {
+      loggerRotate.error({
+        message: 'Error during auto-close IMPLEMENTED requests',
+        error: error.message,
+      });
+    }
   }
 }

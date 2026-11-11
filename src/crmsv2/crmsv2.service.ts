@@ -156,6 +156,27 @@ export class Crmsv2Service {
       });
     }
 
+    // Notify approvers
+    if (transaction && transaction.approvals?.length > 0) {
+      const approverIds = transaction.approvals
+        .map((a: any) => a.approverId)
+        .filter((id: any) => id && id !== userId); // exclude creator
+
+      if (approverIds.length > 0) {
+        await this.notificationsService.notifyWorkflowEvent({
+          type: 'CREATED',
+          changeRequestId: transaction.id,
+          actorId: userId,
+          recipientIds: [...new Set(approverIds)], // unique
+          title: `Change Request "${transaction.title}" - You are assigned as approver`,
+          body:
+            transaction.description?.substring(0, 200) ||
+            'You have been assigned to approve this change request.',
+          sendEmail: true,
+        });
+      }
+    }
+
     return transaction;
   }
 
@@ -221,6 +242,7 @@ export class Crmsv2Service {
         OR: [
           { createdById: Number(data.currentUserId) },
           { assignedToId: Number(data.currentUserId) },
+          { approvals: { some: { approverId: Number(data.currentUserId) } } },
         ],
       });
     }
@@ -286,7 +308,12 @@ export class Crmsv2Service {
       where: { id },
       include: {
         subTasks: { orderBy: { sortOrder: 'asc' } },
-        approvals: { orderBy: { approvalOrder: 'asc' } },
+        approvals: {
+          orderBy: { approvalOrder: 'asc' },
+          include: {
+            approver: { select: { id: true, name: true, email: true } },
+          },
+        },
         documents: {
           include: { document: true },
         },
@@ -395,6 +422,7 @@ export class Crmsv2Service {
                 approverId: approval.approverId || undefined,
                 roleName: approval.roleName || undefined,
                 approvalOrder: approval.approvalOrder || 1,
+                transitionType: approval.transitionType || undefined,
               })),
             });
           }
@@ -561,10 +589,11 @@ export class Crmsv2Service {
   ): Promise<any> {
     const changeRequest = await this.findOne(id);
 
-    // Check if there's a pending approval for this user
+    // Only find GENERAL approvals (for IN_APPROVAL → IN_PROGRESS)
     const pendingApproval = changeRequest.approvals?.find(
       (a: any) =>
         a.status === 'PENDING' &&
+        !a.transitionType && // Only general approvals (transitionType: null)
         (a.approverId === userId || !a.approverId),
     );
 
@@ -598,12 +627,16 @@ export class Crmsv2Service {
           });
         }
 
-        // Check if all approvals are done
-        const allApprovals = await tx.cRMSv2_Approval.findMany({
-          where: { changeRequestId: id },
+        // Check if all relevant approvals are done
+        // Only check general approvals (for IN_APPROVAL → IN_PROGRESS transition)
+        const relevantApprovals = await tx.cRMSv2_Approval.findMany({
+          where: {
+            changeRequestId: id,
+            transitionType: null, // Only general approvals
+          },
         });
 
-        const allApproved = allApprovals.every(
+        const allApproved = relevantApprovals.every(
           (a) => a.status === 'APPROVED' || a.status === 'SKIPPED',
         );
 
@@ -678,6 +711,19 @@ export class Crmsv2Service {
 
     validateTransition(changeRequest.status, 'REJECTED');
 
+    // Check authorization: creator, assigner, or approver with pending approval
+    const isCreator = changeRequest.createdById === userId;
+    const isAssigner = changeRequest.assignedToId === userId;
+    const hasApprovalAuthority = await this.prisma.cRMSv2_Approval.findFirst({
+      where: { changeRequestId: id, approverId: userId, status: 'PENDING' },
+    });
+
+    if (!isCreator && !isAssigner && !hasApprovalAuthority) {
+      throw new BadRequestException(
+        'You are not authorized to reject this request',
+      );
+    }
+
     const transaction = await this.prisma.$transaction(async (tx) => {
       try {
         // Mark pending approvals as rejected
@@ -741,6 +787,19 @@ export class Crmsv2Service {
   ): Promise<any> {
     const changeRequest = await this.findOne(id);
 
+    // Check authorization: creator, assigner, or approver with pending approval
+    const isCreator = changeRequest.createdById === userId;
+    const isAssigner = changeRequest.assignedToId === userId;
+    const hasApprovalAuthority = await this.prisma.cRMSv2_Approval.findFirst({
+      where: { changeRequestId: id, approverId: userId, status: 'PENDING' },
+    });
+
+    if (!isCreator && !isAssigner && !hasApprovalAuthority) {
+      throw new BadRequestException(
+        'You are not authorized to cancel this request',
+      );
+    }
+
     const transaction = await this.prisma.$transaction(async (tx) => {
       try {
         await tx.cRMSv2_ChangeRequest.update({
@@ -786,6 +845,7 @@ export class Crmsv2Service {
     targetStatus: string,
     userId: number,
     notes?: string,
+    userName?: string,
   ): Promise<any> {
     const changeRequest = await this.findOne(id);
 
@@ -793,42 +853,105 @@ export class Crmsv2Service {
 
     const transaction = await this.prisma.$transaction(async (tx) => {
       try {
-        // Allow assigned user to transition without approval chain
-        const isAssignedUser = changeRequest.assignedToId === userId;
+        const isCreator = changeRequest.createdById === userId;
+        const isAssigner = changeRequest.assignedToId === userId;
 
-        if (!isAssignedUser) {
-          // Check transition permissions if configured
-          const transitionType = `${changeRequest.status}_TO_${targetStatus}`;
-          const requiredApprovals = await tx.cRMSv2_Approval.findMany({
+        // Check transition permissions if configured
+        const transitionType = `${changeRequest.status}_TO_${targetStatus}`;
+        const requiredApprovals = await tx.cRMSv2_Approval.findMany({
+          where: {
+            changeRequestId: id,
+            transitionType,
+            status: 'PENDING',
+          },
+        });
+
+        if (requiredApprovals.length > 0) {
+          // Found transition-specific approvals for this transition
+          const userApproval = requiredApprovals.find(
+            (a) => a.approverId === userId
+          );
+          const unassignedApproval = requiredApprovals.find(
+            (a) => !a.approverId && isAssigner
+          );
+          const approvalToProcess = userApproval || unassignedApproval;
+
+          // Creator/assigner always authorized, or must have specific approval
+          if (!isCreator && !isAssigner && !approvalToProcess) {
+            throw new BadRequestException(
+              'You are not authorized to perform this transition',
+            );
+          }
+
+          // If user has approval record, process it
+          if (approvalToProcess) {
+            await tx.cRMSv2_Approval.update({
+              where: { id: approvalToProcess.id },
+              data: {
+                status: 'APPROVED',
+                approvedAt: new Date(),
+                comment: notes || `${userName || `User #${userId}`} approved: ${changeRequest.status} → ${targetStatus}`,
+              },
+            });
+          }
+        } else {
+          // No transition-specific approvals for this transition
+          // Check if this request has ANY transition-specific approvals
+          const allTransitionApprovals = await tx.cRMSv2_Approval.findMany({
             where: {
               changeRequestId: id,
-              transitionType,
-              status: 'PENDING',
+              transitionType: { not: null },
             },
           });
 
-          if (requiredApprovals.length > 0) {
-            // Check if current user is authorized
-            const userApproval = requiredApprovals.find(
-              (a) => a.approverId === userId || !a.approverId,
-            );
+          if (allTransitionApprovals.length > 0) {
+            // This request uses transition-specific approvals, but none for this transition
+            // Creator/assigner still authorized
+            if (!isCreator && !isAssigner) {
+              throw new BadRequestException(
+                `Cannot transition: No approver assigned for ${changeRequest.status} → ${targetStatus}. Please edit this request and assign an approver for this transition.`,
+              );
+            }
+          }
 
-            if (!userApproval) {
+          // No transition-specific approvals at all, fall back to general approvals
+          const generalApprovals = await tx.cRMSv2_Approval.findMany({
+            where: {
+              changeRequestId: id,
+              transitionType: null,
+              status: 'PENDING',
+            },
+            orderBy: { approvalOrder: 'asc' },
+          });
+
+          if (generalApprovals.length > 0) {
+            const userApproval = generalApprovals.find(
+              (a) => a.approverId === userId
+            );
+            const unassignedApproval = generalApprovals.find(
+              (a) => !a.approverId && isAssigner
+            );
+            const approvalToProcess = userApproval || unassignedApproval;
+
+            // Creator/assigner always authorized, or must have general approval
+            if (!isCreator && !isAssigner && !approvalToProcess) {
               throw new BadRequestException(
                 'You are not authorized to perform this transition',
               );
             }
 
-            // Mark approval as completed
-            await tx.cRMSv2_Approval.update({
-              where: { id: userApproval.id },
-              data: {
-                status: 'APPROVED',
-                approvedAt: new Date(),
-                comment: notes || `Transition approved by user #${userId}`,
-              },
-            });
+            if (approvalToProcess) {
+              await tx.cRMSv2_Approval.update({
+                where: { id: approvalToProcess.id },
+                data: {
+                  status: 'APPROVED',
+                  approvedAt: new Date(),
+                  comment: notes || `${userName || `User #${userId}`} approved: ${changeRequest.status} → ${targetStatus}`,
+                },
+              });
+            }
           }
+          // If no approvals at all, creator/assigner can still proceed
         }
 
         await tx.cRMSv2_ChangeRequest.update({

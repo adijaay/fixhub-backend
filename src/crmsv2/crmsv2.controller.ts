@@ -481,11 +481,13 @@ export class Crmsv2Controller {
 
     try {
       const currentUserId = req.user.user_id;
+      const currentUserName = req.user.name;
       const result = await this.crmsv2Service.transitionStatus(
         id,
         status,
         currentUserId,
         notes,
+        currentUserName,
       );
 
       return {
