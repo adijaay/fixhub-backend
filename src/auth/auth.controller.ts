@@ -195,7 +195,7 @@ export class AuthController {
   @UseGuards(JwtAuthGuard)
   async updateClaim(@Body(new ValidationPipe()) data: UpdateClaimDto, @Req() req: Request) {
     try {
-      const userId = (req as any).user?.id;
+      const userId = (req as any).user?.user_id;
       if (!userId) {
         throw new UnauthorizedException('User not authenticated');
       }
