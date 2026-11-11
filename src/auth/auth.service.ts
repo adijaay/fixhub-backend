@@ -673,6 +673,269 @@ export class AuthService {
   }
 
   /**
+   * Request account claim - generate 6-digit code and send to user's email
+   */
+  async requestClaim(np: string, req?: Request) {
+    try {
+      const userIp = (req?.headers['x-forwarded-for'] as string) || req?.socket?.remoteAddress || 'unknown';
+
+      // Find user by NP
+      const user = await this.prisma.user.findUnique({ where: { np } });
+
+      if (!user) {
+        throw new BadRequestException('Employee number not found');
+      }
+
+      if (!user.isActive) {
+        throw new BadRequestException('Account is not active');
+      }
+
+      if (user.deleted_at) {
+        throw new BadRequestException('Account has been deleted');
+      }
+
+      if (!user.email) {
+        throw new BadRequestException('No email registered for this account');
+      }
+
+      // Generate 6-digit code
+      const code = Math.floor(100000 + Math.random() * 900000).toString();
+      const expiresAt = new Date(Date.now() + 15 * 60 * 1000); // 15 minutes
+
+      // Store code in user record
+      await this.prisma.user.update({
+        where: { id: user.id },
+        data: {
+          claimCode: code,
+          claimCodeExpiresAt: expiresAt,
+        },
+      });
+
+      // Send email with code
+      const emailEnabled = await this.isEmailModeEnabled();
+      if (emailEnabled) {
+        const EmailName = process.env.EMAIL_NAME || 'CRMS PERURI';
+        const subject = `Verification Code - ${EmailName}`;
+
+        const bodyContent = `
+          <h2 style="color:#0a2a5e;margin:0 0 16px;">Account Verification</h2>
+          <p>Hello <strong>${user.name}</strong>,</p>
+          <p>Your verification code for account claim:</p>
+          <div style="background-color:#f0f4fa;border:1px dashed #4a6a9a;border-radius:8px;padding:16px;margin:20px 0;text-align:center;">
+            <span style="font-family:'Courier New',monospace;font-size:24px;font-weight:bold;color:#0a2a5e;letter-spacing:4px;">${code}</span>
+          </div>
+          <p style="font-size:13px;color:#666;">
+            <strong>This code is valid for 15 minutes.</strong>
+            <br>If you did not request this, please ignore this email.
+          </p>
+        `;
+
+        this.emailService.sendMail(user.email, subject, bodyContent).catch((err) => {
+          logger.error(`Failed to send claim code email to ${user.email}: ${err.message}`);
+        });
+      }
+
+      // Mask email for response
+      const maskedEmail = user.email.replace(/^(.)(.+)(@.+)$/, '$1***$3');
+
+      return {
+        statusCode: 200,
+        message: 'Verification code sent to your email',
+        data: {
+          emailHint: maskedEmail,
+          expiresAt,
+        },
+      };
+    } catch (error) {
+      throw error;
+    }
+  }
+
+  /**
+   * Verify claim code and auto-login user
+   */
+  async verifyClaim(np: string, code: string, req?: Request) {
+    try {
+      const userIp = (req?.headers['x-forwarded-for'] as string) || req?.socket?.remoteAddress || 'unknown';
+      const userAgent = req?.headers['user-agent'] as string || '';
+
+      // Find user by NP
+      const user = await this.prisma.user.findUnique({
+        where: { np },
+        include: { Role: true },
+      });
+
+      if (!user) {
+        throw new BadRequestException('Employee number not found');
+      }
+
+      if (!user.claimCode || user.claimCode !== code) {
+        throw new BadRequestException('Invalid verification code');
+      }
+
+      if (!user.claimCodeExpiresAt || user.claimCodeExpiresAt < new Date()) {
+        throw new BadRequestException('Verification code has expired');
+      }
+
+      // Clear claim code
+      await this.prisma.user.update({
+        where: { id: user.id },
+        data: {
+          claimCode: null,
+          claimCodeExpiresAt: null,
+        },
+      });
+
+      // Generate JWT token (reuse login logic)
+      const { password, ...result } = user;
+
+      if (!result.role) {
+        throw new UnauthorizedException('User has no role assigned. Please contact admin.');
+      }
+
+      const permission_role = await this.prisma.permission.findMany({
+        where: { roleId: result.role },
+      }).catch(() => []);
+
+      const permission_per_user = await this.prisma.permissionsPerUser.findMany({
+        where: { userId: result.id },
+      }).catch(() => []);
+
+      const allPermissions = [...permission_role, ...permission_per_user];
+
+      const permissionMap: Record<string, Set<string>> = allPermissions.reduce(
+        (acc, item: { module: string; actions: string | string[] | null }) => {
+          const { module, actions } = item;
+          if (!acc[module]) acc[module] = new Set();
+          if (typeof actions === 'string' && actions) {
+            actions.split(',').forEach((action) => acc[module].add(action));
+          } else if (Array.isArray(actions)) {
+            actions.forEach((action) => acc[module].add(action));
+          }
+          return acc;
+        },
+        {} as Record<string, Set<string>>,
+      );
+
+      const permissions = Object.entries(permissionMap).map(([module, actionsSet]) => ({
+        module,
+        actions: Array.from(actionsSet),
+      }));
+
+      let department = null;
+      if (result.department_id) {
+        department = await this.prisma.mD_Owner.findUnique({
+          where: { id: result.department_id },
+          include: { parent: true },
+        });
+      }
+
+      const payload = {
+        user_id: result.id,
+        roleId: result.role,
+        permission: permissions,
+      };
+
+      const expiresIn = process.env.EXP_JWT_ACCESS || '1h';
+      const validUntil = new Date(Date.now() + ms(expiresIn));
+
+      const token = await this.jwtService.signAsync(payload);
+
+      // Delete existing tokens (single device)
+      await this.prisma.jWTToken.deleteMany({ where: { userId: user.id } });
+
+      await this.prisma.jWTToken.create({
+        data: {
+          userId: user.id,
+          roleId: user.role,
+          token,
+          validUntil,
+        },
+      });
+
+      const { Role, ...resultWithoutRole } = result;
+
+      // Log activity
+      await this.prisma.logs.create({
+        data: {
+          item_type: 'system',
+          userId: user.id,
+          action_type: `account claim from ip: ${userIp}`,
+        },
+      });
+
+      return {
+        status: 'true',
+        access_token: token,
+        needsClaim: true,
+        user: {
+          ...resultWithoutRole,
+          roleName: Role?.name ?? null,
+          department_id: result.department_id,
+          department_name: department?.name ?? null,
+        },
+      };
+    } catch (error) {
+      throw error;
+    }
+  }
+
+  /**
+   * Update email and password after claim
+   */
+  async updateClaim(userId: number, email: string, password: string, confirmPassword: string) {
+    try {
+      // Validate password match
+      if (password !== confirmPassword) {
+        throw new BadRequestException('Password and confirm password do not match');
+      }
+
+      // Validate password strength
+      if (password.length < 12) {
+        throw new BadRequestException('Password must be at least 12 characters');
+      }
+      if (!/[A-Z]/.test(password)) {
+        throw new BadRequestException('Password must contain at least one uppercase letter');
+      }
+      if (!/[a-z]/.test(password)) {
+        throw new BadRequestException('Password must contain at least one lowercase letter');
+      }
+      if (!/\d/.test(password)) {
+        throw new BadRequestException('Password must contain at least one number');
+      }
+      if (!/[^A-Za-z\d]/.test(password)) {
+        throw new BadRequestException('Password must contain at least one special character');
+      }
+
+      // Check if email already exists
+      const existingUser = await this.prisma.user.findUnique({ where: { email } });
+      if (existingUser && existingUser.id !== userId) {
+        throw new BadRequestException('Email already in use');
+      }
+
+      // Hash password
+      const saltRounds = parseInt(process.env.SALT_ROUND || '12', 10);
+      const hashedPassword = await bcrypt.hash(password, saltRounds);
+
+      // Update user
+      await this.prisma.user.update({
+        where: { id: userId },
+        data: {
+          email,
+          password: hashedPassword,
+        },
+      });
+
+      return {
+        statusCode: 200,
+        message: 'Email and password updated successfully',
+      };
+    } catch (error) {
+      throw error;
+    }
+  }
+
+  /**
  * Check apakah fitur email untuk reset password sedang aktif.
  * Cek dari tabel settings dengan key 'email_enabled'.
  * Jika value = 'true' maka email akan dikirim.

@@ -22,6 +22,9 @@ import { multerConfig } from 'multer.config';
 import { CreateUserDto } from 'src/users/dto';
 import { UsersService } from 'src/users/users.service';
 import { LoginDto, ForgotPasswordDto, ResetPasswordDto } from './dto';
+import { RequestClaimDto } from './dto/request-claim.dto';
+import { VerifyClaimDto } from './dto/verify-claim.dto';
+import { UpdateClaimDto } from './dto/update-claim.dto';
 import { Request } from 'express';
 import { UploadConstantKey } from 'src/constants/upload.constant';
 import { JwtAuthGuard } from './jwt-auth.guard';
@@ -149,6 +152,54 @@ export class AuthController {
   async resetPassword(@Body(new ValidationPipe()) data: ResetPasswordDto, @Req() req: Request) {
     try {
       const result = await this.authService.resetPassword(data, req);
+      return result;
+    } catch (error) {
+      throw new BadRequestException(error.message);
+    }
+  }
+
+  @HttpCode(HttpStatus.OK)
+  @Post('request-claim')
+  async requestClaim(@Body(new ValidationPipe()) data: RequestClaimDto, @Req() req: Request) {
+    try {
+      const result = await this.authService.requestClaim(data.np, req);
+      return result;
+    } catch (error) {
+      throw new BadRequestException(error.message);
+    }
+  }
+
+  @HttpCode(HttpStatus.OK)
+  @Post('verify-claim')
+  async verifyClaim(@Body(new ValidationPipe()) data: VerifyClaimDto, @Req() req: Request, @Res({ passthrough: true }) res: Response) {
+    try {
+      const result = await this.authService.verifyClaim(data.np, data.code, req);
+
+      // Set httpOnly cookie
+      res.cookie('access_token', result.access_token, {
+        httpOnly: true,
+        secure: process.env.NODE_ENV === 'production' || process.env.ENVIRONMENT === 'prod',
+        sameSite: 'lax',
+        path: '/',
+        maxAge: 8 * 60 * 60 * 1000,
+      });
+
+      return result;
+    } catch (error) {
+      throw new BadRequestException(error.message);
+    }
+  }
+
+  @HttpCode(HttpStatus.OK)
+  @Post('update-claim')
+  @UseGuards(JwtAuthGuard)
+  async updateClaim(@Body(new ValidationPipe()) data: UpdateClaimDto, @Req() req: Request) {
+    try {
+      const userId = (req as any).user?.id;
+      if (!userId) {
+        throw new UnauthorizedException('User not authenticated');
+      }
+      const result = await this.authService.updateClaim(userId, data.email, data.password, data.confirmPassword);
       return result;
     } catch (error) {
       throw new BadRequestException(error.message);
