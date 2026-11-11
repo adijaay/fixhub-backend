@@ -647,6 +647,7 @@ export class SchedulerService {
           status: 'IMPLEMENTED' as any,
           updatedAt: { lt: twentyFourHoursAgo },
           deletedAt: null,
+          cancellationRequestedBy: null, // Skip pending cancellation requests
         },
         select: {
           id: true,

@@ -104,6 +104,7 @@ model User {
   usersBoosters       Users_Booster[]
   CRMSv2CreatedBy     CRMSv2_ChangeRequest[] @relation("CRMSv2CreatedBy")
   CRMSv2AssignedTo    CRMSv2_ChangeRequest[] @relation("CRMSv2AssignedTo")
+  CRMSv2CancellationRequestedBy CRMSv2_ChangeRequest[] @relation("CRMSv2CancellationRequestedBy")
   CRMSv2Approvals     CRMSv2_Approval[]
   CRMSv2Comments      CRMSv2_Comment[]
   CRMSv2Histories     CRMSv2_History[]
@@ -1525,12 +1526,16 @@ model CRMSv2_ChangeRequest {
   createdById    Int               @map("created_by_id")
   assignedToId   Int?              @map("assigned_to_id")
   category       String?
+  cancellationRequestedBy   Int?   @map("cancellation_requested_by")
+  cancellationReason        String? @map("cancellation_reason") @db.Text
+  cancellationRequestedAt   DateTime? @map("cancellation_requested_at")
   createdAt      DateTime          @default(now()) @map("created_at")
   updatedAt      DateTime?         @updatedAt @map("updated_at")
   deletedAt      DateTime?         @map("deleted_at")
 
   createdBy     User                  @relation("CRMSv2CreatedBy", fields: [createdById], references: [id])
   assignedTo    User?                 @relation("CRMSv2AssignedTo", fields: [assignedToId], references: [id])
+  cancellationRequestedByUser User?   @relation("CRMSv2CancellationRequestedBy", fields: [cancellationRequestedBy], references: [id])
   subTasks      CRMSv2_SubTask[]
   approvals     CRMSv2_Approval[]
   documents     CRMSv2_Document[]
