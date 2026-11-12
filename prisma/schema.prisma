@@ -1529,6 +1529,7 @@ model CRMSv2_ChangeRequest {
   cancellationRequestedBy   Int?   @map("cancellation_requested_by")
   cancellationReason        String? @map("cancellation_reason") @db.Text
   cancellationRequestedAt   DateTime? @map("cancellation_requested_at")
+  implementedAt             DateTime? @map("implemented_at")
   createdAt      DateTime          @default(now()) @map("created_at")
   updatedAt      DateTime?         @updatedAt @map("updated_at")
   deletedAt      DateTime?         @map("deleted_at")

@@ -349,9 +349,10 @@ export class Crmsv2Service {
       throw new NotFoundException(CRMSv2_MESSAGES.NOT_FOUND);
     }
 
-    // Add autoCloseAt for IMPLEMENTED status
-    if (item.status === 'IMPLEMENTED' && item.updatedAt) {
-      const autoCloseAt = new Date(item.updatedAt.getTime() + 24 * 60 * 60 * 1000);
+    // Add autoCloseAt for IMPLEMENTED status (fallback to updatedAt for legacy data)
+    if (item.status === 'IMPLEMENTED') {
+      const baseTime = item.implementedAt ?? item.updatedAt;
+      const autoCloseAt = new Date(baseTime.getTime() + 24 * 60 * 60 * 1000);
       return { ...item, autoCloseAt: autoCloseAt.toISOString() };
     }
 
@@ -1138,7 +1139,10 @@ export class Crmsv2Service {
 
         await tx.cRMSv2_ChangeRequest.update({
           where: { id },
-          data: { status: targetStatus as any },
+          data: {
+            status: targetStatus as any,
+            ...(targetStatus === 'IMPLEMENTED' && { implementedAt: new Date() }),
+          },
         });
 
         await tx.cRMSv2_History.create({
@@ -1204,6 +1208,9 @@ export class Crmsv2Service {
       body: content.substring(0, 200), // Truncate long comments
       sendEmail: true,
     });
+
+    // Broadcast comment to all clients viewing this request
+    this.notificationsService.sendToRequestRoom(id, 'newComment', comment);
 
     return comment;
   }
