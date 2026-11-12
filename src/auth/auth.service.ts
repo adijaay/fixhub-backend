@@ -679,6 +679,12 @@ export class AuthService {
     try {
       const userIp = (req?.headers['x-forwarded-for'] as string) || req?.socket?.remoteAddress || 'unknown';
 
+      // IP rate limit check (true = blocked)
+      const ipBlocked = await this.rateLimiterService.checkIpRateLimit(userIp);
+      if (ipBlocked) {
+        throw new BadRequestException('Too many requests. Try again later');
+      }
+
       // Find user by NP
       const user = await this.prisma.user.findUnique({ where: { np } });
 
@@ -759,6 +765,12 @@ export class AuthService {
       const userIp = (req?.headers['x-forwarded-for'] as string) || req?.socket?.remoteAddress || 'unknown';
       const userAgent = req?.headers['user-agent'] as string || '';
 
+      // IP rate limit check (true = blocked)
+      const ipBlocked = await this.rateLimiterService.checkIpRateLimit(userIp);
+      if (ipBlocked) {
+        throw new BadRequestException('Too many attempts. Try again later');
+      }
+
       // Find user by NP
       const user = await this.prisma.user.findUnique({
         where: { np },
@@ -766,23 +778,78 @@ export class AuthService {
       });
 
       if (!user) {
+        await this.rateLimiterService.logFailedAttempt(userIp);
         throw new BadRequestException('Employee number not found');
       }
 
+      // Check if user is locked out (too many failed attempts)
+      if (user.failedAttempts >= 5) {
+        await this.rateLimiterService.logFailedAttempt(userIp, user.id);
+        throw new BadRequestException('Too many failed attempts. Request a new code');
+      }
+
       if (!user.claimCode || user.claimCode !== code) {
+        // Increment failed attempts
+        const newFailedAttempts = user.failedAttempts + 1;
+        await this.prisma.user.update({
+          where: { id: user.id },
+          data: {
+            failedAttempts: newFailedAttempts,
+            lastFailedLogin: new Date(),
+          },
+        });
+        await this.rateLimiterService.logFailedAttempt(userIp, user.id);
+
+        // Clear claim code after 5 failed attempts
+        if (newFailedAttempts >= 5) {
+          await this.prisma.user.update({
+            where: { id: user.id },
+            data: {
+              claimCode: null,
+              claimCodeExpiresAt: null,
+            },
+          });
+          throw new BadRequestException('Too many failed attempts. Request a new code');
+        }
+
         throw new BadRequestException('Invalid verification code');
       }
 
       if (!user.claimCodeExpiresAt || user.claimCodeExpiresAt < new Date()) {
+        // Increment failed attempts for expired code too
+        const newFailedAttempts = user.failedAttempts + 1;
+        await this.prisma.user.update({
+          where: { id: user.id },
+          data: {
+            failedAttempts: newFailedAttempts,
+            lastFailedLogin: new Date(),
+          },
+        });
+        await this.rateLimiterService.logFailedAttempt(userIp, user.id);
+
+        // Clear claim code after 5 failed attempts
+        if (newFailedAttempts >= 5) {
+          await this.prisma.user.update({
+            where: { id: user.id },
+            data: {
+              claimCode: null,
+              claimCodeExpiresAt: null,
+            },
+          });
+          throw new BadRequestException('Too many failed attempts. Request a new code');
+        }
+
         throw new BadRequestException('Verification code has expired');
       }
 
-      // Clear claim code
+      // Clear claim code and reset failed attempts
       await this.prisma.user.update({
         where: { id: user.id },
         data: {
           claimCode: null,
           claimCodeExpiresAt: null,
+          failedAttempts: 0,
+          lastFailedLogin: null,
         },
       });
 
