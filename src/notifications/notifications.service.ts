@@ -49,6 +49,13 @@ export class NotificationsService {
   }
 
   /**
+   * Broadcast event to all clients watching a request room
+   */
+  sendToRequestRoom(requestId: string, event: string, data: any) {
+    this.gateway.server.to(`request_${requestId}`).emit(event, data);
+  }
+
+  /**
    * Send email notification using existing EmailService
    */
   async sendEmailNotification(
@@ -228,16 +235,29 @@ export class NotificationsService {
    * Build HTML email template
    */
   private buildEmailTemplate(title: string, body: string | undefined, crId: string) {
+    const escapeHtml = (str: string) =>
+      str
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;');
+
+    const safeTitle = escapeHtml(title);
+    const safeBody = body ? escapeHtml(body) : '';
+    const safeCrId = escapeHtml(crId);
+    const frontendUrl = process.env.FRONTEND_URL || 'http://localhost:3000';
+
     return `
       <div style="font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto;">
         <div style="background: linear-gradient(135deg, #667eea 0%, #764ba2 100%); padding: 20px; text-align: center;">
           <h1 style="color: white; margin: 0;">CRMS Notification</h1>
         </div>
         <div style="padding: 30px; background: #f9f9f9;">
-          <h2 style="color: #333;">${title}</h2>
-          ${body ? `<p style="color: #666; line-height: 1.6;">${body}</p>` : ''}
+          <h2 style="color: #333;">${safeTitle}</h2>
+          ${safeBody ? `<p style="color: #666; line-height: 1.6;">${safeBody}</p>` : ''}
           <div style="margin: 30px 0;">
-            <a href="${process.env.FRONTEND_URL || 'http://localhost:3000'}/requests/${crId}"
+            <a href="${frontendUrl}/requests/${safeCrId}"
                style="background: #667eea; color: white; padding: 12px 30px; text-decoration: none; border-radius: 5px; display: inline-block;">
               View Change Request
             </a>

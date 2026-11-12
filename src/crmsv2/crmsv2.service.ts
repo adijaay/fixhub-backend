@@ -1208,6 +1208,9 @@ export class Crmsv2Service {
       sendEmail: true,
     });
 
+    // Broadcast comment to all clients viewing this request
+    this.notificationsService.sendToRequestRoom(id, 'newComment', comment);
+
     return comment;
   }
 
