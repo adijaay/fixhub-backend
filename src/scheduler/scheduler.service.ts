@@ -645,7 +645,7 @@ export class SchedulerService {
       const implementedRequests = await this.prisma.cRMSv2_ChangeRequest.findMany({
         where: {
           status: 'IMPLEMENTED' as any,
-          updatedAt: { lt: twentyFourHoursAgo },
+          implementedAt: { lt: twentyFourHoursAgo },
           deletedAt: null,
           cancellationRequestedBy: null, // Skip pending cancellation requests
         },

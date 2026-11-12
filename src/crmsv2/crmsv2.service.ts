@@ -350,8 +350,8 @@ export class Crmsv2Service {
     }
 
     // Add autoCloseAt for IMPLEMENTED status
-    if (item.status === 'IMPLEMENTED' && item.updatedAt) {
-      const autoCloseAt = new Date(item.updatedAt.getTime() + 24 * 60 * 60 * 1000);
+    if (item.status === 'IMPLEMENTED' && item.implementedAt) {
+      const autoCloseAt = new Date(item.implementedAt.getTime() + 24 * 60 * 60 * 1000);
       return { ...item, autoCloseAt: autoCloseAt.toISOString() };
     }
 
@@ -1138,7 +1138,10 @@ export class Crmsv2Service {
 
         await tx.cRMSv2_ChangeRequest.update({
           where: { id },
-          data: { status: targetStatus as any },
+          data: {
+            status: targetStatus as any,
+            ...(targetStatus === 'IMPLEMENTED' && { implementedAt: new Date() }),
+          },
         });
 
         await tx.cRMSv2_History.create({
