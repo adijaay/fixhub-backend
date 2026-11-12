@@ -8,6 +8,7 @@ import {
   HttpCode,
   NotFoundException,
   Param,
+  Patch,
   Post,
   Put,
   Query,
@@ -344,6 +345,29 @@ export class Crmsv2Controller {
       };
     } catch (error) {
       handleError(error, 'Error fetching change request');
+    }
+  }
+
+  // ──────────────────────────────────────────────
+  // TOGGLE SUBTASK
+  // ──────────────────────────────────────────────
+  @UseGuards(JwtAuthGuard)
+  @Patch(':id/subtasks/:subtaskId/toggle')
+  @Permission('changes', 'u')
+  async toggleSubtask(
+    @Param('id') id: string,
+    @Param('subtaskId') subtaskId: string,
+  ) {
+    try {
+      const result = await this.crmsv2Service.toggleSubtask(id, Number(subtaskId));
+
+      return {
+        statusCode: 200,
+        message: 'Subtask toggled successfully',
+        data: result,
+      };
+    } catch (error) {
+      handleError(error, 'Error toggling subtask');
     }
   }
 
