@@ -471,6 +471,21 @@ export class Crmsv2Service {
     return transaction;
   }
 
+  async toggleSubtask(changeRequestId: string, subtaskId: number): Promise<any> {
+    const subtask = await this.prisma.cRMSv2_SubTask.findFirst({
+      where: { id: subtaskId, changeRequestId },
+    });
+
+    if (!subtask) {
+      throw new NotFoundException('Subtask not found');
+    }
+
+    return this.prisma.cRMSv2_SubTask.update({
+      where: { id: subtaskId },
+      data: { completed: !subtask.completed },
+    });
+  }
+
   async delete(id: string, userId: number, canDeleteAll: boolean, logs: any): Promise<any> {
     const existing = await this.findOne(id);
 
