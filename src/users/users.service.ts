@@ -77,21 +77,18 @@ export class UsersService {
     if (data.details && typeof data.details === "object") {
       where.AND = Object.entries(data.details).map(([key, value]) => {
         if (value === null) {
-          // Kondisi 3: cari user yang tidak punya key tersebut
           return {
             User_Detail: {
               none: { key },
             },
           };
         } else if (value === "*" || value === "ANY") {
-          // Kondisi 1: cari user yang punya key dengan value apapun
           return {
             User_Detail: {
               some: { key },
             },
           };
         } else {
-          // Kondisi 2: cari user yang punya key + value tertentu
           return {
             User_Detail: {
               some: { key, value: String(value) },
@@ -112,6 +109,13 @@ export class UsersService {
     const totalItems = await this.prisma.user.count({
       where,
     });
+
+    // Count active/inactive ignoring isActive filter (keep other filters)
+    const { isActive: _, ...countWhere } = where;
+    const [activeCount, inactiveCount] = await Promise.all([
+      this.prisma.user.count({ where: { ...countWhere, isActive: true } }),
+      this.prisma.user.count({ where: { ...countWhere, isActive: false } }),
+    ]);
 
     const totalPages = Math.ceil(totalItems / perPage);
 
@@ -145,6 +149,8 @@ export class UsersService {
       total_pages: totalPages,
       current_page: page,
       per_page: perPage,
+      active_count: activeCount,
+      inactive_count: inactiveCount,
       data: itemsWithRoleName,
     };
   }
