@@ -837,6 +837,12 @@ export class UsersService {
 
     const prisma = this.prisma;
 
+    // Check if role is changing
+    const currentUser = await prisma.user.findUnique({
+      where: { id: id },
+      select: { role: true },
+    });
+
     const transaction = await prisma.$transaction(async (tx) => {
       const result = await tx.user.update({
         where: {
@@ -844,6 +850,14 @@ export class UsersService {
         },
         data: updatedData,
       });
+
+      // If role changed, increment tokenVersion to invalidate old tokens
+      if (data.role !== undefined && data.role !== currentUser?.role) {
+        await tx.user.update({
+          where: { id: id },
+          data: { tokenVersion: { increment: 1 } },
+        });
+      }
 
       // eslint-disable-next-line @typescript-eslint/no-unused-vars
       const { password, ...user } = result;

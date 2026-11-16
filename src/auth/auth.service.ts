@@ -251,6 +251,7 @@ export class AuthService {
         user_id: result.id,
         roleId: result.role,
         permission: permissions,
+        tokenVersion: result.tokenVersion ?? 0,
       };
 
       const expiresIn = process.env.EXP_JWT_ACCESS || '1h';
@@ -351,6 +352,54 @@ export class AuthService {
 
   async invalidateToken(token: string): Promise<void> {
     await this.prisma.jWTToken.deleteMany({ where: { token } });
+  }
+
+  async refreshToken(userId: number): Promise<any> {
+    const user = await this.prisma.user.findUnique({
+      where: { id: userId },
+      include: {
+        Role: {
+          include: {
+            permissions: true,
+          },
+        },
+      },
+    });
+
+    if (!user || !user.isActive) {
+      throw new UnauthorizedException('User not found or inactive');
+    }
+
+    // Get fresh permissions
+    const permissions = await this.prisma.permission.findMany({
+      where: { roleId: user.role },
+    });
+
+    const payload = {
+      user_id: user.id,
+      roleId: user.role,
+      permission: permissions,
+      tokenVersion: user.tokenVersion ?? 0,
+    };
+
+    const expiresIn = process.env.EXP_JWT_ACCESS || '1h';
+    const validUntil = new Date(Date.now() + ms(expiresIn));
+
+    const token = await this.jwtService.signAsync(payload);
+
+    // Delete existing tokens (single device)
+    await this.prisma.jWTToken.deleteMany({ where: { userId: user.id } });
+
+    await this.prisma.jWTToken.create({
+      data: {
+        userId: user.id,
+        roleId: user.role,
+        token,
+        validUntil,
+      },
+    });
+
+    return { access_token: token };
   }
 
   async checkToken(token: string) {
@@ -901,6 +950,7 @@ export class AuthService {
         user_id: result.id,
         roleId: result.role,
         permission: permissions,
+        tokenVersion: result.tokenVersion ?? 0,
       };
 
       const expiresIn = process.env.EXP_JWT_ACCESS || '1h';

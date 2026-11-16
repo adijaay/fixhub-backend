@@ -80,6 +80,7 @@ model User {
   claimCode       String?
   claimCodeExpiresAt DateTime? @map("claim_code_expires_at")
   needsClaim      Boolean   @default(true) @map("needs_claim")
+  tokenVersion    Int       @default(0)
 
   department          MD_Owner?              @relation(fields: [department_id], references: [id])
   Approval            Approval[]

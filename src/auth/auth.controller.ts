@@ -219,6 +219,30 @@ export class AuthController {
     return { success: true };
   }
 
+  @HttpCode(HttpStatus.OK)
+  @Post('refresh')
+  @UseGuards(JwtAuthGuard)
+  async refreshToken(@Req() req: Request, @Res({ passthrough: true }) res: Response) {
+    const userId = (req as any).user?.user_id;
+    if (!userId) {
+      throw new UnauthorizedException('User not authenticated');
+    }
+
+    const result = await this.authService.refreshToken(userId);
+
+    // Set new httpOnly cookie
+    const isDev = process.env.ENVIRONMENT === 'dev';
+    res.cookie('access_token', result.access_token, {
+      httpOnly: true,
+      secure: isDev ? false : true,
+      sameSite: isDev ? 'lax' : 'lax',
+      path: '/',
+      maxAge: 8 * 60 * 60 * 1000,
+    });
+
+    return result;
+  }
+
   @Get('me')
   @UseGuards(JwtAuthGuard)
   async me(@Req() req: Request) {
