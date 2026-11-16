@@ -25,12 +25,22 @@ export class PermissionService {
 
     if (!user) return false;
 
-    const hasPermission = user.Role.permissions.some((permission) => {
+    // Check role-level permissions
+    const hasRolePermission = user.Role.permissions.some((permission) => {
       return (
         permission.module === module && permission.actions.includes(action)
       );
     });
 
-    return hasPermission;
+    if (hasRolePermission) return true;
+
+    // Check user-level permissions
+    const hasUserPermission = user.PermissionsPerUser.some((permission) => {
+      return (
+        permission.module === module && permission.actions.includes(action)
+      );
+    });
+
+    return hasUserPermission;
   }
 }
