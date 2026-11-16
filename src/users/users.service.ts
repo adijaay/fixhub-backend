@@ -116,8 +116,18 @@ export class UsersService {
     const page = Number(data.page) || 1;
     const perPage = Number(data.per_page) || 10;
 
-    const sortBy = data.sortBy || 'id';
+    let sortBy = data.sortBy || 'id';
     const order = data.order === 'desc' ? 'desc' : 'asc';
+
+    // Map relation fields to nested orderBy
+    let orderByClause: any = { id: order };
+    if (sortBy === 'department') {
+      orderByClause = { department: { name: order } };
+    } else if (sortBy === 'role') {
+      orderByClause = { Role: { name: order } };
+    } else if (['name', 'email', 'np', 'created_at', 'updated_at', 'isActive'].includes(sortBy)) {
+      orderByClause = { [sortBy]: order };
+    }
 
     const skip = (page - 1) * perPage;
 
@@ -148,9 +158,7 @@ export class UsersService {
       },
       skip: skip,
       take: perPage,
-      orderBy: {
-        [sortBy]: order,
-      },
+      orderBy: orderByClause,
     });
 
     // eslint-disable-next-line @typescript-eslint/no-unused-vars
@@ -256,8 +264,17 @@ export class UsersService {
     const page = Number(data.page) || 1;
     const perPage = Number(data.per_page) || 10;
 
-    const sortBy = data.sortBy || 'name';
+    let sortBy = data.sortBy || 'name';
     const order = data.order === 'desc' ? 'desc' : 'asc';
+
+    let orderByClause: any = { name: order };
+    if (sortBy === 'department') {
+      orderByClause = { department: { name: order } };
+    } else if (sortBy === 'role') {
+      orderByClause = { Role: { name: order } };
+    } else if (['name', 'email', 'np', 'created_at', 'updated_at', 'isActive'].includes(sortBy)) {
+      orderByClause = { [sortBy]: order };
+    }
 
     const skip = (page - 1) * perPage;
 
@@ -299,9 +316,7 @@ export class UsersService {
       },
       skip,
       take: perPage,
-      orderBy: {
-        [sortBy]: order,
-      },
+      orderBy: orderByClause,
     });
 
     // eslint-disable-next-line @typescript-eslint/no-unused-vars
@@ -405,8 +420,17 @@ export class UsersService {
     const page = Number(data.page) || 1;
     const perPage = Number(data.per_page) || 10;
 
-    const sortBy = data.sortBy || 'name';
+    let sortBy = data.sortBy || 'name';
     const order = data.order === 'desc' ? 'desc' : 'asc';
+
+    let orderByClause: any = { name: order };
+    if (sortBy === 'department') {
+      orderByClause = { department: { name: order } };
+    } else if (sortBy === 'role') {
+      orderByClause = { Role: { name: order } };
+    } else if (['name', 'email', 'np', 'created_at', 'updated_at', 'isActive'].includes(sortBy)) {
+      orderByClause = { [sortBy]: order };
+    }
 
     const skip = (page - 1) * perPage;
 
@@ -430,9 +454,7 @@ export class UsersService {
       },
       skip: skip,
       take: perPage,
-      orderBy: {
-        [sortBy]: order,
-      },
+      orderBy: orderByClause,
     });
 
     // eslint-disable-next-line @typescript-eslint/no-unused-vars
