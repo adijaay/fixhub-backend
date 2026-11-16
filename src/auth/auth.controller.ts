@@ -56,7 +56,7 @@ export class AuthController {
       res.cookie('access_token', data.access_token, {
         httpOnly: true,
         secure: isDev ? false : true,
-        sameSite: isDev ? 'lax' : 'lax',
+        sameSite: 'lax',
         path: '/',
         maxAge: 8 * 60 * 60 * 1000, // 8 hours
       });
@@ -181,7 +181,7 @@ export class AuthController {
       res.cookie('access_token', result.access_token, {
         httpOnly: true,
         secure: !isDev,
-        sameSite: isDev ? 'none' : 'lax',
+        sameSite: 'lax',
         path: '/',
         maxAge: 8 * 60 * 60 * 1000,
       });
@@ -235,7 +235,7 @@ export class AuthController {
     res.cookie('access_token', result.access_token, {
       httpOnly: true,
       secure: isDev ? false : true,
-      sameSite: isDev ? 'lax' : 'lax',
+      sameSite: 'lax',
       path: '/',
       maxAge: 8 * 60 * 60 * 1000,
     });
