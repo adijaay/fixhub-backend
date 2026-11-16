@@ -29,7 +29,7 @@ import { UploadConstantKey } from 'src/constants/upload.constant';
 
 @Controller('standard-policy')
 export class StandardPolicyController {
-  constructor(private readonly standardPolicyService: StandardPolicyService) {}
+  constructor(private readonly standardPolicyService: StandardPolicyService) { }
 
   @HttpCode(200)
   @Post()
@@ -47,7 +47,7 @@ export class StandardPolicyController {
   }
 
   @UseGuards(JwtAuthGuard)
-  @Permission(ModuleConstantKey.standard_policy, 'r')
+  // @Permission(ModuleConstantKey.standard_policy, 'r')
   @Get(':link')
   async show(@Param('link') link: string) {
     if (!link) {
