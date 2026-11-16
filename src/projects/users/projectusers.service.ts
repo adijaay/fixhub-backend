@@ -49,9 +49,21 @@ export class UsersProjectService {
 
     const totalPages = Math.ceil(totalItems / perPage);
 
-    const include: any = {};
-    if (data.projectInclude === true || data.projectInclude === 'true') {
-      include.project = true;
+    const hasProjectInclude = data.projectInclude === true || data.projectInclude === 'true';
+
+    const select: any = {
+      id: true,
+      userId: true,
+      role: true,
+    };
+
+    if (hasProjectInclude) {
+      select.project = {
+        select: {
+          name: true,
+          end_date: true,
+        },
+      };
     }
 
     const items = await this.prisma.projectUser.findMany({
@@ -61,7 +73,7 @@ export class UsersProjectService {
       orderBy: {
         [sortBy]: order,
       },
-      include: Object.keys(include).length > 0 ? include : undefined,
+      select,
     });
 
     return {
