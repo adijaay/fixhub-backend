@@ -25,7 +25,10 @@ export class UsersProjectService {
     }
 
     if (data.userId) {
-      where.userId = Number(data.userId);
+      const parsedUserId = Number(data.userId);
+      if (!isNaN(parsedUserId) && Number.isInteger(parsedUserId)) {
+        where.userId = parsedUserId;
+      }
     }
 
     if (data.role) {
