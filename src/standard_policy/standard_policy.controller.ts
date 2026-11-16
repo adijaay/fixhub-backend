@@ -46,7 +46,7 @@ export class StandardPolicyController {
     }
   }
 
-  @UseGuards(JwtAuthGuard)
+  // @UseGuards(JwtAuthGuard)
   // @Permission(ModuleConstantKey.standard_policy, 'r')
   @Get(':link')
   async show(@Param('link') link: string) {
