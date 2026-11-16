@@ -124,7 +124,6 @@ export class AnnouncementController {
   }
 
   @Get(':link')
-  @Permission('announcement', 'r')
   async show(@Param('link') link: string) {
     if (!link) {
       throw new BadRequestException('link is required');
