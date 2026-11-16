@@ -56,7 +56,22 @@ export class UsersService {
     }
 
     if (data.department_id) {
-      where.department_id = Number(data.department_id);
+      const deptId = Number(data.department_id);
+      const owner = await this.prisma.mD_Owner.findUnique({
+        where: { id: deptId },
+        select: { parent_id: true },
+      });
+      if (owner && owner.parent_id === null) {
+        // It's a division — get all child department IDs
+        const children = await this.prisma.mD_Owner.findMany({
+          where: { parent_id: deptId },
+          select: { id: true },
+        });
+        const childIds = children.map((c) => c.id);
+        where.department_id = { in: [deptId, ...childIds] };
+      } else {
+        where.department_id = deptId;
+      }
     }
 
     if (data.startDate && data.endDate) {
@@ -178,7 +193,22 @@ export class UsersService {
     }
 
     if (data.department_id) {
-      where.department_id = Number(data.department_id);
+      const deptId = Number(data.department_id);
+      const owner = await this.prisma.mD_Owner.findUnique({
+        where: { id: deptId },
+        select: { parent_id: true },
+      });
+      if (owner && owner.parent_id === null) {
+        // It's a division — get all child department IDs
+        const children = await this.prisma.mD_Owner.findMany({
+          where: { parent_id: deptId },
+          select: { id: true },
+        });
+        const childIds = children.map((c) => c.id);
+        where.department_id = { in: [deptId, ...childIds] };
+      } else {
+        where.department_id = deptId;
+      }
     }
 
     if (data.startDate && data.endDate) {
@@ -312,7 +342,22 @@ export class UsersService {
     }
 
     if (data.department_id) {
-      where.department_id = Number(data.department_id);
+      const deptId = Number(data.department_id);
+      const owner = await this.prisma.mD_Owner.findUnique({
+        where: { id: deptId },
+        select: { parent_id: true },
+      });
+      if (owner && owner.parent_id === null) {
+        // It's a division — get all child department IDs
+        const children = await this.prisma.mD_Owner.findMany({
+          where: { parent_id: deptId },
+          select: { id: true },
+        });
+        const childIds = children.map((c) => c.id);
+        where.department_id = { in: [deptId, ...childIds] };
+      } else {
+        where.department_id = deptId;
+      }
     }
 
     if (data.startDate && data.endDate) {
