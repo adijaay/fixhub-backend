@@ -50,6 +50,20 @@ export class JwtAuthGuard implements CanActivate {
         throw new UnauthorizedException('Token not found');
       }
 
+      // Check token version (role change invalidates old tokens)
+      // Skip version check for refresh endpoint (that's the whole point of refresh)
+      const isRefreshRoute = request.path === '/auth/refresh';
+      if (!isRefreshRoute) {
+        const currentUser = await this.prisma.user.findUnique({
+          where: { id: payload.user_id },
+          select: { tokenVersion: true },
+        });
+
+        if (currentUser && payload.tokenVersion !== currentUser.tokenVersion) {
+          throw new UnauthorizedException('ROLE_CHANGED');
+        }
+      }
+
       request['user'] = payload;
 
       const requiredPermission = this.reflector.getAllAndOverride(
