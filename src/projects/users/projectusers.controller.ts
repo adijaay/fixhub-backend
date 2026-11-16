@@ -15,7 +15,6 @@ export class UsersController {
   @UseGuards(JwtAuthGuard)
   @HttpCode(200)
   @Post()
-  @Permission('projects', 'r')
   async index(@Body() data?: any) {
     try {
       const result = await this.usersProjectService.findAll(data);
