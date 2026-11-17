@@ -62,10 +62,10 @@ export class CreateUserDto {
   @IsNumber({}, { message: 'positionId must be a valid number' })
   positionId?: number;
 
-  // @IsBoolean()
-  // @IsOptional()
-  // @Type(() => Boolean)
-  // isActive?: boolean; // Removed for security - use /update-status endpoint
+  @IsBoolean()
+  @IsOptional()
+  @Type(() => Boolean)
+  isActive?: boolean;
 
   @IsOptional()
   @Type(() => Number)
