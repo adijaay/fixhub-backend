@@ -544,11 +544,12 @@ export class UsersService {
             phone: data.phone || null,
             positionId: data.positionId || null,
             levels: data.levels || null,
-            isActive: false,
             availability: data.availability || null,
             isManualAvail: data.isManualAvail || false,
             contractFrom: data.contractFrom || null,
-            contractTo: data.contractTo || null
+            contractTo: data.contractTo || null,
+            status: data.status || null,
+            isActive: data.isActive ?? false,
           },
         });
 
@@ -609,6 +610,11 @@ export class UsersService {
                 document: true
               }
             }
+          }
+        },
+        User_Skills: {
+          include: {
+            skill: true
           }
         }
       },
@@ -851,11 +857,14 @@ export class UsersService {
         data: updatedData,
       });
 
-      // If role changed, increment tokenVersion to invalidate old tokens
+      // If role changed, increment tokenVersion AND delete all tokens (force logout)
       if (data.role !== undefined && data.role !== currentUser?.role) {
         await tx.user.update({
           where: { id: id },
           data: { tokenVersion: { increment: 1 } },
+        });
+        await tx.jWTToken.deleteMany({
+          where: { userId: id },
         });
       }
 
@@ -1628,5 +1637,38 @@ export class UsersService {
     }
 
     return { success: true };
+  }
+
+  // User Skills Management
+  async getUserSkills(userId: number) {
+    return this.prisma.user_Skills.findMany({
+      where: { userId },
+      include: { skill: true },
+      orderBy: { created_at: 'asc' },
+    });
+  }
+
+  async upsertUserSkills(userId: number, skills: Array<{ skillId: number; proficiency?: string }>) {
+    // Delete existing skills
+    await this.prisma.user_Skills.deleteMany({ where: { userId } });
+
+    // Create new skills
+    if (skills && skills.length > 0) {
+      await this.prisma.user_Skills.createMany({
+        data: skills.map(s => ({
+          userId,
+          skillId: s.skillId,
+          proficiency: s.proficiency || null,
+        })),
+      });
+    }
+
+    return this.getUserSkills(userId);
+  }
+
+  async removeUserSkill(userId: number, skillId: number) {
+    return this.prisma.user_Skills.delete({
+      where: { userId_skillId: { userId, skillId } },
+    });
   }
 }
