@@ -32,6 +32,7 @@ import { handleError } from 'src/utils';
 import { Permission } from 'src/utils/permissions';
 import { UpdateUserDto } from './dto';
 import { CreateUserDto } from './dto/create-user.dto';
+import { UpsertUserSkillsDto } from './dto/user-skills.dto';
 import { ChangePasswordDto } from './permissions-users/dto/change-password.dto';
 import { UsersService } from './users.service';
 import { UpdateUseratSTODto } from './dto/update-sto.dto';
@@ -1139,6 +1140,67 @@ export class UsersController {
       };
     } catch (error) {
       handleError(error, 'Error deleting document');
+    }
+  }
+
+  // User Skills Management
+  @UseGuards(JwtAuthGuard)
+  @Get('skills/:userId')
+  @Permission('users', 'r')
+  async getUserSkills(@Param('userId') userId: number) {
+    try {
+      const skills = await this.usersService.getUserSkills(Number(userId));
+      return {
+        statusCode: 200,
+        message: 'User skills retrieved successfully',
+        data: skills,
+      };
+    } catch (error) {
+      handleError(error, 'Error fetching user skills');
+    }
+  }
+
+  @UseGuards(JwtAuthGuard)
+  @Post('skills/store')
+  @Permission('users', 'u')
+  async upsertUserSkills(@Body() data: UpsertUserSkillsDto, @Request() req) {
+    try {
+      const currentUserId = req.user.user_id;
+      const log = {
+        item_type: Table.user,
+        userId: currentUserId,
+      };
+
+      const skills = await this.usersService.upsertUserSkills(
+        Number(data.userId),
+        data.skills
+      );
+
+      return {
+        statusCode: 200,
+        message: 'User skills updated successfully',
+        data: skills,
+      };
+    } catch (error) {
+      handleError(error, 'Error updating user skills');
+    }
+  }
+
+  @UseGuards(JwtAuthGuard)
+  @Delete('skills/:userId')
+  @Permission('users', 'u')
+  async removeUserSkill(
+    @Param('userId') userId: number,
+    @Query('skillId') skillId: number,
+  ) {
+    try {
+      await this.usersService.removeUserSkill(Number(userId), Number(skillId));
+      return {
+        statusCode: 200,
+        message: 'User skill removed successfully',
+      };
+    } catch (error) {
+      handleError(error, 'Error removing user skill');
     }
   }
 }

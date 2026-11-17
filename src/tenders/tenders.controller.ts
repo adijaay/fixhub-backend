@@ -10,6 +10,7 @@ import { UploadConstantKey } from 'src/constants/upload.constant';
 import { CreateTender } from './dto/create-tender.dto';
 import { Table } from 'src/constants';
 import { UpdateTender } from './dto/update-tender.dto';
+import { SuggestResourcesDto } from './dto/suggest-resources.dto';
 
 @Controller('tenders')
 export class TendersController {
@@ -169,4 +170,20 @@ export class TendersController {
     }
   }
 
+  @UseGuards(JwtAuthGuard)
+  @HttpCode(200)
+  @Post('suggest-resources')
+  @Permission(ModuleConstantKey.tender, 'r')
+  async suggestResources(@Body() data: SuggestResourcesDto) {
+    try {
+      const result = await this.tendersService.suggestResources(data);
+      return {
+        statusCode: 200,
+        message: 'Resource suggestions retrieved successfully',
+        data: result,
+      };
+    } catch (error) {
+      return handleError(error, 'Error getting resource suggestions');
+    }
+  }
 }

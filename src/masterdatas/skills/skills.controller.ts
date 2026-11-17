@@ -17,7 +17,7 @@ export class SkillsController {
   @UseGuards(JwtAuthGuard)
   @HttpCode(200)
   @Post()
-  @Permission(ModuleConstantKey.categories, 'r')
+  @Permission(ModuleConstantKey.skills, 'r')
   async findAll(@Body() data?: any) {
     try {
       const result = await this.skillsService.findAll(data);
