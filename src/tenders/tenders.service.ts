@@ -477,4 +477,110 @@ export class TendersService {
             }
         }
     }
+
+    async suggestResources(data: any) {
+        const { requiredSkills, requiredPositionIds, requiredLevel, limit = 10 } = data;
+
+        const where: any = {
+            isActive: true,
+            deleted_at: null,
+        };
+
+        if (requiredLevel) {
+            where.levels = requiredLevel;
+        }
+
+        const users = await this.prisma.user.findMany({
+            where,
+            select: {
+                id: true,
+                name: true,
+                email: true,
+                positionId: true,
+                availability: true,
+                Position: {
+                    select: {
+                        id: true,
+                        name: true,
+                    },
+                },
+                User_Skills: {
+                    select: {
+                        skillId: true,
+                        proficiency: true,
+                        skill: {
+                            select: {
+                                id: true,
+                                name: true,
+                            },
+                        },
+                    },
+                },
+            },
+        });
+
+        const scoredUsers = users.map(user => {
+            const userSkillIds = user.User_Skills.map(us => us.skillId);
+            const matchedSkillIds = requiredSkills.filter(skillId =>
+                userSkillIds.includes(skillId)
+            );
+
+            const skillScore = requiredSkills.length > 0
+                ? (matchedSkillIds.length / requiredSkills.length) * 100
+                : 0;
+
+            const positionScore = requiredPositionIds && requiredPositionIds.length > 0
+                ? (user.positionId && requiredPositionIds.includes(user.positionId) ? 100 : 0)
+                : 0;
+
+            const availability = user.availability || 0;
+            const availabilityScore = 100 - availability;
+
+            const totalScore = (skillScore * 0.5) + (positionScore * 0.3) + (availabilityScore * 0.2);
+
+            return {
+                userId: user.id,
+                userName: user.name,
+                email: user.email,
+                positionId: user.positionId,
+                positionName: user.Position?.name || null,
+                availability: availability,
+                skills: user.User_Skills.map(us => ({
+                    id: us.skill.id,
+                    name: us.skill.name,
+                    proficiency: us.proficiency,
+                })),
+                score: {
+                    skillScore: Math.round(skillScore * 100) / 100,
+                    positionScore: Math.round(positionScore * 100) / 100,
+                    availabilityScore: Math.round(availabilityScore * 100) / 100,
+                    totalScore: Math.round(totalScore * 100) / 100,
+                },
+                matchedSkills: user.User_Skills
+                    .filter(us => matchedSkillIds.includes(us.skillId))
+                    .map(us => ({
+                        id: us.skill.id,
+                        name: us.skill.name,
+                    })),
+            };
+        });
+
+        const filtered = scoredUsers
+            .filter(u => u.score.totalScore > 0)
+            .sort((a, b) => {
+                if (b.score.totalScore !== a.score.totalScore) {
+                    return b.score.totalScore - a.score.totalScore;
+                }
+                if (a.availability !== b.availability) {
+                    return a.availability - b.availability;
+                }
+                return a.userName.localeCompare(b.userName);
+            })
+            .slice(0, limit);
+
+        return {
+            suggestions: filtered,
+            total: filtered.length,
+        };
+    }
 }
