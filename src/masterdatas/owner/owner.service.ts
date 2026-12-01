@@ -91,6 +91,19 @@ export class OwnerService {
     return transaction;
   }
 
+  async findAllActive() {
+    return this.prisma.mD_Owner.findMany({
+      select: {
+        id: true,
+        name: true,
+        unit_code: true,
+      },
+      orderBy: {
+        name: 'asc',
+      },
+    });
+  }
+
   async findOne(id: number) {
     return this.prisma.mD_Owner.findUnique({
       where: {
