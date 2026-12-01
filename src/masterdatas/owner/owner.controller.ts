@@ -139,6 +139,20 @@ export class OwnerController {
     }
   }
 
+  @Get('public/departments')
+  async getPublicDepartments() {
+    try {
+      const result = await this.ownerService.findAllActive();
+      return {
+        statusCode: 200,
+        message: 'Departments retrieved successfully',
+        data: result,
+      };
+    } catch (error) {
+      handleError(error, 'Error fetching departments');
+    }
+  }
+
   @UseGuards(JwtAuthGuard)
   @Get('show/:id')
   @Permission(ModuleConstantKey.owner, 'r')
